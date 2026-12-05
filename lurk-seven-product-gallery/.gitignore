@@ -35,3 +35,6 @@ package-lock.json
 # Vercel build output and project link
 .vercel
 .env*
+
+# Built by the deploy workflow / `bun run extension:zip`
+public/Lurk-Extension.zip

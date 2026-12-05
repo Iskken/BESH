@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({ updateProfile: vi.fn() }));
 vi.mock("@/lib/store", () => ({
   API: "http://localhost:3000",
   signOut: vi.fn(),
+  connectTelegram: vi.fn(),
+  EXTENSION: { file: "Lurk-Extension.zip", version: "test" },
   useStore: () => ({
     profile: { ...emptyProfile, retailers: ["IKEA"] },
     loaded: true,

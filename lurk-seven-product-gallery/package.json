@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "extension:zip": "cd ../apps/extension && LURK_API=${VITE_LURK_API:-http://localhost:3000} LURK_ZIP_OUT=../../lurk-seven-product-gallery/public/Lurk-Extension.zip node build.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",

@@ -1,14 +1,14 @@
-import { Send } from "lucide-react";
+import { Download, Puzzle, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { finishSignIn, startSignIn, useStore } from "@/lib/store";
+import { EXTENSION, finishSignIn, startSignIn, useStore } from "@/lib/store";
 
 import { Logo } from "./Logo";
 
 /**
- * "Sign in with Telegram": type your Telegram @username, get a 6-digit code from @lurkagentbot, type it here.
- * Nobody can open your wishlist without access to your Telegram.
+ * No registration: the extension is the account. This browser gets in through the extension's "Open my wishlist"
+ * (a one-time link to /connect). People who connected Telegram can also sign in here with a code from the bot.
  */
 export function SignIn() {
   const { onAuthChange } = useStore();
@@ -18,6 +18,7 @@ export function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState("");
+  const [withTelegram, setWithTelegram] = useState(false);
 
   async function onUsername(e: FormEvent) {
     e.preventDefault();
@@ -48,20 +49,43 @@ export function SignIn() {
     }
   }
 
-  const field = "h-12 w-full rounded-2xl bg-secondary/70 px-4 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-brand";
+  const field =
+    "h-12 w-full rounded-2xl bg-secondary/70 px-4 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-brand";
   return (
     <div className="mx-auto max-w-md pt-6 text-center sm:pt-12">
       <Logo wordmark={false} className="justify-center [&_svg]:size-12" />
-      <h1 className="mt-6 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">Sign in with Telegram</h1>
+      <h1 className="mt-6 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">
+        Open your wishlist
+      </h1>
       <p className="mt-3 text-[15px] text-muted-foreground">
-        Your Lurk account is your Telegram account. New here? Send any message to{" "}
-        <a href="https://t.me/lurkagentbot" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
-          @lurkagentbot
-        </a>{" "}
-        first.
+        No account to create: your wishlist lives in the Lurk extension.
       </p>
 
-      {step === "username" ? (
+      <div className="mt-8 rounded-[1.5rem] bg-secondary/60 p-5 text-left">
+        <p className="flex items-start gap-3 text-[15px]">
+          <Puzzle className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+          <span>
+            Click the <b>Lurk</b> icon in your browser, then <b>Open my wishlist</b>. This page
+            opens signed in.
+          </span>
+        </p>
+        <Button asChild variant="brand" size="lg" className="mt-4 w-full">
+          <a href={`/${EXTENSION.file}`} download={EXTENSION.file}>
+            <Download />
+            Don't have it yet? Get the extension
+          </a>
+        </Button>
+      </div>
+
+      {!withTelegram ? (
+        <button
+          type="button"
+          onClick={() => setWithTelegram(true)}
+          className="mt-6 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Connected Telegram already? Sign in with Telegram
+        </button>
+      ) : step === "username" ? (
         <form onSubmit={onUsername} className="mt-8 space-y-3 text-left">
           <label htmlFor="tg-username" className="text-sm font-semibold">
             Your Telegram @username
@@ -75,7 +99,13 @@ export function SignIn() {
             onChange={(e) => setUsername(e.target.value)}
             className={field}
           />
-          <Button type="submit" variant="brand" size="lg" className="w-full" disabled={busy || username.trim().length < 2}>
+          <Button
+            type="submit"
+            variant="brand"
+            size="lg"
+            className="w-full"
+            disabled={busy || username.trim().length < 2}
+          >
             <Send />
             {busy ? "Sending…" : "Send me a code"}
           </Button>
@@ -95,16 +125,29 @@ export function SignIn() {
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             className={`${field} tracking-[0.3em] tabular-nums`}
           />
-          <Button type="submit" variant="brand" size="lg" className="w-full" disabled={busy || code.length !== 6}>
+          <Button
+            type="submit"
+            variant="brand"
+            size="lg"
+            className="w-full"
+            disabled={busy || code.length !== 6}
+          >
             {busy ? "Checking…" : "Sign in"}
           </Button>
-          <button type="button" onClick={() => setStep("username")} className="w-full text-sm text-muted-foreground hover:text-foreground">
+          <button
+            type="button"
+            onClick={() => setStep("username")}
+            className="w-full text-sm text-muted-foreground hover:text-foreground"
+          >
             Use a different username
           </button>
         </form>
       )}
       {error ? (
-        <p role="alert" className="mt-4 rounded-2xl bg-destructive/10 px-4 py-3 text-left text-sm text-destructive">
+        <p
+          role="alert"
+          className="mt-4 rounded-2xl bg-destructive/10 px-4 py-3 text-left text-sm text-destructive"
+        >
           {error}
         </p>
       ) : null}

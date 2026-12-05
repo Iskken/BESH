@@ -8,24 +8,13 @@
   </head>
   <body>
     <header>
-      <span class="brand"><svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#7850e8"/><path d="M23 17v22a8 8 0 0 0 8 8h12" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43" cy="22" r="5" fill="white"/></svg>Lurk</span>
+      <span class="brand">lurk<span class="dot">.</span></span>
       <button id="close" class="icon-btn" type="button" aria-label="Close">
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
       </button>
     </header>
     <main id="app">
-      <div id="product-slot" aria-busy="true">
-        <section class="head product-placeholder" aria-label="Loading product details">
-          <div class="product" aria-hidden="true"><div class="thumb"></div><div class="placeholder-copy"><div class="placeholder-line"></div><div class="placeholder-line short"></div></div></div>
-        </section>
-      </div>
-      <section>
-        <label for="comment">Why do you want it?</label>
-        <textarea id="comment" placeholder="What made you want this?" maxlength="1000"></textarea>
-        <p class="hint">Optional, but it's what makes the advice yours.</p>
-        <button id="save" class="primary" type="button" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>Add to wishlist</button>
-      </section>
-      <div id="status" class="status" role="status"></div>
+      <p class="loading muted"><span class="spinner" aria-hidden="true"></span>Reading this page…</p>
     </main>
     <script src="popup.js"></script>
   </body>

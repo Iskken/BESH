@@ -426,6 +426,25 @@ export async function finishSignIn(username: string, code: string) {
   return r;
 }
 
+/** Opened from the extension ("Open my wishlist"): trade its one-time code for this browser's session. */
+export async function redeemHandoff(code: string) {
+  const r = await call<{ token: string; userId: string }>("/api/auth/handoff/redeem", { code });
+  setSession(r.token);
+  return r;
+}
+
+/** "Connect Telegram": a one-time t.me link whose Start button links the chat to this account. */
+export async function connectTelegram() {
+  return call<{ url: string }>("/api/telegram/link", {});
+}
+
+/** The packaged extension for this site's API: the production build talks to the deployed app. */
+export const EXTENSION = {
+  // Built by the deploy workflow (or `bun run extension:zip` locally) for this site's API.
+  file: "Lurk-Extension.zip",
+  version: (import.meta.env["VITE_EXTENSION_VERSION"] as string | undefined) ?? "latest",
+};
+
 export async function signOut() {
   try {
     await call("/api/auth/logout", {});

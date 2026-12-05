@@ -6,7 +6,7 @@ import { DemoBadge } from "@/components/lurk/DemoBadge";
 import { Logo } from "@/components/lurk/Logo";
 import { ProductImage } from "@/components/lurk/ProductImage";
 import { Button } from "@/components/ui/button";
-import { useStore } from "@/lib/store";
+import { EXTENSION, useStore } from "@/lib/store";
 import { formatPrice, savingsOf } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 
@@ -95,7 +95,7 @@ function Landing() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="glass">
-              <a href="/downloads/lurk-extension.zip" download="Lurk-Extension-0.1.12.zip">
+              <a href={`/${EXTENSION.file}`} download={EXTENSION.file}>
                 <Puzzle />
                 Get the extension
               </a>

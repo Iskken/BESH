@@ -26,7 +26,7 @@ import { AppShell } from "@/components/lurk/AppShell";
 import { GlassSheet } from "@/components/lurk/GlassSheet";
 import { Button } from "@/components/ui/button";
 import type { Profile } from "@/lib/demo-data";
-import { API, signOut, useStore } from "@/lib/store";
+import { API, EXTENSION, connectTelegram, signOut, useStore } from "@/lib/store";
 import { Switch } from "@/components/ui/switch";
 import { formatDay, upcoming } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
@@ -503,11 +503,6 @@ function ProfileSettings() {
   );
 }
 
-/** The packaged extension for this site's API: the production build talks to the deployed app. */
-const EXTENSION = API.startsWith("http://localhost")
-  ? { file: "Lurk-Extension-0.1.10.zip", version: "0.1.10" }
-  : { file: "Lurk-Extension-0.1.10.1.zip", version: "0.1.10.1" };
-
 function Row({
   label,
   htmlFor,
@@ -540,6 +535,7 @@ function AccountSettings() {
   const [extOpen, setExtOpen] = useState(false);
   const [tgOpen, setTgOpen] = useState(false);
   const [checkingServer, setCheckingServer] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [name, setName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
@@ -617,9 +613,9 @@ function AccountSettings() {
                 <span>
                   Telegram
                   <span className="block text-xs font-normal text-muted-foreground">
-                    {profile.telegramUsername
-                      ? `Signed in as ${profile.telegramUsername}`
-                      : `Chat with @${botUsername}`}
+                    {profile.telegramConnected
+                      ? `Connected${profile.telegramUsername ? ` as ${profile.telegramUsername}` : ""}`
+                      : "Not connected: alerts, chat, and your wishlist on any device"}
                   </span>
                 </span>
               </span>
@@ -697,7 +693,7 @@ function AccountSettings() {
 
       <Panel
         title="Account"
-        hint="Your name is saved to Lurk."
+        hint="No registration: this wishlist belongs to your Lurk extension. Connect Telegram to keep it on any device."
         icon={<UserRound className="size-5" />}
       >
         <div className="divide-y divide-border/60">
@@ -802,25 +798,57 @@ function AccountSettings() {
         description={`Link your Lurk wishlist to @${botUsername} for price alerts and chat.`}
       >
         <div className="space-y-4">
-          <p className="rounded-2xl bg-secondary/60 p-4 text-sm">
-            {profile.telegramUsername ? (
-              <>
-                You're signed in as <b>{profile.telegramUsername}</b>. Your Lurk account is that
-                Telegram account: chat with the bot there and everything shows up here.
-              </>
-            ) : (
-              <>
-                Your Lurk account is your Telegram account. Set a username in Telegram (Settings →
-                Username) to sign in on other devices.
-              </>
-            )}
-          </p>
-          <Button asChild size="lg" variant="brand" className="w-full">
-            <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
-              Open @{botUsername} in Telegram
-              <ExternalLink className="size-4" aria-hidden="true" />
-            </a>
-          </Button>
+          {profile.telegramConnected ? (
+            <>
+              <p className="rounded-2xl bg-secondary/60 p-4 text-sm">
+                Connected
+                {profile.telegramUsername ? (
+                  <>
+                    {" "}
+                    as <b>{profile.telegramUsername}</b>
+                  </>
+                ) : null}
+                . Price alerts and reminders arrive in Telegram, and you can sign in to this
+                wishlist on any device with your Telegram username.
+              </p>
+              <Button asChild size="lg" variant="secondary" className="w-full">
+                <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
+                  Open @{botUsername} in Telegram
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                </a>
+              </Button>
+            </>
+          ) : (
+            <>
+              <ul className="space-y-1.5 rounded-2xl bg-secondary/60 p-4 text-sm">
+                <li>🔔 Price drops and reminders as Telegram messages.</li>
+                <li>💬 Chat with your shopping agent, save links by sending them.</li>
+                <li>🔒 Keep your wishlist if you reinstall or switch computers.</li>
+              </ul>
+              <Button
+                type="button"
+                size="lg"
+                variant="brand"
+                className="w-full"
+                disabled={connecting}
+                onClick={async () => {
+                  setConnecting(true);
+                  try {
+                    const { url } = await connectTelegram();
+                    window.open(url, "_blank", "noopener,noreferrer");
+                    toast("Press Start in Telegram to finish connecting.");
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  } finally {
+                    setConnecting(false);
+                  }
+                }}
+              >
+                <Send className="size-4" aria-hidden="true" />
+                {connecting ? "Opening Telegram…" : "Connect Telegram"}
+              </Button>
+            </>
+          )}
         </div>
       </GlassSheet>
     </div>

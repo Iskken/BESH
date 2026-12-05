@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/lurk/AppShell";
 import { NoteDialog } from "@/components/lurk/NoteDialog";
 import { ProductCard } from "@/components/lurk/ProductCard";
+import { TelegramNudge } from "@/components/lurk/TelegramNudge";
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
 import { useStore } from "@/lib/store";
@@ -94,6 +95,7 @@ function Wishlist() {
           </p>
         ) : null}
       </header>
+      <TelegramNudge />
 
       <nav
         aria-label="Filter wishlist"

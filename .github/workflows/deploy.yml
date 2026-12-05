@@ -1,6 +1,7 @@
 # Deploy to Vercel production on every push to main (or by hand: Actions → Deploy → Run workflow).
 #   app:     apps/web (Next.js app, API, Telegram webhook)  → https://lurk-omega.vercel.app   (Vercel builds it)
 #   website: lurk-seven-product-gallery (TanStack Start)     → https://lurk-gallery.vercel.app (built here, uploaded prebuilt)
+#            with the extension built for the production API as its download (public/Lurk-Extension.zip)
 # Each part deploys only when its files changed; a manual run deploys both.
 # Needs the repository secret VERCEL_TOKEN (vercel.com/account/tokens, scope: cr1m1s-projects).
 # Production environment variables live in the Vercel projects, not here.
@@ -35,6 +36,8 @@ jobs:
               - 'pnpm-workspace.yaml'
             website:
               - 'lurk-seven-product-gallery/**'
+              - 'apps/extension/**'
+              - 'packages/shared/**'
 
   app:
     needs: changes
@@ -66,6 +69,15 @@ jobs:
       # Node 22: Nitro stamps the function's runtime from the build machine's Node (Vercel no longer runs 20).
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # The extension the website offers for download, built for the production API.
+      - uses: pnpm/action-setup@v4
+      - name: Build the extension zip
+        working-directory: .
+        run: |
+          pnpm install --frozen-lockfile --filter extension...
+          cd apps/extension
+          LURK_API="${{ env.LURK_API }}" LURK_ZIP_OUT=../../lurk-seven-product-gallery/public/Lurk-Extension.zip node build.mjs
+          echo "VITE_EXTENSION_VERSION=$(node -p "require('./manifest.json').version")" >> "$GITHUB_ENV"
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Build for Vercel
