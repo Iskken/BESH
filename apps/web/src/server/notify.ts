@@ -23,7 +23,7 @@ export async function telegramEnabled(): Promise<boolean> {
   return telegramConfigured() && (await getSetting("telegram_enabled")) !== "off";
 }
 
-async function sendTelegram(text: string): Promise<boolean> {
+export async function sendTelegram(text: string): Promise<boolean> {
   try {
     const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: "POST",
