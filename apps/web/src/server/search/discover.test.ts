@@ -6,7 +6,7 @@ import { createCapture } from "../captures";
 import { setFetchDeps } from "../live/fetch";
 import { setDataForSeoTransport } from "../live/dataforseo";
 import { searchPlanPrompt, fakeSearchPlan, type SearchPlanOutput } from "../llm/prompts/agent-search-plan";
-import { discover, trackedCandidates } from "../providers/live";
+import { discover, liveProvider, trackedCandidates } from "../providers/live";
 import { setQueryStagger } from "./finder";
 
 /** Saved store pages (5 Dec 2026) behind a fake network; Google results and the agent's plan are faked. */
@@ -89,6 +89,17 @@ describe("discovery with the product search (on save)", () => {
     const tracked = await trackedCandidates(r.missionId);
     // The Venu 3 page that came back for the Venu 3S query is "not this model" there: not tracked as an alternative.
     expect(tracked.map((o) => [o.retailer, o.matchConfidence])).toEqual([["notebook.hu", null]]);
+  });
+
+  it("a pipeline run that starts while the item is being searched waits for the search (user edited the item)", async () => {
+    world((q) => (q.includes("Venu 3S") ? [] : [{ url: KONZOL, title: "Garmin Venu 3 okosóra - Fekete" }]));
+    agentPlans({ queries: [], must: [], avoidBrands: [], reason: "" });
+    const r = await saveFromAlza();
+    const first = liveProvider.search({ missionId: r.missionId });
+    await new Promise((x) => setTimeout(x, 50)); // the first run has claimed the item and is searching
+    const second = await liveProvider.search({ missionId: r.missionId });
+    expect(second.map((o) => o.retailer)).toEqual(["konzolstudio.hu"]);
+    expect((await first).map((o) => o.retailer)).toEqual(["konzolstudio.hu"]);
   });
 
   it("'Start tracking' with alternatives off: the agent isn't asked", async () => {

@@ -33,6 +33,12 @@ const MAX_SHOPPING_QUERIES = 3;
 export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
 
 /** "search" (default): the WP11 product search (DataForSEO + agent-chosen alternatives). "serpapi": WP10 Google Shopping. */
+/**
+ * Searches in progress in this process. A pipeline run for a newer revision (the user edited the item while
+ * it was being searched) waits for the search instead of ranking an empty list.
+ */
+const inFlight = new Map<string, Promise<unknown>>();
+
 export const discoveryMode = () => (process.env.LIVE_DISCOVERY === "serpapi" ? "serpapi" : "search");
 
 /** Accessories that share the watch's name ("Garmin Venu 3S okosóra szíj"). "szíjjal" (= with strap) is fine. */
@@ -107,13 +113,16 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
   const [capture] = await db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).limit(1);
   if (!capture) return sum;
   if (discoveryMode() === "search") {
+    const run = discoverWithSearch(mission, capture, opts.deadlineMs);
+    inFlight.set(missionId, run);
     try {
-      const r = await discoverWithSearch(mission, capture, opts.deadlineMs);
+      const r = await run;
       Object.assign(sum, { searched: true, exact: r.exact, alternatives: r.alternatives, newStores: r.newStores });
     } catch (e) {
       if (e instanceof DataForSeoBudgetExceeded) sum.budgetExceeded = true;
       else throw e;
     } finally {
+      inFlight.delete(missionId);
       logEvent("live.discover", { missionId, mode: "search", ...sum });
     }
     return sum;
@@ -310,6 +319,7 @@ export class LiveProvider implements OfferProvider {
     // The product search (DataForSEO, every page read) takes 1–3 minutes; Shopping discovery ~30 s.
     const budgetMs = discoveryMode() === "search" ? 220_000 : 90_000;
     if (m && !m.at) await discover(q.missionId, { deadlineMs: Date.now() + budgetMs, minAgeMs: Number.MAX_SAFE_INTEGER });
+    else await inFlight.get(q.missionId)?.catch(() => undefined);
     return trackedCandidates(q.missionId);
   }
 

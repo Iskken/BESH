@@ -45,6 +45,16 @@ export interface WishlistItem {
   bucket?: string;
   /** Prices come (partly) from simulated history. */
   simulated?: boolean;
+  /** Whether Lurk is searching the stores for this item right now. */
+  search?: ItemSearch;
+}
+
+export interface ItemSearch {
+  state: "searching" | "ready" | "failed" | "idle";
+  /** When the current search started (ISO), while searching. */
+  startedAt: string | null;
+  /** The agent has read the user's note for this search. */
+  understood: boolean;
 }
 
 export interface Profile {

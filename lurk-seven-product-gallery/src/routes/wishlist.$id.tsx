@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/lurk/AppShell";
 import { PriceChart } from "@/components/lurk/PriceChart";
 import { ProductImage } from "@/components/lurk/ProductImage";
+import { SearchFailed, SearchProgress, SearchSkeletons } from "@/components/lurk/SearchProgress";
 import { StatusLine } from "@/components/lurk/StatusLine";
 import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,8 @@ function ProductDetails() {
   // Only real photos are shown; extra angles appear once the backend provides them.
   const photos = item.image ? [item.image] : [];
   const best = item.offers[0];
+  const searching = item.search?.state === "searching";
+  const nothingYet = item.offers.length === 0 && item.alternatives.length === 0;
 
   return (
     <AppShell>
@@ -249,16 +252,22 @@ function ProductDetails() {
       </div>
 
       <div className="mt-14 grid gap-4 md:grid-cols-2">
-        <section className="rounded-[2rem] bg-brand-soft p-7 md:col-span-2">
-          <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
-            <Sparkles className="size-4" aria-hidden="true" />
-            My take
-          </h2>
-          <p className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-            {item.recommendation.title}
-          </p>
-          <p className="mt-2 max-w-2xl text-foreground/75">{item.recommendation.reasoning}</p>
-        </section>
+        {searching ? (
+          <SearchProgress search={item.search!} className="md:col-span-2" />
+        ) : (
+          <section className="rounded-[2rem] bg-brand-soft p-7 md:col-span-2">
+            <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
+              <Sparkles className="size-4" aria-hidden="true" />
+              My take
+            </h2>
+            <p className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+              {item.recommendation.title}
+            </p>
+            <p className="mt-2 max-w-2xl text-foreground/75">{item.recommendation.reasoning}</p>
+          </section>
+        )}
+
+        {searching && nothingYet ? <SearchSkeletons /> : null}
 
         {item.offers.length > 0 ? (
           <section id="offers" className="scroll-mt-28 rounded-[2rem] bg-surface p-7 shadow-soft">
@@ -308,8 +317,15 @@ function ProductDetails() {
             <h2 className="text-xl font-bold tracking-tight">Alternatives</h2>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {item.alternatives.map((alt) => (
-                <li key={alt.name} className="flex items-center gap-4 rounded-3xl bg-secondary/50 p-3">
-                  <ProductImage src={alt.image} alt={alt.name} className="size-24 shrink-0 rounded-2xl" />
+                <li
+                  key={alt.name}
+                  className="flex items-center gap-4 rounded-3xl bg-secondary/50 p-3"
+                >
+                  <ProductImage
+                    src={alt.image}
+                    alt={alt.name}
+                    className="size-24 shrink-0 rounded-2xl"
+                  />
                   <div className="min-w-0">
                     <p className="text-sm text-muted-foreground">{alt.brand}</p>
                     <p className="truncate text-[15px] font-semibold">{alt.name}</p>
@@ -329,7 +345,11 @@ function ProductDetails() {
           </section>
         ) : null}
 
-        {item.offers.length === 0 ? (
+        {!searching && nothingYet && item.search?.state === "failed" ? (
+          <SearchFailed className="md:col-span-2" />
+        ) : null}
+
+        {!searching && item.offers.length === 0 && item.search?.state !== "failed" ? (
           <p className="rounded-[2rem] bg-surface p-7 text-muted-foreground shadow-soft md:col-span-2">
             Offers, alternatives and price history will show up here once price tracking is
             connected.

@@ -103,7 +103,9 @@ async function withRetry<T>(run: () => Promise<T>): Promise<T> {
       return await run();
     } catch (e) {
       const msg = (e as Error).message;
-      if (attempt >= ATTEMPTS || !/DataForSEO (401|50)\d\d/.test(msg)) throw e;
+      // "No Search Results" (40102) is retried once: it's sometimes wrong, but usually means what it says.
+      const limit = /DataForSEO 40102/.test(msg) ? 2 : ATTEMPTS;
+      if (attempt >= limit || !/DataForSEO (401|50)\d\d/.test(msg)) throw e;
       logEvent("dataforseo.retry", { attempt, error: msg.slice(0, 120) });
       await new Promise((r) => setTimeout(r, retryPauseMs * attempt));
     }

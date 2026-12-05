@@ -35,6 +35,28 @@ export interface UiItem {
   alternatives: { name: string; brand: string; image: string | null; price: number; why: string }[];
   history: number[];
   simulated: boolean;
+  /** Whether Lurk is searching the stores for this item right now (from the pipeline's research status). */
+  search: UiSearch;
+}
+
+export interface UiSearch {
+  state: "searching" | "ready" | "failed" | "idle";
+  /** When the current search started (ISO), while searching. */
+  startedAt: string | null;
+  /** The agent has read the user's note (intent) for this search. */
+  understood: boolean;
+}
+
+/** A search that hasn't finished in this long has died with its process: don't spin forever. */
+const SEARCH_STALE_MS = 8 * 60 * 1000;
+
+export function searchStatus(m: { researchStatus: string; updatedAt: string; intent: unknown } | undefined, nowMs = Date.now()): UiSearch {
+  if (!m) return { state: "idle", startedAt: null, understood: false };
+  const understood = m.intent != null;
+  if (m.researchStatus === "researching") {
+    return nowMs - Date.parse(m.updatedAt) < SEARCH_STALE_MS ? { state: "searching", startedAt: m.updatedAt, understood } : { state: "failed", startedAt: null, understood };
+  }
+  return { state: m.researchStatus === "ready" ? "ready" : m.researchStatus === "failed" ? "failed" : "idle", startedAt: null, understood };
 }
 
 export interface UiProfile {
@@ -86,7 +108,7 @@ async function putSetting(key: string, value: unknown) {
   await db.insert(schema.settings).values({ key, value: v }).onConflictDoUpdate({ target: schema.settings.key, set: { value: v } });
 }
 
-function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string | null): UiItem {
+function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string | null, search: UiSearch): UiItem {
   const saved = savedOffer(i);
   const best = cheapestSame(i);
   const savedPrice = saved?.total ?? saved?.price ?? 0;
@@ -160,6 +182,7 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
     })),
     history: historySource?.history.slice(-12) ?? [],
     simulated: i.offers.some((o) => o.simulated),
+    search,
   };
 }
 
@@ -175,7 +198,7 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
 
   let items = ctx.items.map((i) => {
     const c = capOf(i.missionId);
-    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null);
+    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null, searchStatus(missions.find((m) => m.id === i.missionId)));
   });
   // The user's own order wins; new items go on top.
   const pos = new Map(order.map((id, n) => [id, n]));
