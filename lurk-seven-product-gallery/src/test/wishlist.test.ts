@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { WishlistItem } from "@/lib/demo-data";
-import { filterItems, formatPrice, pickWithinBudget, statusLabel, totals } from "@/lib/wishlist";
+import { filterItems, formatPrice, statusLabel, totals } from "@/lib/wishlist";
 
 // Test fixtures only (the app itself has no built-in data; it loads from the Lurk app).
 const item = (id: string, p: Partial<WishlistItem>): WishlistItem => ({
@@ -42,18 +42,6 @@ describe("wishlist rules", () => {
 
   it("Upcoming lists deadlines soonest first", () => {
     expect(filterItems(items, "upcoming").map((i) => i.id)).toEqual(["watch", "jacket"]);
-  });
-
-  it("never spends more than the budget and skips items saved for later", () => {
-    const { picked, spent, left } = pickWithinBudget(items, 50000);
-    expect(picked.map((i) => i.id)).toEqual(["earbuds", "lamp"]);
-    expect(spent).toBe(43770);
-    expect(left).toBe(6230);
-  });
-
-  it("leaves items without a price out of budget picks", () => {
-    const unpriced = item("unpriced", { price: 0, savedPrice: 0, priority: true });
-    expect(pickWithinBudget([unpriced, ...items], 300000).picked.map((i) => i.id)).not.toContain("unpriced");
   });
 
   it("words a deadline as 'Buy before <day>' and formats forints", () => {

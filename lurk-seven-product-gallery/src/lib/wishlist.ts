@@ -42,35 +42,6 @@ export function totals(items: WishlistItem[]) {
   };
 }
 
-/**
- * Suggested order only; the user's own order always wins in the wishlist.
- * Priority first, then nearest deadline, then biggest saving. "For later" goes last.
- */
-export function suggestOrder(items: WishlistItem[]): WishlistItem[] {
-  const rank = (i: WishlistItem) => (i.status === "later" ? 2 : i.priority ? 0 : 1);
-  return [...items].sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999") ||
-      savingsOf(b) - savingsOf(a),
-  );
-}
-
-/** Walks the suggested order and keeps every item that still fits the budget. */
-export function pickWithinBudget(items: WishlistItem[], budget: number) {
-  let left = budget;
-  const picked: WishlistItem[] = [];
-  for (const item of suggestOrder(items)) {
-    // Items without a known price can't be counted against a budget.
-    if (item.status === "later" || item.price <= 0) continue;
-    if (item.price <= left) {
-      picked.push(item);
-      left -= item.price;
-    }
-  }
-  return { picked, spent: budget - left, left };
-}
-
 const MONTHS = [
   "January",
   "February",

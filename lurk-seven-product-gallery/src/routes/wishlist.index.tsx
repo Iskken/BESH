@@ -160,13 +160,6 @@ function Wishlist() {
                   canMoveUp={reorderable && index > 0}
                   canMoveDown={reorderable && index < items.length - 1}
                   onMove={(direction) => moveItem(item.id, index + direction)}
-                  onTogglePriority={() => updateItem(item.id, { priority: !item.priority })}
-                  onToggleLater={() =>
-                    updateItem(item.id, {
-                      status:
-                        item.status === "later" ? (item.deadline ? "deadline" : "saved") : "later",
-                    })
-                  }
                   onEditNote={() => setEditing(item)}
                   onMoveTo={(section) => {
                     moveToSection(item.id, section);

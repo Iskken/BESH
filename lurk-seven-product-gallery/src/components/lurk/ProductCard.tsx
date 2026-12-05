@@ -20,8 +20,6 @@ interface Props {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onMove: (direction: -1 | 1) => void;
-  onTogglePriority: () => void;
-  onToggleLater: () => void;
   onEditNote: () => void;
   onRemove: () => void;
   onMoveTo: (section: "priority" | "deals" | "later" | "upcoming") => void;
@@ -39,8 +37,6 @@ export function ProductCard({
   canMoveUp,
   canMoveDown,
   onMove,
-  onTogglePriority,
-  onToggleLater,
   onEditNote,
   onRemove,
   onMoveTo,
