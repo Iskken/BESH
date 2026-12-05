@@ -77,6 +77,6 @@ export const prioritizePrompt: PromptDef<PriorityInput, PriorityOutput> = {
       JSON.stringify(i.items.map((x) => ({ missionId: x.missionId, title: x.title, savedAt: x.savedAt.slice(0, 10), comment: x.comment ?? null })), null, 2),
     ].join("\n\n"),
   fake: fallbackPriorities,
-  maxTokens: 2048,
+  maxTokens: 8192,
 };
 

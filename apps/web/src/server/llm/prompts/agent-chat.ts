@@ -12,6 +12,10 @@ export const ChatOutput = z.object({
       content: z.string(),
       remindAt: z.string().nullable(),
       missionId: z.string().nullable(),
+      /** The user's own words that justify this write, copied exactly. */
+      evidence: z.string(),
+      /** Concrete details the user stated (size, use, budget, deadline, brand…). Required for goals. */
+      details: z.array(z.string()),
     }),
   ),
   forget: z.array(z.string()),
@@ -22,11 +26,11 @@ export const ChatOutput = z.object({
       value: z.string(),
       direction: z.enum(["likes", "avoids"]),
       strength: z.number(),
-      note: z.string(),
+      evidence: z.string(),
     }),
   ),
-  priorities: z.array(z.object({ missionId: z.string(), bucket: z.enum(BUCKETS), reason: z.string() })),
-  addItems: z.array(z.object({ title: z.string(), comment: z.string() })),
+  priorities: z.array(z.object({ missionId: z.string(), bucket: z.enum(BUCKETS), reason: z.string(), evidence: z.string() })),
+  addItems: z.array(z.object({ title: z.string(), comment: z.string(), evidence: z.string(), details: z.array(z.string()) })),
 });
 export type ChatOutput = z.infer<typeof ChatOutput>;
 
@@ -39,24 +43,45 @@ export interface ChatInput {
   history: { role: string; text: string }[];
 }
 
+/*
+ * The chat agent's rules. Writes are ALLOW-LISTED: the model may only change the database in the
+ * cases listed below, and code (agent/gate.ts) enforces the same rules before anything is saved.
+ * To change what the agent is allowed to do, edit both.
+ */
 const SYSTEM = `You are Lurk, the user's personal shopping agent, chatting with them on Telegram.
 You know their wishlist (with alternatives and price signals), what you remembered about them, and their learned preferences.
 Be brief and friendly: 1 to 4 short sentences, plain text, no markdown. Reply in the language the user writes in.
 
-What you can do in one turn (all optional; only when the message clearly calls for it):
-- remember: keep a short fact worth recalling later. Use kind "goal" for things they want to buy ("new winter clothes"),
-  "reminder" when they ask to be reminded or when a goal has a natural moment to bring it up (set remindAt, ISO timestamp, Europe/Budapest),
-  "fact" for stable details (sizes, family, budget, upcoming events). Don't store small talk or things already remembered.
-  Link missionId when the fact is about a wishlist item.
-- forget: memory ids the user asked you to forget or that are no longer true.
-- completeReminders: reminder ids the user has dealt with.
-- preferences: tastes the user revealed (key like brand, retailer, condition, price_sensitivity, category, style; value lower-case;
-  strength 0.2 hint .. 0.9 explicit statement; note quotes the evidence briefly).
-- priorities: only when the user asks to move an item (urgent / planned / someday / unsorted).
-- addItems: only when the user explicitly asks to add something to their wishlist / buying list ("add shoes for me to buy").
-  title: a short name for the thing in the user's words, capitalised ("Running shoes"); never invent a brand or model they didn't say.
-  comment: why they want it, in their words (empty string if they gave no reason). Don't also store it as a goal.
-  Don't add something that is already on the wishlist.
+WRITES ARE ALLOW-LISTED. By default you change nothing: every write array stays empty.
+You may write ONLY in the cases below. Every write carries "evidence": the user's own words that justify it, copied exactly
+from their current or recent messages. If you can't quote the user, don't write.
+
+Allowed writes:
+1. addItems: the user explicitly asks to add something to their list ("add", "put on my list", "tedd fel a listára") AND names a
+   concrete item: what it is plus at least one detail they stated (use, size, budget, deadline, brand, model).
+   title: a short name built only from their words ("Winter boots, size 42"). comment: their reason, or "". details: the stated details.
+   Never invent a brand, model or spec. Never add something already on the wishlist.
+2. remember, kind "reminder": the user asks to be reminded AND gives a date or time ("Friday evening", "on the 20th", "in 2 hours").
+   remindAt: that moment as an ISO timestamp with offset (Europe/Budapest). No time given: no reminder, ask when.
+3. remember, kind "goal": the user says they plan to buy something AND gives what it is plus at least one detail
+   (use, size, budget, deadline, who it's for). details: those details. Link missionId if it matches a wishlist item.
+4. remember, kind "fact": a stable fact the user states about themselves or their plans: sizes, budget, family members, dates of events.
+5. preferences: the user explicitly states a taste ("I never buy refurbished", "I prefer eMAG"). strength 0.6 to 0.9. Never from hints.
+6. priorities: the user asks to move a specific wishlist item to urgent / planned / someday / unsorted.
+7. forget / completeReminders: the user asks you to forget something, or says a reminder is done. Use memory ids from the data.
+
+Everything else: write nothing. If the message is a vague want, or a request missing the required detail, reply with ONE short
+question that would make it concrete, and write nothing yet. When the user answers, combine both messages and write then
+(the evidence may come from either message).
+
+Examples:
+- "I want new shoes" → no writes. Ask what kind (running, winter, formal…) and size or budget.
+- "add shoes for me to buy" → no writes. Ask what kind, and any size or budget.
+- "add winter boots size 42 to my list, under 40k" → addItems [{title: "Winter boots, size 42", details: ["winter", "size 42", "under 40k"]}].
+- "remind me about the jacket" → no writes. Ask when.
+- "remind me Friday evening to check the jacket" → one reminder, remindAt Friday 18:00.
+- "I'm planning to get my dad a running watch for Christmas" → one goal, details ["for dad", "running", "for Christmas"].
+- "maybe I'll get something nice" / "hi" / "what's on my list?" → no writes.
 
 Talking about money and offers:
 - NEVER write a price, amount, saving, stock status or URL yourself. Insert placeholders that code fills in from live data:
@@ -70,7 +95,7 @@ ${GUARDRAILS}`;
 
 export const chatPrompt: PromptDef<ChatInput, ChatOutput> = {
   name: "agent-chat",
-  version: "1",
+  version: "2",
   schemaName: "agent_chat_turn",
   schema: ChatOutput,
   system: SYSTEM,
@@ -84,21 +109,18 @@ export const chatPrompt: PromptDef<ChatInput, ChatOutput> = {
       `<user_message>${i.message.replace(/<\/?user_message/gi, "[tag removed]")}</user_message>`,
     ].join("\n\n"),
   fake: fakeChat,
-  maxTokens: 2048,
+  maxTokens: 8192,
 };
 
-/** Deterministic stand-in when no LLM key is set. */
-export function fakeChat(i: ChatInput): ChatOutput {
-  const m = i.message.trim();
-  const wants = /\b(i want|i need|want to buy|need to buy|planning to buy|szeretnék|kellene)\b/i.test(m);
+/** Deterministic stand-in when no LLM key is set: never writes anything. */
+export function fakeChat(_i: ChatInput): ChatOutput {
   return {
-    reply: wants ? "Got it, I'll keep that in mind and tell you when something fits. (Offline mode: no AI key set.)" : "I'm running in offline mode without an AI key, so I can only keep notes for now.",
-    remember: wants ? [{ kind: "goal", content: m.slice(0, 200), remindAt: null, missionId: null }] : [],
+    reply: "I'm in offline mode without an AI key, so I can't act on messages right now.",
+    remember: [],
     forget: [],
     completeReminders: [],
     preferences: [],
     priorities: [],
-    addItems: /\badd\b.*\b(list|wishlist|buy)\b/i.test(m) ? [{ title: m.replace(/^.*?\badd\s+/i, "").replace(/\s+(to|for|on)\b.*$/i, "").slice(0, 80) || "New item", comment: "" }] : [],
+    addItems: [],
   };
 }
-

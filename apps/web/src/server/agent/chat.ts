@@ -6,6 +6,8 @@ import { loadContext, cheapestSame, savedOffer, type AgentContext } from "./cont
 import { learnPreference, remember, setMemoryStatus } from "./memory";
 import { prioritize, setPriorityByUser } from "./priority";
 import { checkTemplate, offerIndex, renderTemplate } from "./render";
+import { gateWrites, type Rejection } from "./gate";
+import { logEvent } from "../log";
 
 /** One chat turn with the agent (Telegram or web). The model decides what to remember; code applies it. */
 
@@ -53,6 +55,7 @@ export interface ChatResult {
   learned: string[];
   moved: string[];
   added: string[];
+  rejected: Rejection[];
   fallbackUsed: boolean;
 }
 
@@ -68,29 +71,32 @@ export async function chat(userId: string, message: string, channel: "telegram" 
 
   const r = await runPrompt(chatPrompt, input, {
     fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], addItems: [] }),
-    postCheck: (o) => {
-      const t = checkTemplate(o.reply, offerIds);
-      if (t) return t;
-      if (o.remember.some((x) => x.missionId && !missionIds.has(x.missionId))) return "unknown missionId in remember";
-      if (o.remember.some((x) => x.remindAt && Number.isNaN(Date.parse(x.remindAt)))) return "bad remindAt";
-      if (o.priorities.some((x) => !missionIds.has(x.missionId))) return "unknown missionId in priorities";
-      return null;
-    },
+    postCheck: (o) => checkTemplate(o.reply, offerIds),
   });
-  const o = r.output;
+
+  // Allow-list gate: only writes that quote the user and meet the rules are saved.
+  const recentUser = ctx.history.filter((h) => h.role === "user").slice(-3).map((h) => h.text);
+  const gate = gateWrites(r.output, {
+    userTexts: [message, ...recentUser],
+    nowMs: Date.now(),
+    memoryIds: memIds,
+    missionIds,
+    wishlistTitles: ctx.items.map((i) => i.title),
+  });
+  if (gate.rejected.length) logEvent("agent.writes_rejected", { userId, rejected: gate.rejected });
+  const o = gate.allowed;
+
   const remembered: string[] = [];
   for (const m of o.remember) {
-    if (!m.content.trim()) continue;
     await remember(userId, { kind: m.kind, content: m.content.trim(), remindAt: m.remindAt ? new Date(m.remindAt).toISOString() : null, missionId: m.missionId, source: channel === "telegram" ? "telegram" : "action" });
     remembered.push(m.content.trim());
   }
   let forgot = 0;
-  for (const id of o.forget) if (memIds.has(id)) (await setMemoryStatus(id, "forgotten"), forgot++);
-  for (const id of o.completeReminders) if (memIds.has(id)) await setMemoryStatus(id, "done");
+  for (const id of o.forget) (await setMemoryStatus(id, "forgotten"), forgot++);
+  for (const id of o.completeReminders) await setMemoryStatus(id, "done");
   const learned: string[] = [];
   for (const p of o.preferences) {
-    if (!p.key.trim() || !p.value.trim()) continue;
-    await learnPreference(userId, { ...p, source: channel, note: p.note.slice(0, 200) });
+    await learnPreference(userId, { key: p.key, value: p.value, direction: p.direction, strength: p.strength, source: channel, note: p.evidence.slice(0, 200) });
     learned.push(`${p.direction} ${p.key}=${p.value}`);
   }
   const moved: string[] = [];
@@ -102,16 +108,17 @@ export async function chat(userId: string, message: string, channel: "telegram" 
   const added: string[] = [];
   for (const a of o.addItems) {
     const title = a.title.trim().slice(0, 120);
-    if (!title) continue;
     await addWishlistItem(userId, title, a.comment.trim() || null, channel);
     added.push(title);
   }
   // New items get a priority right away so they show up sorted.
   if (added.length) await prioritize(await loadContext(userId));
 
-  const reply = renderTemplate(o.reply, idx);
+  let reply = renderTemplate(o.reply, idx);
+  // The model may have said it saved something the gate blocked: say so plainly.
+  if (gate.rejected.length) reply += `\n\n(Not saved: ${gate.rejected.map((x) => `${x.what.replace(/^\w+: /, "")} — ${friendly(x.why)}`).join("; ")}.)`;
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "agent", text: reply, telegramMessageId: null, createdAt: nowIso() });
-  return { reply, remembered, forgot, learned, moved, added, fallbackUsed: r.fallbackUsed };
+  return { reply, remembered, forgot, learned, moved, added, rejected: gate.rejected, fallbackUsed: r.fallbackUsed };
 }
 
 /** A wishlist item added by talking to the agent: no product page yet, price unknown. */
@@ -130,4 +137,12 @@ export async function addWishlistItem(userId: string, title: string, comment: st
     await tx.insert(schema.missions).values({ id: missionId, userId, captureId, state: "active", researchStatus: "idle", revision: 1, createdAt: now, updatedAt: now });
   });
   return missionId;
+}
+
+function friendly(why: string): string {
+  if (why.includes("concrete detail")) return "tell me what kind, plus a size, use, budget or deadline";
+  if (why.includes("without a time")) return "tell me when to remind you";
+  if (why.includes("past or over")) return "that time doesn't work";
+  if (why.includes("already on")) return "it's already on your list";
+  return "I couldn't tie it to what you wrote";
 }
