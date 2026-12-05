@@ -17,7 +17,7 @@ const POLL_MS = 2000;
 const FLASH_MS = 8000;
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" });
-const BUCKET_TONE: Record<string, string> = { urgent: "var(--red)", planned: "var(--saffron)", someday: "var(--moss)", unsorted: "var(--ink-3)" };
+const BUCKET_TONE: Record<string, string> = { priority: "var(--red)", upcoming: "var(--cobalt)", deals: "var(--moss)", later: "var(--saffron)", unsorted: "var(--ink-3)" };
 
 /** Remembers each row's version; returns "new" / "changed" for rows that differ from the last poll, kept for FLASH_MS. */
 function useChanges() {

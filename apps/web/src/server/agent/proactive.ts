@@ -15,7 +15,7 @@ const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n).rep
 
 /**
  * Price lows: the saved listing or the identical product elsewhere hits its lowest price in 60 days
- * (in stock, total fully known). "someday" items are only flagged when the drop is at least 10% below the 60-day high.
+ * (in stock, total fully known). "later" items are only flagged when the drop is at least 10% below the 60-day high.
  */
 export async function checkPriceLows(ctx: AgentContext, skip: ReadonlySet<string> = new Set()): Promise<number> {
   let sent = 0;
@@ -29,7 +29,7 @@ export async function checkPriceLows(ctx: AgentContext, skip: ReadonlySet<string
     {
       if (!o || !o.stats || o.total == null) continue;
       const dropPct = Math.round((1 - o.stats.current / o.stats.high60) * 100);
-      if (item.priority?.bucket === "someday" && dropPct < 10) continue;
+      if (item.priority?.bucket === "later" && dropPct < 10) continue;
       const where = o.kind === "saved" ? `at ${o.retailer}` : `at ${o.retailer} (same product, different shop)`;
       const vsSaved = o.kind !== "saved" && saved?.total != null && o.total < saved.total ? ` That's ${money(saved.total - o.total)} less than where you saved it.` : "";
       const why = item.comment ? ` You saved it because: "${clip(item.comment, 160)}"` : "";

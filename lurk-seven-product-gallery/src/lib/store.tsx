@@ -23,6 +23,8 @@ interface Store {
   replaceItem: (item: WishlistItem) => void;
   removeItem: (id: string) => void;
   moveItem: (id: string, toIndex: number) => void;
+  /** Move an item to another section (priority, deals, later, upcoming). */
+  moveToSection: (id: string, section: "priority" | "deals" | "later" | "upcoming") => void;
   updateProfile: (patch: Partial<Profile>) => void;
   addOpen: boolean;
   addMode: AddMode;
@@ -157,9 +159,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
       if (!before) return;
       if (patch.note !== undefined) sendLater(`note:${id}`, { action: "note", id, note: patch.note });
-      if (patch.priority !== undefined && patch.priority !== before.priority) void send({ action: "priority", id, on: patch.priority });
-      if (patch.status !== undefined && (patch.status === "later") !== (before.status === "later"))
+      if (patch.priority !== undefined && patch.priority !== before.priority) {
+        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, bucket: patch.priority ? "priority" : "deals" } : i)));
+        void send({ action: "priority", id, on: patch.priority });
+      }
+      if (patch.status !== undefined && (patch.status === "later") !== (before.status === "later")) {
+        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, bucket: patch.status === "later" ? "later" : "deals" } : i)));
         void send({ action: "later", id, on: patch.status === "later" });
+      }
       if (patch.deadline !== undefined && patch.deadline !== before.deadline) void send({ action: "deadline", id, deadline: patch.deadline });
       if (patch.targetPrice !== undefined) sendLater(`target:${id}`, { action: "meta", id, targetPrice: Math.round(patch.targetPrice) });
       if (patch.occasion !== undefined) sendLater(`occasion:${id}`, { action: "meta", id, occasion: patch.occasion });
@@ -203,6 +210,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [send],
   );
 
+  const moveToSection = useCallback(
+    (id: string, section: "priority" | "deals" | "later" | "upcoming") => {
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === id
+            ? { ...i, bucket: section, priority: section === "priority", status: section === "later" ? "later" : i.status === "later" ? "saved" : i.status }
+            : i,
+        ),
+      );
+      void send({ action: "bucket", id, bucket: section });
+    },
+    [send],
+  );
+
   const updateProfile = useCallback(
     (patch: Partial<Profile>) => {
       setProfile((prev) => ({ ...prev, ...patch }));
@@ -231,13 +252,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       replaceItem,
       removeItem,
       moveItem,
+      moveToSection,
       updateProfile,
       addOpen,
       addMode,
       openAdd,
       closeAdd,
     }),
-    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, updateProfile, addOpen, addMode, openAdd, closeAdd],
+    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, addMode, openAdd, closeAdd],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

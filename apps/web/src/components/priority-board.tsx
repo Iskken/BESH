@@ -8,9 +8,10 @@ import type { Board, BoardCard } from "@/server/agent/board";
 type Bucket = BoardCard["bucket"];
 
 const COLUMNS: { id: Bucket; label: string; hint: string; tone: string }[] = [
-  { id: "urgent", label: "Urgent", hint: "Needed soon, or there's a deadline", tone: "var(--red)" },
-  { id: "planned", label: "Planned", hint: "A real need, not pressing", tone: "var(--saffron)" },
-  { id: "someday", label: "Someday", hint: "Wants, browsing, no rush", tone: "var(--moss)" },
+  { id: "priority", label: "Priority", hint: "Needed now", tone: "var(--red)" },
+  { id: "upcoming", label: "Upcoming", hint: "Tied to a date or occasion", tone: "var(--cobalt)" },
+  { id: "deals", label: "Good deals", hint: "Buy when the price is right", tone: "var(--moss)" },
+  { id: "later", label: "For later", hint: "Wants, browsing, no rush", tone: "var(--saffron)" },
   { id: "unsorted", label: "Unsorted", hint: "No reason given, so no intent to go on", tone: "var(--ink-3)" },
 ];
 
@@ -90,7 +91,7 @@ export function PriorityBoard({ initial, aiLabel }: { initial: Board; aiLabel: s
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {COLUMNS.map((col) => {
           const cards = byBucket.get(col.id)!;
           const known = cards.filter((c) => c.savedTotal != null);

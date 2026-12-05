@@ -1,20 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowDown,
-  ArrowUp,
-  Clock,
-  MoreHorizontal,
-  PencilLine,
-  Star,
-  StarOff,
-  Trash2,
-  Undo2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Clock, MoreHorizontal, PencilLine, Star, Tag, Trash2 } from "lucide-react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -33,7 +24,15 @@ interface Props {
   onToggleLater: () => void;
   onEditNote: () => void;
   onRemove: () => void;
+  onMoveTo: (section: "priority" | "deals" | "later" | "upcoming") => void;
 }
+
+const SECTION_ITEMS = [
+  { id: "priority", label: "Priority", icon: Star },
+  { id: "deals", label: "Good deals", icon: Tag },
+  { id: "later", label: "For later", icon: Clock },
+  { id: "upcoming", label: "Upcoming", icon: CalendarDays },
+] as const;
 
 export function ProductCard({
   item,
@@ -44,6 +43,7 @@ export function ProductCard({
   onToggleLater,
   onEditNote,
   onRemove,
+  onMoveTo,
 }: Props) {
   return (
     <article className="group relative rounded-[1.75rem] bg-surface p-2.5 shadow-soft transition-transform duration-300 ease-fluid hover:-translate-y-0.5">
@@ -72,17 +72,18 @@ export function ProductCard({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="glass glass-strong w-52 rounded-2xl p-1.5">
-          <DropdownMenuItem className="rounded-xl" onSelect={onTogglePriority}>
-            {item.priority ? <StarOff /> : <Star />}
-            {item.priority ? "Remove priority" : "Make priority"}
-          </DropdownMenuItem>
+          <DropdownMenuLabel className="px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted-foreground">Move to section</DropdownMenuLabel>
+          {SECTION_ITEMS.map(({ id, label, icon: Icon }) => (
+            <DropdownMenuItem key={id} className="rounded-xl" disabled={item.bucket === id} onSelect={() => onMoveTo(id)}>
+              <Icon />
+              {label}
+              {item.bucket === id ? <span className="ml-auto text-[11px] text-muted-foreground">here</span> : null}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
           <DropdownMenuItem className="rounded-xl" onSelect={onEditNote}>
             <PencilLine />
             Edit note
-          </DropdownMenuItem>
-          <DropdownMenuItem className="rounded-xl" onSelect={onToggleLater}>
-            {item.status === "later" ? <Undo2 /> : <Clock />}
-            {item.status === "later" ? "Bring back" : "Save for later"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="rounded-xl" disabled={!canMoveUp} onSelect={() => onMove(-1)}>

@@ -70,7 +70,7 @@ Allowed writes:
    (use, size, budget, deadline, who it's for). details: those details. Link missionId if it matches a wishlist item.
 3. remember, kind "fact": a stable fact the user states about themselves or their plans: sizes, budget, family members, dates of events.
 4. preferences: the user explicitly states a taste ("I never buy refurbished", "I prefer eMAG"). strength 0.6 to 0.9. Never from hints.
-5. priorities: the user asks to move a specific wishlist item to urgent / planned / someday / unsorted.
+5. priorities: the user asks to move a specific wishlist item to priority / upcoming / deals ("good deals") / later ("for later") / unsorted.
 6. forget / completeReminders: the user asks you to forget something, or says a reminder is done. Use memory ids from the data.
 
 showItems (display only, not a write): the missionIds of up to 4 wishlist items your reply is about, in the order you mention them.

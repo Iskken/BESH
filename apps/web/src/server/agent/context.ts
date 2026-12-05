@@ -5,7 +5,7 @@ import { priceStats, totalOf, type PriceStats } from "./prices";
 /** Everything the agent knows, loaded live from the database. Money is integer HUF; null = unknown. */
 
 export type OfferKind = "saved" | "same_product" | "substitute";
-export type Bucket = "urgent" | "planned" | "someday" | "unsorted";
+export type Bucket = "priority" | "deals" | "later" | "upcoming" | "unsorted";
 
 export interface OfferFact {
   id: string;

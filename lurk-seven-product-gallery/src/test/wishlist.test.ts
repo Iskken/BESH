@@ -22,11 +22,11 @@ const item = (id: string, p: Partial<WishlistItem>): WishlistItem => ({
   ...p,
 });
 const items: WishlistItem[] = [
-  item("earbuds", { price: 29780, savedPrice: 32990, status: "deal", priority: true }),
-  item("lamp", { price: 13990, savedPrice: 14990, status: "deal" }),
-  item("watch", { price: 139990, savedPrice: 154990, status: "deadline", deadline: "2026-12-20", priority: true }),
-  item("kindle", { price: 61990, savedPrice: 64990, status: "later" }),
-  item("jacket", { price: 47990, savedPrice: 47990, status: "deadline", deadline: "2027-02-10" }),
+  item("earbuds", { price: 29780, savedPrice: 32990, status: "deal", priority: true, bucket: "priority" }),
+  item("lamp", { price: 13990, savedPrice: 14990, status: "deal", bucket: "deals" }),
+  item("watch", { price: 139990, savedPrice: 154990, status: "deadline", deadline: "2026-12-20", priority: true, bucket: "upcoming" }),
+  item("kindle", { price: 61990, savedPrice: 64990, status: "later", bucket: "later" }),
+  item("jacket", { price: 47990, savedPrice: 47990, status: "deadline", deadline: "2027-02-10", bucket: "upcoming" }),
 ];
 
 describe("wishlist rules", () => {
@@ -34,8 +34,10 @@ describe("wishlist rules", () => {
     expect(totals(items)).toEqual({ value: 293740, savings: 3210 + 1000 + 15000 + 3000 });
   });
 
-  it("Good deals shows only items below their saved price", () => {
-    expect(filterItems(items, "deals").map((i) => i.id)).toEqual(["earbuds", "lamp", "watch", "kindle"]);
+  it("sections show the items stored in that section", () => {
+    expect(filterItems(items, "deals").map((i) => i.id)).toEqual(["lamp"]);
+    expect(filterItems(items, "priority").map((i) => i.id)).toEqual(["earbuds"]);
+    expect(filterItems(items, "later").map((i) => i.id)).toEqual(["kindle"]);
   });
 
   it("Upcoming lists deadlines soonest first", () => {

@@ -3,9 +3,10 @@ import { GUARDRAILS, type PromptDef } from "../prompt";
 
 /** Agent: cross-item priority buckets. Kept free of server imports so the fake LLM can register it. */
 
-type Bucket = "urgent" | "planned" | "someday" | "unsorted";
+type Bucket = "priority" | "deals" | "later" | "upcoming" | "unsorted";
 
-export const BUCKETS = ["urgent", "planned", "someday", "unsorted"] as const;
+/** The wishlist sections, same as the gallery UI: Priority, Good deals, For later, Upcoming, plus unsorted. */
+export const BUCKETS = ["priority", "deals", "later", "upcoming", "unsorted"] as const;
 
 export const PriorityOutput = z.object({
   items: z.array(
@@ -31,9 +32,11 @@ export interface PriorityInput {
 const SYSTEM = `You are Lurk's prioritisation agent. The user keeps a wishlist; each item may carry a short comment saying why they saved it.
 Compare ALL items against each other and put each one into exactly one bucket:
 
-- urgent: needed soon. Something broke or ran out, there is a near deadline (within about 3 weeks), or the comment says it is needed now.
-- planned: a real need or a deliberate purchase with a reason or a timeframe, but not pressing.
-- someday: a want, not a need. Excitement, browsing, "not urgent", "looks cool", "maybe".
+- priority: needed now. Something broke or ran out, or the comment says it is needed right away.
+- upcoming: tied to a date or occasion: a birthday, Christmas, a trip, a move, "by Dec 20". Set the deadline.
+- deals: a real want or need without time pressure, to buy when the price is right ("waiting for Black Friday",
+  "if it gets cheaper", "under 30k", or a deliberate purchase with no date).
+- later: a want, not a need. Excitement, browsing, "not urgent", "looks cool", "maybe".
 - unsorted: there is no comment, or the comment gives no usable intent. Never guess a bucket without intent.
 
 Rules:
@@ -47,18 +50,20 @@ Rules:
 ${GUARDRAILS}`;
 
 const URGENT = /\b(now|asap|urgent|died|broke|broken|falling apart|need(ed)? (it )?(today|this week)|deadline|meg kell érkeznie|sürgős)\b|\bby (dec|jan|feb|\d)/i;
-const SOMEDAY = /\b(not urgent|someday|maybe|looks cool|just|nice to have|waiting for|no rush)\b/i;
+const DATED = /\b(birthday|christmas|xmas|karácsony|szülinap|születésnap|anniversary|wedding|trip|holiday|by (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|dec \d|\d{1,2}(st|nd|th)? of)\b|-ig\b/i;
+const SOMEDAY = /\b(not urgent|someday|maybe|looks cool|just|nice to have|no rush)\b/i;
 
 /** Rule-based fallback, also used by the fake LLM. */
 export function fallbackPriorities(input: PriorityInput): PriorityOutput {
   return {
     items: input.items.map((i) => {
       const c = (i.comment ?? "").trim();
-      let bucket: Bucket = "planned";
-      let reason = "Saved with a clear reason.";
+      let bucket: Bucket = "deals";
+      let reason = "Saved with a reason but no time pressure: worth buying at a good price.";
       if (c.length < 4) [bucket, reason] = ["unsorted", "No comment, so no intent to go on."];
-      else if (SOMEDAY.test(c)) [bucket, reason] = ["someday", "The comment says it isn't pressing."];
-      else if (URGENT.test(c)) [bucket, reason] = ["urgent", "The comment says it's needed soon."];
+      else if (SOMEDAY.test(c)) [bucket, reason] = ["later", "The comment says it isn't pressing."];
+      else if (DATED.test(c)) [bucket, reason] = ["upcoming", "The comment ties it to a date or occasion."];
+      else if (URGENT.test(c)) [bucket, reason] = ["priority", "The comment says it's needed soon."];
       return { missionId: i.missionId, bucket, reason, deadline: null };
     }),
   };
@@ -66,7 +71,7 @@ export function fallbackPriorities(input: PriorityInput): PriorityOutput {
 
 export const prioritizePrompt: PromptDef<PriorityInput, PriorityOutput> = {
   name: "agent-prioritize",
-  version: "2",
+  version: "3",
   schemaName: "wishlist_priorities",
   schema: PriorityOutput,
   system: SYSTEM,

@@ -211,7 +211,8 @@ export const itemPriorities = pgTable("item_priorities", {
   missionId: text("mission_id")
     .primaryKey()
     .references(() => missions.id),
-  bucket: text("bucket", { enum: ["urgent", "planned", "someday", "unsorted"] }).notNull(),
+  /** Same sections as the gallery UI: Priority, Good deals, For later, Upcoming (+ unsorted). */
+  bucket: text("bucket", { enum: ["priority", "deals", "later", "upcoming", "unsorted"] }).notNull(),
   reason: text("reason").notNull(),
   /** Deadline read from the comment ("by Dec 20"), ISO date. */
   deadline: text("deadline"),

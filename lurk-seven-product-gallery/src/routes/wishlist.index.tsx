@@ -39,7 +39,8 @@ export const Route = createFileRoute("/wishlist/")({
 });
 
 function Wishlist() {
-  const { items, updateItem, removeItem, moveItem, addItem, openAdd } = useStore();
+  const { items, updateItem, removeItem, moveItem, moveToSection, addItem, openAdd } = useStore();
+  const [overTab, setOverTab] = useState<string | null>(null);
   const filter = Route.useSearch().filter ?? "all";
   const [editing, setEditing] = useState<WishlistItem | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -91,6 +92,23 @@ function Wishlist() {
           {FILTERS.map((id) => (
             <Link
               key={id}
+              onDragOver={(e) => {
+                if (dragId && id !== "all") {
+                  e.preventDefault();
+                  setOverTab(id);
+                }
+              }}
+              onDragLeave={() => setOverTab((t) => (t === id ? null : t))}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOverTab(null);
+                if (dragId && id !== "all") {
+                  const moved = items.find((i) => i.id === dragId);
+                  moveToSection(dragId, id);
+                  if (moved) toast(`Moved ${moved.name} to ${FILTER_LABELS[id]}.`);
+                }
+                setDragId(null);
+              }}
               to="/wishlist"
               search={id === "all" ? {} : { filter: id }}
               replace
@@ -101,6 +119,8 @@ function Wishlist() {
                 filter === id
                   ? "bg-surface text-foreground shadow-soft"
                   : "text-muted-foreground hover:text-foreground",
+                dragId && id !== "all" && "ring-1 ring-brand/40",
+                overTab === id && "bg-brand-soft text-brand ring-2 ring-brand",
               )}
             >
               {FILTER_LABELS[id]}
@@ -116,17 +136,17 @@ function Wishlist() {
             return (
               <li
                 key={item.id}
-                draggable={reorderable}
+                draggable
                 onDragStart={(e) => {
                   setDragId(item.id);
                   e.dataTransfer.effectAllowed = "move";
                 }}
                 onDragOver={(e) => {
-                  if (dragId && dragId !== item.id) e.preventDefault();
+                  if (reorderable && dragId && dragId !== item.id) e.preventDefault();
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  if (dragId && dragId !== item.id) moveItem(dragId, index);
+                  if (reorderable && dragId && dragId !== item.id) moveItem(dragId, index);
                   setDragId(null);
                 }}
                 onDragEnd={() => setDragId(null)}
@@ -148,6 +168,10 @@ function Wishlist() {
                     })
                   }
                   onEditNote={() => setEditing(item)}
+                  onMoveTo={(section) => {
+                    moveToSection(item.id, section);
+                    toast(`Moved ${item.name} to ${FILTER_LABELS[section]}.`);
+                  }}
                   onRemove={() => remove(item)}
                 />
               </li>
@@ -179,7 +203,7 @@ function Wishlist() {
 
       {reorderable && visible.length > 1 ? (
         <p className="mt-6 text-center text-[13px] text-muted-foreground">
-          The order is yours. Drag items, or use the ••• menu to move them.
+          The order is yours. Drag a card onto a section above (Priority, Good deals, For later, Upcoming) to move it there, or use the ••• menu.
         </p>
       ) : null}
 

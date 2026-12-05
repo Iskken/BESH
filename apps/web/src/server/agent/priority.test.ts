@@ -22,24 +22,24 @@ describe("priority sorting", () => {
     const b = await addUiItem(U, { name: "Lamp", note: "desk lamp for studying" });
     await prioritize(await loadContext(U), "all");
     // Pretend the agent had put the lamp in someday last time.
-    await (await getDb()).update(schema.itemPriorities).set({ bucket: "someday" }).where(eq(schema.itemPriorities.missionId, b));
+    await (await getDb()).update(schema.itemPriorities).set({ bucket: "later" }).where(eq(schema.itemPriorities.missionId, b));
     const c = await addUiItem(U, { name: "Boots", note: "boots are leaking, need them now" });
     const ctx = await loadContext(U);
     const input = priorityInput(ctx);
     expect(input.items.map((i) => i.missionId)).toEqual([c]); // only the new one is sent to the agent
     expect(input.alreadySorted).toHaveLength(2);
     await prioritize(ctx);
-    expect(await bucketOf(a)).toBe("urgent");
-    expect(await bucketOf(b)).toBe("someday"); // unchanged
-    expect(await bucketOf(c)).toBe("urgent");
+    expect(await bucketOf(a)).toBe("priority");
+    expect(await bucketOf(b)).toBe("later"); // unchanged
+    expect(await bucketOf(c)).toBe("priority");
   });
   it("a full re-sort only happens when asked", async () => {
     const b = await addUiItem(U, { name: "Lamp", note: "desk lamp for studying" });
     await prioritize(await loadContext(U), "all");
-    await (await getDb()).update(schema.itemPriorities).set({ bucket: "someday" }).where(eq(schema.itemPriorities.missionId, b));
+    await (await getDb()).update(schema.itemPriorities).set({ bucket: "later" }).where(eq(schema.itemPriorities.missionId, b));
     await prioritize(await loadContext(U));
-    expect(await bucketOf(b)).toBe("someday");
+    expect(await bucketOf(b)).toBe("later");
     await prioritize(await loadContext(U), "all");
-    expect(await bucketOf(b)).toBe("planned");
+    expect(await bucketOf(b)).toBe("deals");
   });
 });

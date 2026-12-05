@@ -17,19 +17,15 @@ export function isFilter(value: unknown): value is Filter {
 
 export const savingsOf = (item: WishlistItem) => Math.max(0, item.savedPrice - item.price);
 
+/** The sections are real categories stored in Lurk (the agent sorts new items into them; you can move them). */
+export type Section = Exclude<Filter, "all">;
+export const SECTIONS: Section[] = ["priority", "deals", "later", "upcoming"];
+
 export function filterItems(items: WishlistItem[], filter: Filter): WishlistItem[] {
-  switch (filter) {
-    case "priority":
-      return items.filter((i) => i.priority);
-    case "deals":
-      return items.filter((i) => savingsOf(i) > 0);
-    case "later":
-      return items.filter((i) => i.status === "later");
-    case "upcoming":
-      return upcoming(items);
-    default:
-      return items;
-  }
+  if (filter === "all") return items;
+  const inSection = items.filter((i) => i.bucket === filter);
+  // Upcoming reads best soonest first.
+  return filter === "upcoming" ? [...inSection].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999")) : inSection;
 }
 
 /** Items with a deadline, soonest first. */

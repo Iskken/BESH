@@ -12,6 +12,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restore"), id: z.string() }),
   z.object({ action: z.literal("priority"), id: z.string(), on: z.boolean() }),
   z.object({ action: z.literal("later"), id: z.string(), on: z.boolean() }),
+  z.object({ action: z.literal("bucket"), id: z.string(), bucket: z.enum(["priority", "deals", "later", "upcoming", "unsorted"]) }),
   z.object({ action: z.literal("note"), id: z.string(), note: z.string().max(1000) }),
   z.object({ action: z.literal("deadline"), id: z.string(), deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }),
   z.object({ action: z.literal("meta"), id: z.string(), targetPrice: z.number().int().nonnegative().nullish(), occasion: z.string().max(100).nullish() }),

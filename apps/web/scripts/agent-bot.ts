@@ -37,13 +37,13 @@ async function tg(method: string, body: object): Promise<any> {
 }
 const send = (chatId: string, text: string) => tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
 
-const BUCKET_LABEL = { urgent: "🔴 Urgent", planned: "🟡 Planned", someday: "🟢 Someday", unsorted: "⚪ Unsorted" } as const;
+const BUCKET_LABEL = { priority: "⭐ Priority", upcoming: "📅 Upcoming", deals: "🏷️ Good deals", later: "🕒 For later", unsorted: "⚪ Unsorted" } as const;
 
 async function listText(userId: string): Promise<string> {
   const ctx = await loadContext(userId);
   if (!ctx.items.length) return "Your wishlist is empty.";
   const lines: string[] = [];
-  for (const b of ["urgent", "planned", "someday", "unsorted"] as const) {
+  for (const b of ["priority", "upcoming", "deals", "later", "unsorted"] as const) {
     const items = ctx.items.filter((i) => (i.priority?.bucket ?? "unsorted") === b);
     if (!items.length) continue;
     lines.push(BUCKET_LABEL[b]);
@@ -66,7 +66,7 @@ async function memoryText(userId: string): Promise<string> {
 }
 
 const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. Save products with the Lurk browser extension; I can't add or remove them here.
-Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy refurbished", "move the lamp to someday".
+Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy refurbished", "move the lamp to for later".
 /list — your wishlist by priority
 /sort — re-sort the wishlist by urgency
 /memory — what I remember and have learned about you

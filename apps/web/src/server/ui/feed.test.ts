@@ -55,7 +55,10 @@ describe("gallery UI feed", () => {
     await applyUiAction(U, { action: "order", ids: [b, a] });
     let s = await uiState(U);
     expect(s.items.map((i) => i.id)).toEqual([b, a]);
-    expect(s.items.find((i) => i.id === a)).toMatchObject({ priority: true, bucket: "urgent" });
+    expect(s.items.find((i) => i.id === a)).toMatchObject({ priority: true, bucket: "priority" });
+    await applyUiAction(U, { action: "bucket", id: a, bucket: "upcoming" });
+    expect((await uiState(U)).items.find((i) => i.id === a)).toMatchObject({ priority: false, bucket: "upcoming" });
+    await applyUiAction(U, { action: "priority", id: a, on: true });
     expect(s.items.find((i) => i.id === b)).toMatchObject({ status: "later", note: "maybe" });
     await applyUiAction(U, { action: "remove", id: a });
     expect((await uiState(U)).items.map((i) => i.id)).toEqual([b]);

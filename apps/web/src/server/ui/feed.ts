@@ -2,7 +2,9 @@ import { eq, inArray } from "drizzle-orm";
 import { format, huf } from "@lurk/shared";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
-import { loadContext, cheapestSame, savedOffer, type WishItem } from "../agent/context";
+import { loadContext, cheapestSame, savedOffer, type Bucket, type WishItem } from "../agent/context";
+
+export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", deals: "Good deals", later: "For later", upcoming: "Upcoming", unsorted: "Unsorted" };
 
 /**
  * Backend for the gallery UI (lurk-seven-product-gallery). Maps live wishlist data to the UI's
@@ -82,7 +84,7 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
   const tracked = i.offers.some((o) => o.stats);
 
   let status: StatusKind = "saved";
-  if (bucket === "someday") status = "later";
+  if (bucket === "later") status = "later";
   else if (i.priority?.deadline) status = "deadline";
   else if (saving > 0) status = "deal";
   else if (subs.length) status = "alternative";
@@ -98,9 +100,10 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
         : "Not tracked yet";
 
   const titles: Record<string, string> = {
-    urgent: "Needed soon.",
-    planned: "Worth planning for.",
-    someday: "Parked for now.",
+    priority: "Needed now.",
+    upcoming: "Mind the date.",
+    deals: "Waiting for the right price.",
+    later: "Parked for now.",
     unsorted: "Tell me why you want it.",
   };
   const facts: string[] = [];
@@ -121,7 +124,7 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
     savedPrice,
     note: i.comment ?? "",
     status,
-    priority: bucket === "urgent",
+    priority: bucket === "priority",
     bucket,
     ...(i.priority?.deadline ? { deadline: i.priority.deadline } : {}),
     ...(meta.occasion ? { occasion: meta.occasion } : {}),
@@ -197,7 +200,7 @@ export async function addUiItem(userId: string, input: { name: string; url?: str
     });
     await tx.insert(schema.missions).values({ id: missionId, userId, captureId, state: "active", researchStatus: "idle", revision: 1, createdAt: now, updatedAt: now });
     if (input.deadline && /^\d{4}-\d{2}-\d{2}$/.test(input.deadline))
-      await tx.insert(schema.itemPriorities).values({ missionId, bucket: "urgent", reason: `You need it by ${input.deadline}.`, deadline: input.deadline, setBy: "user", updatedAt: now });
+      await tx.insert(schema.itemPriorities).values({ missionId, bucket: "upcoming", reason: `You need it by ${input.deadline}.`, deadline: input.deadline, setBy: "user", updatedAt: now });
   });
   return missionId;
 }
@@ -209,7 +212,7 @@ async function assertOwn(userId: string, missionId: string) {
   return m;
 }
 
-async function setBucket(missionId: string, bucket: "urgent" | "planned" | "someday" | "unsorted", reason: string, deadline?: string | null) {
+async function setBucket(missionId: string, bucket: Bucket, reason: string, deadline?: string | null) {
   const db = await getDb();
   const [cur] = await db.select().from(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, missionId)).limit(1);
   const row = { missionId, bucket, reason, deadline: deadline === undefined ? (cur?.deadline ?? null) : deadline, setBy: "user" as const, updatedAt: nowIso() };
@@ -221,6 +224,7 @@ export type UiAction =
   | { action: "restore"; id: string }
   | { action: "priority"; id: string; on: boolean }
   | { action: "later"; id: string; on: boolean }
+  | { action: "bucket"; id: string; bucket: Bucket }
   | { action: "note"; id: string; note: string }
   | { action: "deadline"; id: string; deadline: string | null }
   | { action: "meta"; id: string; targetPrice?: number | null; occasion?: string | null }
@@ -245,16 +249,18 @@ export async function applyUiAction(userId: string, a: UiAction): Promise<void> 
       await db.update(schema.missions).set({ state: "active", resolution: null, updatedAt: nowIso() }).where(eq(schema.missions.id, m.id));
       return;
     case "priority":
-      return setBucket(m.id, a.on ? "urgent" : "planned", a.on ? "Marked as a priority by you." : "Unmarked as a priority by you.");
+      return setBucket(m.id, a.on ? "priority" : "deals", a.on ? "Marked as a priority by you." : "Unmarked as a priority by you.");
     case "later":
-      return setBucket(m.id, a.on ? "someday" : "planned", a.on ? "Saved for later by you." : "Back on your active list.");
+      return setBucket(m.id, a.on ? "later" : "deals", a.on ? "Saved for later by you." : "Back on your active list.");
+    case "bucket":
+      return setBucket(m.id, a.bucket, `Moved to ${BUCKET_LABELS[a.bucket]} by you.`);
     case "note":
       await db.update(schema.captures).set({ rawComment: a.note.trim().slice(0, 1000) || null }).where(eq(schema.captures.id, m.captureId));
       return;
     case "deadline": {
       const [cur] = await db.select().from(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, m.id)).limit(1);
       if (cur) await db.update(schema.itemPriorities).set({ deadline: a.deadline, updatedAt: nowIso() }).where(eq(schema.itemPriorities.missionId, m.id));
-      else await setBucket(m.id, a.deadline ? "urgent" : "unsorted", a.deadline ? `You need it by ${a.deadline}.` : "No reason given yet.", a.deadline);
+      else await setBucket(m.id, a.deadline ? "upcoming" : "unsorted", a.deadline ? `You need it by ${a.deadline}.` : "No reason given yet.", a.deadline);
       return;
     }
     case "meta": {

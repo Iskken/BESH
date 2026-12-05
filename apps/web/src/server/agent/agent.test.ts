@@ -77,6 +77,6 @@ describe("priority fallback", () => {
         { missionId: "c", title: "x", comment: "My old earbuds died", savedAt: day(1) },
       ],
     });
-    expect(r.items.map((i) => i.bucket)).toEqual(["unsorted", "someday", "urgent"]);
+    expect(r.items.map((i) => i.bucket)).toEqual(["unsorted", "later", "priority"]);
   });
 });

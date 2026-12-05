@@ -40,7 +40,7 @@ describe("chat write gate (allow-list)", () => {
       {
         ...empty,
         forget: ["mem_1", "mem_x"],
-        priorities: [{ missionId: "mis_x", bucket: "urgent", reason: "", evidence: "move it" }],
+        priorities: [{ missionId: "mis_x", bucket: "priority", reason: "", evidence: "move it" }],
         preferences: [{ key: "condition", value: "refurbished", direction: "avoids", strength: 0.2, evidence: "I never buy refurbished" }],
       },
       ctx(["I never buy refurbished, move it"]),
