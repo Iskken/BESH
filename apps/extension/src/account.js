@@ -1,7 +1,7 @@
-// The user's Lurk account, without registration. On first use the extension asks the app for an anonymous
+// The user's Lurk account, without registration. On the first Save the extension asks the app for an anonymous
 // account and keeps its session token: the token IS the account. A copy goes to chrome.storage.sync, so a new
-// computer signed in to the same Chrome finds the same account. "Sign in with Telegram" (restoreWithTelegram)
-// swaps in the token of an account that has Telegram connected, e.g. after reinstalling.
+// computer signed in to the same Chrome finds the same account. The Lurk website signs itself in to this account
+// through a one-time code (handoffCode), so the user never registers anywhere.
 const KEY = "lurk_session";
 let creating = null;
 
@@ -72,17 +72,12 @@ async function post(api, path, body, auth) {
   return data;
 }
 
-/** The website, signed in to this account (one-time link from the app). */
-export async function openWishlist(api) {
+/**
+ * A one-time code the open Lurk website trades for its own session on this account; null before the first Save
+ * (the account is only created when something is saved).
+ */
+export async function handoffCode(api) {
+  if (!(await stored())) return null;
   const { url } = await post(api, "/api/auth/handoff", {}, true);
-  await chrome.tabs.create({ url });
-}
-
-/** Restore an account that has Telegram connected: step 1 sends a code to that Telegram chat. */
-export const sendTelegramCode = (api, username) => post(api, "/api/auth/start", { username }, false);
-
-/** Step 2: the code from Telegram; this extension switches to that account. */
-export async function restoreWithTelegram(api, username, code) {
-  const { token } = await post(api, "/api/auth/verify", { username, code, client: "extension" }, false);
-  await keep(token);
+  return new URL(url).searchParams.get("code");
 }

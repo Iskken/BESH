@@ -426,7 +426,7 @@ export async function finishSignIn(username: string, code: string) {
   return r;
 }
 
-/** Opened from the extension ("Open my wishlist"): trade its one-time code for this browser's session. */
+/** The extension's one-time code (handed over on this site, or a /connect link): this browser's own session. */
 export async function redeemHandoff(code: string) {
   const r = await call<{ token: string; userId: string }>("/api/auth/handoff/redeem", { code });
   setSession(r.token);

@@ -998,9 +998,22 @@ ${wishlistButtonCss}`);
 
 // src/content.ts
 var contentGlobal = globalThis;
-if (!contentGlobal.lurkWishlistMounted) {
+// On Lurk's own website: no save buttons; sign the website in to this extension's account instead.
+if (location.origin === __LURK_WEB__) connectWebsite();
+else if (!contentGlobal.lurkWishlistMounted) {
   contentGlobal.lurkWishlistMounted = true;
   start();
+}
+// The website asks "lurk:request-handoff" when it has no account; it gets a one-time code (never the token).
+function connectWebsite() {
+  window.addEventListener("message", (event) => {
+    if (event.source !== window || event.origin !== __LURK_WEB__ || event.data?.type !== "lurk:request-handoff") return;
+    chrome.runtime.sendMessage({ type: "lurk:handoff" }).then((r) => {
+      // code null = installed, but nothing saved yet (no account until the first Save).
+      window.postMessage({ type: "lurk:handoff", code: typeof r?.code === "string" ? r.code : null }, __LURK_WEB__);
+    }).catch(() => undefined);
+  });
+  window.postMessage({ type: "lurk:extension-ready" }, __LURK_WEB__);
 }
 function start() {
   const view = new WishlistView();

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/connect")({
 });
 
 /**
- * The extension's "Open my wishlist" lands here with a one-time code: this browser gets its own session on the
+ * A one-time link from the extension lands here with a code: this browser gets its own session on the
  * extension's account (no registration), the code leaves the address bar, and the wishlist opens.
  */
 function Connect() {

@@ -1,7 +1,7 @@
 // Recovered from the v0.1.10 build (its source was never committed): the app code of this entry point,
 // in the bundle's order, with section comments naming the original files. Edit freely.
 import { CaptureInput, canonicalizeUrl } from "@lurk/shared";
-import { lurkFetch, sessionToken } from "./account.js";
+import { handoffCode, lurkFetch } from "./account.js";
 
 // src/capture.ts
 var API = __LURK_API__;
@@ -84,6 +84,13 @@ async function update(message) {
   }
 }
 var pending = /* @__PURE__ */ new Map();
+// The Lurk website (and only it) may ask for a one-time code to sign itself in to this extension's account.
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.type !== "lurk:handoff" || sender.frameId !== 0 || !sender.url) return;
+  if (new URL(sender.url).origin !== __LURK_WEB__) return;
+  handoffCode(API).then((code) => reply({ code }), () => reply({ code: null }));
+  return true;
+});
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.type !== "lurk:wishlist" || sender.frameId !== 0 || !sender.url) return;
   try {
@@ -108,9 +115,4 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply(result);
   });
   return true;
-});
-
-// Create the account right after install, so the first save doesn't wait for it.
-chrome.runtime.onInstalled.addListener(() => {
-  void sessionToken(API).catch(() => undefined);
 });

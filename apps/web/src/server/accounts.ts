@@ -63,7 +63,7 @@ async function takeCode(prefix: string, code: string): Promise<string | null> {
   return v.expiresAt > nowIso() ? v.userId : null;
 }
 
-/** The extension opens the website with this code ("Open my wishlist"): two minutes, once. */
+/** The extension hands this code to the Lurk website so it signs in to the same account: two minutes, once. */
 export const createHandoff = (userId: string) => putCode("handoff", userId, HANDOFF_TTL_MS);
 
 /** The website trades the handoff code for its own session on the same account. */
