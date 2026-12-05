@@ -5,7 +5,7 @@ import type { OfferSource } from "./offer";
 
 // ---------- Request bodies (architecture §8) ----------
 
-export const ExtractionSource = z.enum(["json_ld", "og", "dom", "document", "manual"]);
+export const ExtractionSource = z.enum(["json_ld", "og", "microdata", "dom", "document", "manual"]);
 export type ExtractionSource = z.infer<typeof ExtractionSource>;
 
 /**

@@ -4,19 +4,9 @@
  * or outer helpers. It only collects raw strings; parsing happens in the popup (parse.ts).
  * Everything collected here is untrusted retailer content.
  */
-export interface RawPageData {
-  url: string;
-  canonical: string | null;
-  documentTitle: string;
-  ldJson: string[];
-  meta: Record<string, string>;
-  /** First <h1> text, a better title fallback than document.title (which carries the shop name). */
-  h1?: string | null;
-  /** Product photo candidates from the DOM, absolute URLs, best first. */
-  domImages?: string[];
-  /** Breadcrumb trail from the DOM, e.g. ["Home", "Tools", "Screwdrivers"]. */
-  breadcrumbs?: string[];
-}
+import type { RawPageData } from "@lurk/shared";
+
+export type { RawPageData };
 
 export function collectPageData(): RawPageData {
   const ldJson = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map(

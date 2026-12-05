@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CATEGORIES } from "./capabilities";
 
-export const OFFER_SOURCES = ["manual_snapshot", "simulated", "placeholder"] as const;
+export const OFFER_SOURCES = ["manual_snapshot", "simulated", "placeholder", "live", "captured"] as const;
 export type OfferSource = (typeof OFFER_SOURCES)[number];
 
 /** One offer in data/fixtures/offers.json (architecture §5.3). */
