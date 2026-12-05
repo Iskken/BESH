@@ -376,7 +376,7 @@ function ProductDetails() {
           </section>
         ) : null}
 
-        {!searching && item.offers.length === 0 && !outcome && item.search?.state !== "failed" ? (
+        {!searching && item.offers.length === 0 && !item.search ? (
           <p className="rounded-[2rem] bg-surface p-7 text-muted-foreground shadow-soft md:col-span-2">
             Offers, alternatives and price history will show up here once price tracking is
             connected.

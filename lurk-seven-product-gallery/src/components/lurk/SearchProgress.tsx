@@ -206,7 +206,9 @@ export function SearchOutcomeNote({
   const failed = stuck || o?.status === "failed";
   const problems = (o?.problems ?? []).map((p) => PROBLEM_TEXT[p]).filter((t): t is string => !!t);
 
-  if (!failed && (!o || (hasResults && !problems.length))) return null;
+  // A finished search with nothing on the page, even one from before outcomes were recorded, offers a retry.
+  const nothingShown = !failed && !hasResults && search.state === "ready";
+  if (!failed && !nothingShown && (!o || (hasResults && !problems.length))) return null;
 
   let title: string;
   let body: string[];
@@ -222,9 +224,11 @@ export function SearchOutcomeNote({
   } else if (!hasResults) {
     title = "I couldn't find this at another store yet.";
     body = [
-      o!.pagesChecked > 0
-        ? `I checked ${o!.pagesChecked} store pages; none of them sold this product with a price I could read.`
-        : "The search came back without store pages I could read.",
+      !o
+        ? "I haven't found other stores or alternatives for it so far."
+        : o.pagesChecked > 0
+          ? `I checked ${o.pagesChecked} store pages; none of them sold this product with a price I could read.`
+          : "The search came back without store pages I could read.",
       ...problems,
     ];
   } else {
