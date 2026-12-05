@@ -58,7 +58,8 @@ export function decide(d: DecisionInput): Decision {
   }
   if (d.originalPrice) {
     const buy = d.exact
-      .filter((c) => c.fit === "verified" && c.offer.inStock === true && isComplete(c.offer.total) && c.offer.total.known.amount <= d.originalPrice!.amount)
+      // A likely (unconfirmed) match is never recommended as "the same product".
+      .filter((c) => c.fit === "verified" && c.matchConfidence !== "model_variant" && c.offer.inStock === true && isComplete(c.offer.total) && c.offer.total.known.amount <= d.originalPrice!.amount)
       .sort((a, b) => a.offer.total.known.amount - b.offer.total.known.amount)[0];
     if (buy) {
       return { type: "buy", row: 6, primaryOfferId: buy.offer.id, coolOffUntil: null, reason: "The same product is available at or below the price you saw." };

@@ -1,0 +1,216 @@
+import { and, eq, ne } from "drizzle-orm";
+import { getDb, schema } from "../db";
+import { newId, nowIso } from "../ids";
+import { logEvent } from "../log";
+import { runPrompt } from "../llm/run";
+import { deterministicQuery, searchQueryPrompt } from "../llm/prompts/search-query";
+import { fetchProductPage, isNeverFetchHost } from "../live/fetch";
+import { matchProducts, normalizeGtin, sameFamily, type MatchConfidence, type ProductIdentity } from "../live/identity";
+import { productStores, searchShopping, SerpBudgetExceeded, type ShoppingCard, type StoreListing } from "../live/serpapi";
+import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
+import { loadOffers } from "./fixture";
+import type { OfferProvider, OfferQuery, OfferWithLatestObservation } from "./types";
+
+/**
+ * LiveProvider (architecture §5.1, WP10): SerpApi Google Shopping (Hungary) → Immersive Product for
+ * store links → each store's own page fetched and parsed. Only verified pages become offers;
+ * prices, stock and shipping always come from the store page.
+ */
+
+const MAX_CARDS = 3;
+const MAX_STORES = 12;
+const MAX_ALTERNATIVES = 3;
+const FETCH_CONCURRENCY = 4;
+const MIN_CARDS_BEFORE_TEXT_QUERY = 3;
+export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
+
+/** Accessories that share the watch's name ("Garmin Venu 3S okosóra szíj"). "szíjjal" (= with strap) is fine. */
+const ACCESSORY = /\b(szíj|szij|strap|tok|case|fólia|folia|üvegfólia|protector|védő|vedo|töltő|tolto|charger|kábel|kabel|cable|karkötő|karkoto|adapter)\b/i;
+
+export interface DiscoverSummary {
+  searched: boolean;
+  newStores: number;
+  exact: number;
+  alternatives: number;
+  unverified: number;
+  serpCalls: number;
+  stoppedForDeadline: boolean;
+  budgetExceeded: boolean;
+}
+
+function captureIdentity(c: typeof schema.captures.$inferSelect): ProductIdentity {
+  return { title: c.title, brand: c.brand, model: c.model, gtin: c.gtin, sku: c.details?.sku ?? null, color: c.details?.color ?? null };
+}
+
+function relevant(capture: ProductIdentity, title: string, capturePrice: number | null, price: number | null): "same" | "family" | null {
+  if (ACCESSORY.test(title) && !ACCESSORY.test(capture.title)) return null;
+  // An accessory or spare part priced far below the saved product is not the product.
+  if (capturePrice && price != null && price < capturePrice * 0.3) return null;
+  const listing = { title, brand: capture.brand, model: null, gtin: null };
+  if (matchProducts(capture, listing)) return "same";
+  if (sameFamily(capture, listing)) return "family";
+  return null;
+}
+
+async function buildQuery(c: typeof schema.captures.$inferSelect): Promise<string> {
+  const input = { title: c.title, brand: c.brand, model: c.model, category: c.details?.category ?? null };
+  const brand = c.brand?.toLowerCase();
+  const r = await runPrompt(searchQueryPrompt, input, {
+    fallback: () => ({ query: deterministicQuery(input) }),
+    postCheck: (o) => (brand && !o.query.toLowerCase().includes(brand) ? "query must include the brand" : null),
+  });
+  return r.output.query;
+}
+
+async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Promise<void> {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) await work(items[i++]);
+  }));
+}
+
+/**
+ * Find the saved product at other Hungarian stores and track what was verified.
+ * Stops before `deadlineMs` (epoch ms) and when the SerpApi budget runs out.
+ */
+export async function discover(missionId: string, opts: { deadlineMs: number }): Promise<DiscoverSummary> {
+  const sum: DiscoverSummary = { searched: false, newStores: 0, exact: 0, alternatives: 0, unverified: 0, serpCalls: 0, stoppedForDeadline: false, budgetExceeded: false };
+  const db = await getDb();
+  const [mission] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
+  if (!mission || mission.state === "paused" || mission.state === "done") return sum;
+  const [capture] = await db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).limit(1);
+  if (!capture) return sum;
+  const me = captureIdentity(capture);
+  const captureHost = hostOf(capture.canonicalUrl);
+  const timeLeft = () => opts.deadlineMs - Date.now();
+
+  // 1. Product cards: GTIN first, then "brand model category".
+  const cards: ShoppingCard[] = [];
+  const seenCards = new Set<string>();
+  const addCards = (list: ShoppingCard[]) => {
+    for (const c of list) if (!seenCards.has(c.productId ?? c.title) && relevant(me, c.title, capture.price, c.serpPrice)) (seenCards.add(c.productId ?? c.title), cards.push(c));
+  };
+  try {
+    const gtin = normalizeGtin(capture.gtin);
+    if (gtin) {
+      addCards(await searchShopping(capture.gtin!.replace(/\D/g, "")));
+      sum.serpCalls++;
+    }
+    if (cards.length < MIN_CARDS_BEFORE_TEXT_QUERY) {
+      addCards(await searchShopping(await buildQuery(capture)));
+      sum.serpCalls++;
+    }
+    sum.searched = true;
+    // Same product first, then multi-store cards, then the rest of the family.
+    cards.sort((a, b) => {
+      const ra = relevant(me, a.title, null, null) === "same" ? 0 : 1;
+      const rb = relevant(me, b.title, null, null) === "same" ? 0 : 1;
+      return ra - rb || Number(b.multipleSources) - Number(a.multipleSources) || a.position - b.position;
+    });
+
+    // 2. Store links for the best cards.
+    const listings: (StoreListing & { kind: "same" | "family" })[] = [];
+    const seenHosts = new Set([captureHost]);
+    for (const card of cards.filter((c) => c.pageToken).slice(0, MAX_CARDS)) {
+      if (timeLeft() < 15_000) {
+        sum.stoppedForDeadline = true;
+        break;
+      }
+      const stores = await productStores(card.pageToken!);
+      sum.serpCalls++;
+      for (const st of stores) {
+        const host = hostOf(st.url);
+        if (seenHosts.has(host) || isNeverFetchHost(host)) continue;
+        const kind = relevant(me, st.title || card.title, capture.price, st.serpPrice);
+        if (!kind) continue;
+        seenHosts.add(host);
+        listings.push({ ...st, kind });
+      }
+      if (listings.filter((l) => l.kind === "same").length >= MAX_STORES) break;
+    }
+    listings.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "same" ? -1 : 1));
+
+    // 3. Verify each store page. Only parsed pages become offers.
+    const alternatives: { offerId: string; price: number }[] = [];
+    const existing = new Set(
+      (await db.select({ offerId: schema.trackedOffers.offerId }).from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId))).map((r) => r.offerId),
+    );
+    await pool(listings.slice(0, MAX_STORES), FETCH_CONCURRENCY, async (l) => {
+      if (timeLeft() < 12_000) {
+        sum.stoppedForDeadline = true;
+        return;
+      }
+      const page = await fetchProductPage(l.url);
+      if (!page.ok || page.notModified) {
+        const reason = page.ok ? "not_modified" : `${page.reason}: ${page.detail}`;
+        await db
+          .insert(schema.unverifiedOffers)
+          .values({ id: newId("unv"), missionId, store: l.store, title: l.title, url: l.url, serpPrice: l.serpPrice, reason, createdAt: nowIso() })
+          .onConflictDoUpdate({ target: [schema.unverifiedOffers.missionId, schema.unverifiedOffers.url], set: { reason, serpPrice: l.serpPrice } });
+        sum.unverified++;
+        return;
+      }
+      const p = page.product;
+      const reading = readingOf(p);
+      if (!reading || !relevant(me, p.title, capture.price, p.price)) return;
+      const confidence: MatchConfidence | null = matchProducts(me, p);
+      const offerId = await upsertPageOffer(p, "live");
+      await recordObservation(offerId, reading, "live");
+      // A verified page replaces any earlier unverified entry for that store.
+      await db.delete(schema.unverifiedOffers).where(and(eq(schema.unverifiedOffers.missionId, missionId), eq(schema.unverifiedOffers.url, l.url)));
+      if (confidence) {
+        if ((await trackOffer(missionId, offerId, "exact", confidence)) === "created" && !existing.has(offerId)) sum.newStores++;
+        sum.exact++;
+      } else if (sameFamily(me, p)) {
+        alternatives.push({ offerId, price: reading.price });
+      }
+    });
+    // At most the top 3 alternatives (closest price to what was saved first).
+    const target = capture.price ?? 0;
+    alternatives.sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target));
+    for (const a of alternatives.slice(0, MAX_ALTERNATIVES)) {
+      if ((await trackOffer(missionId, a.offerId, "alternative", null)) === "created" && !existing.has(a.offerId)) sum.newStores++;
+      sum.alternatives++;
+    }
+  } catch (e) {
+    if (e instanceof SerpBudgetExceeded) sum.budgetExceeded = true;
+    else throw e;
+  } finally {
+    if (sum.searched) await db.update(schema.missions).set({ liveSearchedAt: nowIso() }).where(eq(schema.missions.id, missionId));
+    logEvent("live.discover", { missionId, ...sum });
+  }
+  return sum;
+}
+
+/** Offers tracked for a mission (not its own original page), with how sure we are they're the same product. */
+export async function trackedCandidates(missionId: string): Promise<OfferWithLatestObservation[]> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(schema.trackedOffers)
+    .where(and(eq(schema.trackedOffers.missionId, missionId), ne(schema.trackedOffers.role, "original")));
+  const offers = new Map((await loadOffers(rows.map((r) => r.offerId))).map((o) => [o.id, o]));
+  return rows.flatMap((r) => {
+    const o = offers.get(r.offerId);
+    return o ? [{ ...o, matchConfidence: r.role === "exact" ? r.matchConfidence : null }] : [];
+  });
+}
+
+export class LiveProvider implements OfferProvider {
+  name = "live";
+
+  async search(q: OfferQuery): Promise<OfferWithLatestObservation[]> {
+    if (!q.missionId) return [];
+    const db = await getDb();
+    const [m] = await db.select({ at: schema.missions.liveSearchedAt }).from(schema.missions).where(eq(schema.missions.id, q.missionId)).limit(1);
+    // Search right after a product is saved; later refreshes come from rediscover / Recheck now.
+    if (m && !m.at) await discover(q.missionId, { deadlineMs: Date.now() + 90_000 });
+    return trackedCandidates(q.missionId);
+  }
+
+  async getOffer(id: string): Promise<OfferWithLatestObservation | null> {
+    return (await loadOffers([id]))[0] ?? null;
+  }
+}
+
+export const liveProvider = new LiveProvider();

@@ -1,5 +1,6 @@
 import { toCapability, type Capability } from "@lurk/shared";
 import type { OfferWithLatestObservation } from "../providers/types";
+import type { MatchConfidence } from "../live/identity";
 
 /**
  * Hard filter + exact-match detection (architecture §6.3). Pure code, no LLM.
@@ -95,6 +96,8 @@ export interface Classified {
   fit: FitResult["fit"];
   unverified: string[];
   failed: string[];
+  /** Live offers: why we think it's the same product. "model_variant" = likely, awaiting confirmation. */
+  matchConfidence?: MatchConfidence | null;
 }
 
 /**
@@ -114,7 +117,9 @@ export function classifyCandidates(
     if (seen.has(offer.id) || rejectedOfferIds.has(offer.id)) continue;
     seen.add(offer.id);
     const f = checkHardRequirements(offer, hard);
-    const c: Classified = { offer, exact: isExactMatch(capture, offer), fit: f.fit, unverified: f.unverified, failed: f.failed };
+    // Live offers carry their identity verdict (GTIN / model+variant / user-confirmed) from discovery.
+    const exactMatch = offer.matchConfidence !== undefined ? !!offer.matchConfidence : isExactMatch(capture, offer);
+    const c: Classified = { offer, exact: exactMatch, fit: f.fit, unverified: f.unverified, failed: f.failed, matchConfidence: offer.matchConfidence };
     if (c.exact) exact.push(c);
     else if (c.fit !== "unsuitable") alternatives.push(c);
   }

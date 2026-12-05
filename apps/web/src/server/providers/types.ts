@@ -1,4 +1,5 @@
 import type { Money, OfferSource, Total } from "@lurk/shared";
+import type { MatchConfidence } from "../live/identity";
 
 export interface OfferQuery {
   category?: string | null;
@@ -7,6 +8,8 @@ export interface OfferQuery {
   capabilities?: string[]; // from intent requirements
   text?: string; // product title / brand / model
   gtin?: string | null;
+  /** LiveProvider: search for (and return what is tracked by) this mission. */
+  missionId?: string;
 }
 
 export interface OfferWithLatestObservation {
@@ -30,6 +33,8 @@ export interface OfferWithLatestObservation {
   observedAt: string;
   observationSource: OfferSource;
   total: Total;
+  /** LiveProvider only: set when the offer is tracked as the same product (exact or likely); null = alternative. */
+  matchConfidence?: MatchConfidence | null;
 }
 
 export interface OfferProvider {

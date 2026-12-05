@@ -64,7 +64,8 @@ export class FixtureProvider implements OfferProvider {
   name = "fixture";
 
   async search(q: OfferQuery): Promise<OfferWithLatestObservation[]> {
-    const all = await loadOffers();
+    // Live and captured store pages belong to LiveProvider, never to the fixture catalog.
+    const all = (await loadOffers()).filter((o) => o.source !== "live" && o.source !== "captured");
     const cats = q.categories?.length ? q.categories : q.category ? [q.category] : null;
     const caps = new Set(q.capabilities ?? []);
     const text = q.text ? tokens(q.text) : new Set<string>();

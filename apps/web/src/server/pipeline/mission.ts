@@ -4,7 +4,8 @@ import { getDb, schema } from "../db";
 import { interpretIntent } from "./intent";
 import { classifyCandidates, guessCategory, relatedCategories, type Classified, type HardRequirement } from "./match";
 import { COOL_OFF_DAYS, decide, isBlockingQuestion, type Decision } from "./decision";
-import { fixtureProvider, loadOffers } from "../providers/fixture";
+import { loadOffers } from "../providers/fixture";
+import { currentProvider } from "../providers";
 import type { OfferProvider, OfferWithLatestObservation } from "../providers/types";
 import { runPrompt } from "../llm/run";
 import { rankCandidatesPrompt, type RankOutput } from "../llm/prompts/rank-candidates";
@@ -81,6 +82,7 @@ async function acceptedMerge(missionId: string): Promise<{ insightId: string; of
 
 async function research(
   provider: OfferProvider,
+  missionId: string,
   capture: CaptureRow,
   requirements: RequirementRow[],
   rejected: Set<string>,
@@ -91,11 +93,11 @@ async function research(
   const text = [capture.title, capture.brand, capture.model].filter(Boolean).join(" ");
 
   // Exact matches can live in any category; find them first to learn the product's category.
-  const everything = await provider.search({ gtin: capture.gtin, text });
+  const everything = await provider.search({ gtin: capture.gtin, text, missionId });
   const exactProbe = classifyCandidates(identity, everything, []).exact;
   const category = exactProbe[0]?.offer.category ?? guessCategory(capture.title);
   const searched = relatedCategories(category, tags);
-  const found = await provider.search({ categories: searched ?? undefined, capabilities: tags, text });
+  const found = await provider.search({ categories: searched ?? undefined, capabilities: tags, text, missionId });
   const byId = new Map<string, OfferWithLatestObservation>();
   for (const o of [...exactProbe.map((c) => c.offer), ...found]) byId.set(o.id, o);
   const { exact, alternatives } = classifyCandidates(identity, [...byId.values()], hard, rejected);
@@ -145,7 +147,7 @@ async function rank(intent: Intent, requirements: RequirementRow[], original: { 
  * Mission pipeline (architecture §6.2). Safe to call fire-and-forget.
  * Every write is guarded by the revision it started with.
  */
-export async function runMission(missionId: string, revision: number, provider: OfferProvider = fixtureProvider): Promise<void> {
+export async function runMission(missionId: string, revision: number, provider: OfferProvider = currentProvider()): Promise<void> {
   const db = await getDb();
   const mission = await loadMission(missionId);
   if (!mission || mission.revision !== revision || mission.state === "paused" || mission.state === "done") return;
@@ -182,7 +184,7 @@ export async function runMission(missionId: string, revision: number, provider: 
     let searched: string[] | null = null;
     let ranked = new Map<string, RankOutput["ranked"][number]>();
     if (!blocking && !coolOff && !notInterested) {
-      const r = await research(provider, capture, requirements, rejected);
+      const r = await research(provider, missionId, capture, requirements, rejected);
       ({ exact, category, searched } = r);
       const original = { title: capture.title, capabilities: exact[0]?.offer.capabilities ?? [] };
       const rk = await rank(intent, requirements, original, r.alternatives);

@@ -1,0 +1,298 @@
+{
+ "search_metadata": {
+  "id": "6b13fe867f33ee60d67f12ab",
+  "status": "Success",
+  "json_endpoint": "https://serpapi.com/searches/8uZbOE3Dj1AZrHAaz3t2s6a7MDPqoFSHgb9kepIHBKQ/6b13fe867f33ee60d67f12ab.json",
+  "markdown_endpoint": "https://serpapi.com/searches/8uZbOE3Dj1AZrHAaz3t2s6a7MDPqoFSHgb9kepIHBKQ/6b13fe867f33ee60d67f12ab.md",
+  "created_at": "2026-12-05 12:07:34 UTC",
+  "processed_at": "2026-12-05 12:07:34 UTC",
+  "google_immersive_product_url": "https://www.google.com/async/oapv?yv=3&ei=Uf4Ta5nEMs6RwbkPxf7-kA4&q=Garmin+Venu+3+okos%C3%B3ra&gl=hu&hl=hu&cs=1&async=productid:9538391300138791096,catalogid:202456109305277279,gpcid:4036096769238430818,headlineOfferDocid:14512795978028497697,rds:PC_4036096769238430818|PROD_PC_4036096769238430818,imageDocid:15561293727160184540,isp:true,query:Garmin%20Venu%203%20okos%C3%B3ra,mid:576462567972667659,pvt:hg,oapvfc:EswDCowDQUREYldlWjZGRTUzVndtam9iSmVzSy1SWU90SDNuRVB0VDBhTEtPOXZ0ckw4clNIbFdFR1UydU9SMXhMakx1NXEzdFZHSDd5MVhCVF9KOGszSzI1RTdUWHNETERtQVFUdHM0eUQwTGhuUVVYeE1FUWhwOHJmZW9QM19ac0dZSWxRQk1XSW1HUF90QUFweXVNX3JGajFpOUFxU3BXS09fc1BvZXdPRDR1NUVtbENuazliMFZqY3haTWw2UG1KaVpfN0dDaDJqWU5YSFAyUmRFMUFBUjVIRGFBa3cxcHVXTGdaVTVuOEtBdXBTVlZhN0lmSlFCblk4WWd6Q2ZuS2xLMTJneDVmeUtSWHRPS0FwMVdwcWpIRWZpdVprejlIWW84WDBPeUpmQ05qb3dDMDdwdXFsYjAzVHF4UzZwczBDMXdtSDBwa3NOWVFYeG1nYjdWUldydHgzRHNkVXZzVnRnVVFXdlVTYTFZcUhhX1g5RWZxMVRXZldkTGVfSk5scU52aDAtSzlmU1NLb0NHEhdVZjRUYTVuRU1zNlJ3YmtQeGY3LWtBNBoiQUhOMEU3RTZPY05DS0NjZXZ4RUYtaFhnY3MtVy1DTXBtQQ,xsrf:AHP7uf7EgZv4S4t_63FFS5aJb5_oJ0CUNA%3A1796443971434,sori:0,mno:3,_fmt:jspb",
+  "raw_html_file": "https://serpapi.com/searches/8uZbOE3Dj1AZrHAaz3t2s6a7MDPqoFSHgb9kepIHBKQ/6b13fe867f33ee60d67f12ab.html",
+  "prettify_html_file": "https://serpapi.com/searches/8uZbOE3Dj1AZrHAaz3t2s6a7MDPqoFSHgb9kepIHBKQ/6b13fe867f33ee60d67f12ab.prettify",
+  "total_time_taken": 4.47
+ },
+ "search_parameters": {
+  "engine": "google_immersive_product",
+  "page_token": "6uMhSXicbVTJruPWEQ2SH8gn9Marhhqch9d4C86kJM68l8NGoHgpUhwlDiJF5Gte2wacpR0gQFb5DXuRb4mMZOlNoVAHpw5OVaH-86e_fuTXf4ILFaR0p5gj4y3n2lkv7K4WqJ9uQ4_mbLqiX3ia5EgeJzEMJzmWxzGe-SlLp7Tpiyv6mcAIimZeRRKjCZYlWP7nMk9Rc-1y-3LJB7nPrugfOEXjL4jmWQ4jOIpnGZ79-7VNi_z_OP3qQfDki48zGM5RNIV9G9D4K-FIJwojmZfoi0OQHEViHM79zfFs-fTH2A_3OR-e_9LSob12n2HezZ_Jz33dj99J5HciOaQ_FLeX5i9_QP3WvhzRLEMxBM2wPEswL5jmv90e00dZfD_PTf7vj6L5KOeP8vf4Y5_eHpfstz9XyrjIUr_ILvCUuEFNWCWaF4ANdmhKW_7qt3Dzn7gfAh7zZWv2oIhBWSwDZXLsKMGyeqGyxjLOKlI9HDwR4H0zKs20XnErUjakJrovI9qEpQRV_mBr4-ZvBu4FCIS6pQSKN7lQBUg3sRy4S6CVM4AwzhVcBWG52Pq-TULeNXE-zTCU-OHquTUe-SGuA5XHXKAueQStiNxraaXebKCugBQjH-MvGS4-kgg5nuzhFoDTWbHmdGuupprcY7JMg3AhgIYfUni7WBiSU3l_DwEd-6rwBK2nmkAVQQUNT1PFlMzWTIdRoKEUBnC2lUlEkRjAJiktrGn9RpXOTU2FIWJcIpl9Yj2awb7LZdjmYPJD3XN8TF1MiJYsvBlemNwQvA151RhhyFGhLDo5uLUuRt_PJJJNGS0oUse4EjaoqxTYkiXbRNmM0OTL4pKSlh1CNc41vIsrFIIGPZFebJ5u1TBKXvvzOgjVCDUwiAM1yUBZRnhBv3RXE3pR0qA60ODFr-kxAzSRysLkb00LcOt4xixdKRFMKg_EL68ewDer2ZNxO7m5FpPHcBItsb-6oLRNBZBekDgxRss-ZlVJlFAv1pSqZReT5gSfuBxE4uS636_jcPkVE3SHnS8szVGLSCBz316HlDbLaFUMf7S8yVnecJZnKJagMALDiR-zvq-v-W9_4X3LkN8FE3aPvop2prccNe8gx9b-0Z5zf5PpaGaN4HYfiqthpMzJtcYgFMTj7plJbj5y2exHZ0EIR1lKwpiqZCSOw13A1zNyoNfJ3MoHGR5yXz_5tuS_S4LxyhTBk_STL5iKbwTKu1S4xnwwxK-fBEV6F9KUV_Z31BfW0uj5ZTXvTZ0GUyTcbWWAzxXN45DEvOM47v5QmWPLKjYW1upYfP2k2bZ2VE6CCHzlpESK6QSGbb2_PHIcd-EJKuNYmiJYjHoLzPf_zQQnWfJNeh_eDOedJb9Q5BeG_ILT2O7Nf8_39W0r2YI9D6wqG0aeTw35eAn9PjbpDiRJUHx8UcR6OnPBEwL8YfrDdtyLQipX-0XZW-cbQkWdX057ZFyZLBDI3kzgmoZ35RzDHa8ed4G5C4OsqraxL835yEV9bb9elSD72-oEZmLNZ1FcDRoa5aEx2fRpE2QP7_6p5IJKNutQvQuAYNKqnIX6qtQq90Akd2DsrB-NBu-KmEp2Xd5LBXZdShYzRjE_V6KBjecw3Iz8qJ3CsLUnN-7p2xY8IyV182UtduCUjaZiPs8HXgpIpW1mc3_DhuWJPbj80YErHmq3vrjdDoXtdQfJUylWjahTh0XoblQHQy81VW-ehWjWQPSm1NZPOkO2EYCHWxS3G0s6e_pJNbsgH6OkusjMVKbOwM57dTXnVdRdT8zYi1RawUQVLOmFpnbx--7hMN6F6zozTQ3KXl5HdTr5eTYP-c4PPOddEK1SYCo1WjtFnIqMPK9Co9Fi6VIaLjdDe_HEMAmvnT7J4SHMiuwAlt2pIXYVub9LeX1P_Ocz5cuKMC5P2qWFQWNX2lEabKhA9bwX_wVCW18g",
+  "more_stores": true
+ },
+ "product_results": {
+  "thumbnails": [
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcQ1jNgJNYIHcvzM9wnQMKFbhiLt-Au7670RK5lZIBBSroEBx9QiYKwq3b0j6E_ItFcVkMa8QS8D8QJCB8aILoYEE5OW_hasJQ",
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcTFYOY7mmmkDN3nBQ5jXG_zI1DCSPOr3Kc3q7C5mYGsL5_SX2zgZfl6zfy-bZZklNzlWgMIxgmfP2BFlPh7_69S0mx2qOLYZPxC3_GkKTv2nsqiJIErpmCyDZE",
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcRq5uBfOnvG7KuCzQJcKxLROK7KYuhs00RjYfVyapOezGCGTIppxX5aNHNVF5Xg_GWS2S9uqbDhxCHxZqk4fy-o7_dit2Svz3rTmENVVZA",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcQSQ5gnwqAsd-hLFQS-eAxzlEKcIfkiWMx7zp3uO7xeMzqhMe2d6N8ser02-aLH8rMKCMvSS1Ri1_p7zW9temWyMqczNHT5CHD6qt-WMuZeb7psL6WDe4g36uRe",
+   "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcSGtHczRHnIf__oJA2rMMIrjNJUJGF_nvLrPgwcIuFlkdXO5GeohSV1kjPn3_7lPxDAnbhXS12XDokwPu78FBx0lzwtZpFwo8stQbZGjWYnH0XBek7csWxHD54",
+   "https://encrypted-tbn3.gstatic.com/shopping?q=tbn:ANd9GcRxF39y-fL0ZkdY81yjnzUirq30rugGn4hvfOPa1Mhd8gE2rDO5VaxxotNmXgT3VtHf37gNsab92SeLagS2BdmDqJ6vDZOBs306EXZtQK3QWEhfnJ9JX_EBsQ",
+   "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcQL9iZzfu_TEHeC0IjgML6urrZTzk8FQ8i7ETOKg4XH6e2ZVkfCBCto2D-reyai7A_emAxuQl-y0IMwHmCo4PtXTVDpGJnIREjpq0uONGMVM0-NVxtjYQevow",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcTZjdKjJrpMP9EkECopjyLBvckpJ2oYqG-kpr0VQW8C2XUvTv8dEO37PhAzAM-8xwJfAUtWfIsPztBrp4MwFkV4QgxHnKUHvief3yI4q1U",
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcRXdX1WzA1jqoQMollHvK5xRcqv7fF0iXKsQI6WJ0fLfHWpBfcYAvfGWkpPrQQxDM5hrW5tW5TYLqvtsUX6dfpF9SMzH-0U1jof2T5IEL6GDTc8NgBB9cCGRw",
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcQYdi31igRWDV9m_YlSmSSeJ_WHz6vz8WhcFAIa131zTx58BZjD-sPXv71bEicYnyaN4WVrhC3jvi8KUBj9_T4acZzySsUv_w",
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcSHyltrrTAt9jKLrQtkOmMmLCPBc0YaFXQEz9nXZTtWwcOgUD8V-fsN0FX5N2xwdY53JRRsyLm56v6hT1q66q5sAO7rg4vSjivlh4uBLG1V",
+   "https://encrypted-tbn3.gstatic.com/shopping?q=tbn:ANd9GcS_DzdJWXkfpoxOjURx68-AxwyRE-Qf20PoakL-rdWddWNiQbrkEEt-hL8GhbPqo76SM-te7qnG3wUz1H_69ZgfCO_THF7b5PRMRmpkj44"
+  ],
+  "title": "Garmin Venu 3S",
+  "brand": "GARMIN",
+  "reviews": 4923,
+  "rating": 4.7,
+  "price_range": "96 051 Ft-158 166 Ft",
+  "stores": [
+   {
+    "name": "Aqua Webáruház",
+    "logo": "https://encrypted-tbn3.gstatic.com/faviconV2?url=https://aqua.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://aqua.hu/okosorak-aktivitasmerok/garmin-venu-3s-okosora-elefantcsont-kremarany-szilikon-szijjal-010-02785-04-t1402284?srsltid=AYCX9vLEXHU8UwYAHYOEquEELSgnHaNf7YIHJUtF7j7LgthhqcHijZXBNEw",
+    "title": "Garmin Venu 3S okosóra elefántcsont krémarany, szilikon szíjjal (010-02785-04)",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 1500 Ft",
+     "14 napig visszaküldhető"
+    ],
+    "price": "137 990 Ft",
+    "extracted_price": 137990,
+    "shipping": "+ 1500 Ft",
+    "shipping_extracted": 1500,
+    "total": "139 490 Ft",
+    "extracted_total": 139490
+   },
+   {
+    "name": "Alza.hu",
+    "logo": "https://encrypted-tbn3.gstatic.com/faviconV2?url=https://www.alza.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.alza.hu/garmin-venu-3s-elefantcsont-kremarany-szilikon-szijjal-d7897446.htm",
+    "title": "Garmin Venu 3S elefántcsont krémarany, szilikon szíjjal",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 600 Ft",
+     "30 napig visszaküldhető"
+    ],
+    "price": "145 790 Ft",
+    "extracted_price": 145790,
+    "shipping": "+ 600 Ft",
+    "shipping_extracted": 600,
+    "total": "146 390 Ft",
+    "extracted_total": 146390
+   },
+   {
+    "name": "Konzol Stúdió",
+    "logo": "https://encrypted-tbn2.gstatic.com/faviconV2?url=https://www.konzolstudio.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.konzolstudio.hu/garmin-venu-3s-okosora-elefantcsont-kremarany-010-02785-04?utm_source=google_shopping&utm_medium=cpp&utm_campaign=direct_link&srsltid=AYCX9vK-Pi68vw4VvSFaz0v8b2vX6B_W8aqrZknOCgxMVSkMP95x7NEFT-8",
+    "title": "Garmin Venu 3S okosóra - Elefántcsont / Krémarany (010-02785-04)",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Szállítás H és Sze között (1300 Ft)"
+    ],
+    "price": "137 990 Ft",
+    "extracted_price": 137990,
+    "shipping": "+ 1300 Ft",
+    "shipping_extracted": 1300,
+    "total": "139 290 Ft",
+    "extracted_total": 139290
+   },
+   {
+    "name": "Notebook.hu",
+    "logo": "https://encrypted-tbn0.gstatic.com/faviconV2?url=https://www.notebook.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.notebook.hu/garmin-venu-3s-okosora-francia-szurke-kremarany-szilikon-szijjal-505365-363039?srsltid=AYCX9vJx2ZqTd3WNk1dFFZ4BnMSqAd2dL9g7X9R5ZLyXeFNbLZ9V8V47ZKo",
+    "title": "GARMIN Venu 3S okosóra francia szürke-krémarany, szilikon szíjjal (505365)",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás eddig: Sze (díj: 790 Ft)",
+     "45 napig visszaküldhető"
+    ],
+    "price": "129 900 Ft",
+    "extracted_price": 129900,
+    "shipping": "+ 790 Ft",
+    "shipping_extracted": 790,
+    "total": "130 690 Ft",
+    "extracted_total": 130690
+   },
+   {
+    "name": "Sportano.hu",
+    "logo": "https://encrypted-tbn1.gstatic.com/faviconV2?url=https://sportano.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://sportano.hu/p/828437/ora-garmin-venu-3s-soft-gold-ivory",
+    "title": "Óra Garmin Venu 3S soft gold/ivory (Venu 3S 010-02785-04)",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 1000 Ft",
+     "30 napos díjmentes visszaküldés"
+    ],
+    "price": "202 395 Ft",
+    "extracted_price": 202395,
+    "shipping": "+ 1000 Ft",
+    "shipping_extracted": 1000,
+    "total": "203 395 Ft",
+    "extracted_total": 203395
+   },
+   {
+    "name": "ÁkosBike",
+    "logo": "https://encrypted-tbn2.gstatic.com/faviconV2?url=https://akosbike.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://akosbike.hu/garmin-venu-3s-elefantcsont-kremarany-szilikon-szijjal-ed?utm_source=google_shopping&utm_medium=cpp&utm_campaign=direct_link&srsltid=AYCX9vIS6buS5cDaXOO9_wDMZukWpCmjoO-d4Os35XVfIUNwj7yg5s-lyX4",
+    "title": "Garmin Venu 3S okosóra - Elefántcsont Krémarany szilikon szíj",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Díjmentes kiszállítás K és Cs között",
+     "14 napig visszaküldhető"
+    ],
+    "price": "160 900 Ft",
+    "extracted_price": 160900,
+    "shipping": "Díjmentes",
+    "total": "160 900 Ft",
+    "extracted_total": 160900
+   },
+   {
+    "name": "eMAG",
+    "logo": "https://encrypted-tbn2.gstatic.com/faviconV2?url=https://www.emag.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.emag.hu/garmin-venu-3s-okosora-elefantcsont-kremarany-szilikon-szijjal-010-02785-04/pd/DWG4FYYBM/",
+    "title": "Garmin Venu 3S Okosóra elefántcsont krémarany, szilikon szíjjal",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 2000 Ft",
+     "14 napig visszaküldhető"
+    ],
+    "price": "159 990 Ft",
+    "extracted_price": 159990,
+    "shipping": "+ 2000 Ft",
+    "shipping_extracted": 2000,
+    "total": "161 990 Ft",
+    "extracted_total": 161990
+   },
+   {
+    "name": "pcland.hu",
+    "logo": "https://encrypted-tbn1.gstatic.com/faviconV2?url=https://pcland.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://pcland.hu/garmin-venu-3s-soft-gold-stainless-steel-bezel-with-ivory-case-and-silicone-band-172289",
+    "title": "Garmin Venu 3S Soft Gold Stainless Steel Bezel with Ivory Case and Silicone Band",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Szállítás K és Cs között (1200 Ft)",
+     "14 napig visszaküldhető"
+    ],
+    "price": "141 340 Ft",
+    "extracted_price": 141340,
+    "shipping": "+ 1200 Ft",
+    "shipping_extracted": 1200,
+    "total": "142 540 Ft",
+    "extracted_total": 142540
+   },
+   {
+    "name": "Patronestoner.hu",
+    "logo": "https://encrypted-tbn2.gstatic.com/faviconV2?url=https://patronestoner.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://patronestoner.hu/spd/010-02785-02/GARMIN-VENU-3S-SOFT-GOLD-STAINLESS-STEEL-BEZEL-WIT?srsltid=AYCX9vJg17uUiGMdeLf2q3gj-On6490KMNpKQjFFRtpjAUKlh0FS9S8tfko",
+    "title": "GARMIN VENU 3S SOFT GOLD STAINLESS STEEL BEZEL WITH FRENCH GRAY CASE AND SILICONE BAND",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Szállítás K és Sze között (1900 Ft)",
+     "14 napig visszaküldhető"
+    ],
+    "price": "153 516 Ft",
+    "extracted_price": 153516,
+    "shipping": "+ 1900 Ft",
+    "shipping_extracted": 1900,
+    "total": "155 416 Ft",
+    "extracted_total": 155416
+   },
+   {
+    "name": "Pepita.hu",
+    "logo": "https://encrypted-tbn3.gstatic.com/faviconV2?url=https://pepita.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://pepita.hu/okosorak-c2317/garmin-010-02785-04-venu-3s-41mm-arany-okosora-p12853308?srsltid=AYCX9vKtdEbNjJeo-4KXUnNQlt-vNvgbPzv2LQ29efvrjaCncfrRm6EiqgQ",
+    "title": "Garmin venu 3s okosóra - arany - 41 mm",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 2000 Ft",
+     "14 napig visszaküldhető"
+    ],
+    "price": "164 190 Ft",
+    "extracted_price": 164190,
+    "shipping": "+ 2000 Ft",
+    "shipping_extracted": 2000,
+    "total": "166 190 Ft",
+    "extracted_total": 166190
+   },
+   {
+    "name": "ipon.hu",
+    "logo": "https://encrypted-tbn0.gstatic.com/faviconV2?url=https://ipon.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://ipon.hu/shop/termek/garmin-venu-3s-elefantcsont-kremarany-szilikon-szijjal/2226509?srsltid=AYCX9vKVCNQBWIfPtterqaov_jDBgjB50cRuHswYorZIrnugAnK33c4J_OQ",
+    "title": "GARMIN Venu 3S elefántcsont krémarany szilikon szíjjal",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Díjmentes kiszállítás 200 000 Ft feletti rendelés esetén a következő időszakban: dec. 10–14.",
+     "14 napig visszaküldhető"
+    ],
+    "price": "146 290 Ft",
+    "extracted_price": 146290,
+    "shipping": "+ 2000 Ft",
+    "shipping_extracted": 2000,
+    "total": "148 290 Ft",
+    "extracted_total": 148290
+   },
+   {
+    "name": "BBMarket",
+    "logo": "https://encrypted-tbn2.gstatic.com/faviconV2?url=https://www.bbmarket.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.bbmarket.hu/Garmin-Venu-3S-Soft-Gold-Stainless-Steel-Bezel-wit?srsltid=AYCX9vILJHKPfsix4QdFUcA0HeZiyz5JrRZiHOLYcDxAD5v35e8iwqP5ZDg",
+    "title": "Garmin Venu 3S Soft Gold Stainless Steel Bezel with Ivory Case and Silicone Band",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 1900 Ft",
+     "14 napig visszaküldhető"
+    ],
+    "price": "141 390 Ft",
+    "extracted_price": 141390,
+    "shipping": "+ 1900 Ft",
+    "shipping_extracted": 1900,
+    "total": "143 290 Ft",
+    "extracted_total": 143290
+   },
+   {
+    "name": "PCX.hu",
+    "logo": "https://encrypted-tbn1.gstatic.com/faviconV2?url=https://www.pcx.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.pcx.hu/garmin-venu-3s-elefantcsont-kremarany-szilikon-szijjal-okosora-010-02785-04-596899",
+    "title": "Garmin Venu 3S elefántcsont krémarany, szilikon szíjjal okosóra 010-02785-04",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Szállítás Sze és P között (1300 Ft)"
+    ],
+    "price": "142 290 Ft",
+    "extracted_price": 142290,
+    "shipping": "+ 1300 Ft",
+    "shipping_extracted": 1300,
+    "total": "143 590 Ft",
+    "extracted_total": 143590
+   }
+  ],
+  "stores_next_page_token": "OX6wc3ica15aklmSk7rOPbEoNzNPISw1r1TBOHhJcX5RJu_i3Lx8LgDsdw0g",
+  "variants": [
+   {
+    "title": "Szín",
+    "items": [
+     {
+      "name": "Bármely Szín",
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=KtRKsHicbVVJrqzIFbXsDXgTf_SVX0DQekYPmY-eoJukSIImgYRMmoREXoz1vquk8rDKkiXvpGrgtZj37GFNojlH9557boQi_vOHP7_n13_BgvRTqpONkXaXS2OvBXNoePKn-9CjOZuu6BeOAizgcIBhOGAZDsc4-qcsndK2L6_oZwIjSIreQYBRBMMQDPdzlaeovXa5VRT5IPXZFf0TJyl8pyiOYTGCJTmG5ph_XG9pmf-fp_YcBAf2eJzGcJakSOz7gMZfCVs8kxigd9E9hgAsCTAWZ_9qu5Z0_n3uh8ecD69_q-lwu3Zfg7ybv4KvfdOPX0TwRQBD-kN53zV_-Z3Q77fdEcXQJE1QNMMxBL3TFPf9_pzeq_K9bN-r-b36GH_s0_uzyH77Yy2PiyT2i-RAV45b1IZ1oro-3IIOTemNu3q3YPNeuBdCDvMkc3YDAQskofLlybaiBMuahcxaU78oSHFx-EKQ84yoMtJmxc1I3pCSaJ6EKCOoxEDhTpY6bt6m466PYKiZsi-7kxMoEGkGlkNn8dVqhkEQ5zKuwLBaLO14S0LOMXAuzTCUeOHqOg0eeSGuQYXDHKgseRSYETiqaa3cLaisEAiRh3FFhgvPJEK2K7m4CYPpIptzurVXQ0keMahSP1wIqOKnNLgXJoakVDo-QkjFnsK_4M1VDKgIsA50V1WEFGRrpgWRr6I08IPZkicBRYIftEllYu3NaxXx0jZkGCLaIZLZI9Y3wz92uRTccjh5oebaHqYsRoCWLLzrbpjcUXAf8rrVw5AlQ0mwc3i_ORj1uAAkGRJaUKSMcc1vgaaQcEuWbBMkI0KTJwlLCkwrDJQ4V_EurlEIW_RCWrm5mtkEUbKfn9sFgRKhNvBjX0kyWFURXlK77moEbpS0qPHVoPAaaswgRaQSP3lbe4O4-XbBTE2uUJDULox3ry7EN7M9gvg2Obkag7dwEkyhvzqwsgwZAtdP7BijJA8z6yRKyD1qSpWqi4ExBS9c8iNhcpy_r-NQ_Irxms3MBSOXyZP0yOlMA0XxqPR4oc79EROhyf8FZziaJAHH4CQgf8z6vrnmv_0p90xd-gIk3gi6Z19HB8Nd3lT3JMXm8Xm75N4mUdHM6P79MZRXXU_ps2OOfsgLb4dXJjr5yGazF114PhwlMQljspaQMA4PHl8vyA7cTmJXzs_wkP0ChK-eJXq7msjrnzuZd0Xt7PGG7Om-_EGUjj6fdOGD5WXxo7A05eTjA_WlubRaXqzGo21Sf4r4hyUPwWtF8zgkMWfbtnM81cZ4Y2QLCxtlLD-SqJalvslnXoCefJYj2bB93TL3vJ-uWZYtOILMWIYiCQYjvwDeN3b8s1cMDhiwIx9VDPus2_uCAd9I8I0G33AKO-zgh5v82Ny3iimZy8Aokq7n-dSC56f8_5orPqAo8rKHL7LQTBfWfwUQfxresL0dBT6V6uMiH83LHaGyyYvzEelXOvN50BtJsKbhQ77EwYFT3g6-cQj9rK63sa-M-Y2N-sbaHzNe8rbV9o3EnC-CsOpUoFen1mDSl0WAPnh454r1a8loQuXBQ4JO62rmm6vcKOwTAfZEW1k_6i3elTGZHLq8F0vsulQMpo9CfqkFHRsvYbjp-Zt6DsObNTlxT903_xXJqZMva3mA52w0ZON1OXGiD-RbOxvHOzYsL-zJ5s8OXvFQvffl_X4qLbc7ia5CMkpEnjssQg-9PulapSpa-yoFo4GCO6WWdtZocItgcLpH8W1jgH2kXmR78PMxSupCoqcqtQdmPiqrMa-C5rhCxhRiZfoTWTLADQ218PruadNuwXadkaY6aS2f1-589vJsHvKD57sfZ8oLZsXTtRKtnSxMZQYuK9-qlFA5pIpL7XArXCFMwmunTVJ4CrMyO8HlcG6JQw2ODzFvHon3eqVcVRN68aIcih9UZqVsucWGGtavR7l_FsXf_gvnymZY"
+     },
+     {
+      "name": "Arany, Szürke",
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=-lAMYHicbVVJruu4FQ2SDWQNAd7owx-SqbZmktXaVi9SsiaGLKqxWluNJRtZzfupAirDqgICZCe_BllL9F4yrAmbc3DvueeSIP_zp7--p9d_wYzyY7qVjYFx50tlLxm7qQTq51vf4SkZr_hXngYc4ElAECTgWJ4keObnJB7jusuv-JctsaVoZgUBQW9ZdsvyvxRpjOtrm1pZlvZSl1zxbyRFkytF8yxHbDmKZxme_ee1ifP0_zy95tjyYI0nGYLkKJoivvV4-L61d2eKAMwqusZsAUcBgiO5v9uuJZ3_mPvxPqX9899q3DfX9gtK2-kL-NJV3fC2A28i6OMf89uq-esfhH5rVkc0y1DMlmZYnt0yK03z326P8b3I3_P6vZjei4_xpy6-PbLk9z-X8jBLu26WHOjKpxrXQRmprg9fqMVj3PBXr0Ev70l6AeQJTzInF4kEksTCl0fbCiMiqWYqqU39omDFJeETQ94zwsKIq4U0Q_mFlUjzJEwbqNghhT9Y6vDyXjrp-hgGmin7sjs6SIFYM4gUOrOvFhNE6JTKpAKDYra0fRMFvGOQfJwQOPKCxXUqMvQCUoMKTzhQmdMQmSHYq3Gp3CyoLBCIoUfwWUKKjyjEtiu5pAnReJHNKX7VV0OJ7idQxH4wb6FKHmJ0y0wCS7G0vweQPnmK8ISNqxhQEWGJdFdVxBgkS6Kh0FdxjHw0WfIo4lD0UR0VJlE3Xq3sLnVFBQFmnG00edvlaPj7NpVQk8LRCzTX9ghlNhCek-Cmu0F0w-jWp2WtBwFHBZJop_DWOAR9vwAsGRKecagMp1J4IU2h4Cuak5coGSEePUmcY2BaAVJOqUq2pxIHsMZPrOUvVzMrFEbr-bktQkqIa-SffCVKYFGEZE6vuouB3DCqceWrKPMqekggvY0lYfRedQNJ83ghTE0uMIpKF55Wry4kX2a9B6dmdFL1BI7BKJpid3VgYRkyBK4f2SeCljzCLKMwotaoMVaK9gSMET1JyQ_F0XH-sQx99p0QNJudMlbOowflUeOZAYri0fH-Qp-7PbGDpvADyfIMRQGeJSlA_ZR0XXVNf_9L6pm69AYkwUDtoyvDjeHOR9U9SCdz_2guqfeS6HBidf927_OrrsfM2TEHPxDE4-aZ7Jx04JLJCy-CEAzSLgpOVClhcejvArlcsI3cVuIW3k_IgHsD4hfP2nmr2k7QP3ey4O60sycYsqf78geRO_p00MUPVpB3H4XFMS_v77jLzbnW0mwx7nUV-2Mo3C25R88FT0MfnXjbtp39oTSGhpUtIqiUIf9IolqWepTPggg9-SyHsmH7umWueT9dcxyX8Vsq4Via2rIE9QYE31jxz16xJGDBinxU0a-zbq8LFnylwFcGfCVpYrOCH27SfXV7FWzOXnpWkXQ9TccaPD7l_9fc3R3udoLskbMsVuOF858Ikg_D61_HvSjEUrmf5b15uWGcV2l23mP9yiS-ADojQksc3OXLCW145bjxjU3gJ2X5GrrCmI5c2FXW-pgJkvdabN-IzOkiiotOI7041AYbP60t6NDdOxecX0pGFSh3AW6ZuCwmobrKlcI9MOAOjJV0g16TbX6iok2bdrucuM4FS-iDmF5KUSeGSxC89PSonoOgsUbn1NG3l_8M5dhJ5yXfwHMyGLLxvBz4nQ_kpp6M_Y3o5yfx4NJHC69koN66_HY75JbbHnauQrFKSJ1bIsR3vTzoWqEqWv3MRaOCojvGlnbWGNCEEB1u4al5scDe00-q3vjpEEZlJjFjEds9O-2VxZgWUXNcMWGzXWH6I5WzwA0MNfO69mEzbsa1rRHHOmXNn9fufPbSZOrTjee7H2cqiGYhMKUSLq0sjnkCLotQq7RYOJRKSnXfZK4YRMG11UYpOARJnhzgvDnX200J9vddWt0j7_mM-aLc6tmTdmihV9mFtuWa6EtYPu_5-llk3_8mF8lVDE1mZsjpkNNF0ihT6s2rYC89tH0fOf8Fvhxyfg"
+     },
+     {
+      "name": "Elefántcsont",
+      "selected": true,
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=KtRKsHicbVVJrqzIFbXsDXgTf_SVX0DQekYPmY-eoJukSIImgYRMmoREXoz1vquk8rDKkiXvpGrgtZj37GFNojlH9557boQi_vOHP7_n13_BgvRTqpONkXaXS2OvBXNoePKn-9CjOZuu6BeOAizgcIBhOGAZDsc4-qcsndK2L6_oZwIjSIreQYBRBMMQDPdzlaeovXa5VRT5IPXZFf0TJyl8pyiOYTGCJTmG5ph_XG9pmf-fp_YcBAf2eJzGcJakSOz7gMZfCVs8kxigd9E9hgAsCTAWZ_9qu5Z0_n3uh8ecD69_q-lwu3Zfg7ybv4KvfdOPX0TwRQBD-kN53zV_-Z3Q77fdEcXQJE1QNMMxBL3TFPf9_pzeq_K9bN-r-b36GH_s0_uzyH77Yy2PiyT2i-RAV45b1IZ1oro-3IIOTemNu3q3YPNeuBdCDvMkc3YDAQskofLlybaiBMuahcxaU78oSHFx-EKQ84yoMtJmxc1I3pCSaJ6EKCOoxEDhTpY6bt6m466PYKiZsi-7kxMoEGkGlkNn8dVqhkEQ5zKuwLBaLO14S0LOMXAuzTCUeOHqOg0eeSGuQYXDHKgseRSYETiqaa3cLaisEAiRh3FFhgvPJEK2K7m4CYPpIptzurVXQ0keMahSP1wIqOKnNLgXJoakVDo-QkjFnsK_4M1VDKgIsA50V1WEFGRrpgWRr6I08IPZkicBRYIftEllYu3NaxXx0jZkGCLaIZLZI9Y3wz92uRTccjh5oebaHqYsRoCWLLzrbpjcUXAf8rrVw5AlQ0mwc3i_ORj1uAAkGRJaUKSMcc1vgaaQcEuWbBMkI0KTJwlLCkwrDJQ4V_EurlEIW_RCWrm5mtkEUbKfn9sFgRKhNvBjX0kyWFURXlK77moEbpS0qPHVoPAaaswgRaQSP3lbe4O4-XbBTE2uUJDULox3ry7EN7M9gvg2Obkag7dwEkyhvzqwsgwZAtdP7BijJA8z6yRKyD1qSpWqi4ExBS9c8iNhcpy_r-NQ_Irxms3MBSOXyZP0yOlMA0XxqPR4oc79EROhyf8FZziaJAHH4CQgf8z6vrnmv_0p90xd-gIk3gi6Z19HB8Nd3lT3JMXm8Xm75N4mUdHM6P79MZRXXU_ps2OOfsgLb4dXJjr5yGazF114PhwlMQljspaQMA4PHl8vyA7cTmJXzs_wkP0ChK-eJXq7msjrnzuZd0Xt7PGG7Om-_EGUjj6fdOGD5WXxo7A05eTjA_WlubRaXqzGo21Sf4r4hyUPwWtF8zgkMWfbtnM81cZ4Y2QLCxtlLD-SqJalvslnXoCefJYj2bB93TL3vJ-uWZYtOILMWIYiCQYjvwDeN3b8s1cMDhiwIx9VDPus2_uCAd9I8I0G33AKO-zgh5v82Ny3iimZy8Aokq7n-dSC56f8_5orPqAo8rKHL7LQTBfWfwUQfxresL0dBT6V6uMiH83LHaGyyYvzEelXOvN50BtJsKbhQ77EwYFT3g6-cQj9rK63sa-M-Y2N-sbaHzNe8rbV9o3EnC-CsOpUoFen1mDSl0WAPnh454r1a8loQuXBQ4JO62rmm6vcKOwTAfZEW1k_6i3elTGZHLq8F0vsulQMpo9CfqkFHRsvYbjp-Zt6DsObNTlxT903_xXJqZMva3mA52w0ZON1OXGiD-RbOxvHOzYsL-zJ5s8OXvFQvffl_X4qLbc7ia5CMkpEnjssQg-9PulapSpa-yoFo4GCO6WWdtZocItgcLpH8W1jgH2kXmR78PMxSupCoqcqtQdmPiqrMa-C5rhCxhRiZfoTWTLADQ218PruadNuwXadkaY6aS2f1-589vJsHvKD57sfZ8oLZsXTtRKtnSxMZQYuK9-qlFA5pIpL7XArXCFMwmunTVJ4CrMyO8HlcG6JQw2ODzFvHon3eqVcVRN68aIcih9UZqVsucWGGtavR7l_FsXf_gvnymZY"
+     },
+     {
+      "name": "Rózsa",
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=d8OiWXicbVVJruvGFQ2SDWQTf_ShD5LFNjP2ovTYs9hNBIrFRiRFSmzEBlnN-7EBZ2gHMJCd2IOsJXwvGXpSzTm499xzq1D1nz_99T27_Qpz0kuoVtYH2pmvtbXkzKHmyZ8efYemdLyhXzgKsIDDAYbhgGU4HOPon9JkTJquuKGfCYwgKXoHAUYRDEMw3M9llqDm1mZmnme91KU39C-cpPCdojiGxQiW5BiaY_55uydF9n-e2nMQHNjjcRrDWZIise89Gn4jLPFCYoDeRfcYArAkwFic_bvlmNLlj7kfnlPWr_9Wk_5-a7_6WTt9BV-7uhu-iOCLAPrkh-Kxa_7yB6Hf77sjiqFJmqBohmMIeqcp7vvjNb6XxXvRvJfTe_kx_tglj1ee_v7nSh5mSexmyYaOHDWoCapYdTy4-S0akzt3c-_-5q64G0AOcyVjcnwB8yWh9OTRMsMYS-uZTBtDuypIcXC4Isi5eljqSb3gRihvSImProQo3S9FX-HOpjps7qbhjodgcDRkT3ZG21cgOupYBu3ZU8sJ-n6UybgCg3I2j6d7HHC2jnNJiqHYDRbHrvHQDfAjVDjMhsqchb4RgpOaVMrDhMoCgRC6GJenuPCKQ2Q5koMb0B-vsjElW3PTlfgZgTLxgpmAKn5O_EduYEhKpNMzgFTkKvwK746iQ0WAla85qiIkIF3Sox96Kkp8z59MeRRQKHh-E5cG1tzdRhGvTU0GAaJtIp5cYnnTvVObSf49g6MbHB3LxZRZ99GcBg_NCeIH8h99VjVaELBkIAlWBh93G6OeV4AkXUIzCpUhqvjNPyok3OI53QRJD9HoSsKcAMMMfCXKVLyNKhTABq3oWGzO0aj9MN7Pz2l9XwlR43uRp8QpLMsQL6hdd9F9J4wbVHuqn7s1NaSQIhKJH92tuUPceLtixlEukR9XDox2rw7EN6M5geg-2pkagbdgFAyhu9mwNHUZAseLrQijJBczqjiMyT1qTJSyjYA--isueaEw2vY_lqHPf8P4o8VMOSMX8Yt0yfFCA0VxqeR0pS7dCROhwf8NZziaJAHH4CQgf0y7rr5lv_8lcw1N-gIkXvfbV1eFB92Z31TnLEXG6XW_Zu4mUeHEaN7j2Rc3TUvoi20MXsALb4c1Fe1sYNPJDa88HwySGAcRWUlIGPonjy9XZPlOK7EL56V4wH4BwlfXFN1dTeS1z53MO-Lx4vK67Gqe_EEUtjadNeGD5WXxo7Ak4eTTE3WFMTfHLF_0Z1Mn3hjyT1Pu_XVB09DHEWdZln06V_pwZ2QTC2plKD6SqKapvskXXoCufJFDWbc8zTT2vJ-uWZbNOYJMWYYiCQYjvwDe03f8s1cMDhiwIx9V9PusWfuCAd9I8I0G33AKO-zgh5vsVD-2kimYa88okqZl2diA16f8_5orPqEo8rKLz7JQj1fWW32Iv3S3395OAp9I1WmWT8b1gVBRZ_nlhLQbnXo86PTYX5LgKV8j_8ApbwdPPwReWlXb0JX69MaGXW3ujxkvudtieXpsTFdBWDTK18pzozPJahKg85_upWS9StLrQHnykKCTqpz4-ibXCvtCgD3TZtoNWoO3RUTGhzbrxAK7zSWDaYOQXStBw4ZrEGxa9qZeguBujnbUUY_NW0M5sbN5KQ7wkg66rK_XMyd6QL43k356YP28Yi82e7Xwhgfqoysej3NhOu1ZdBSSUULy0mIhemrVWTuWqnJs1kLQayg4Y2IeL0ca3EPonx9hdN8YYJ2olWwOXjaEcZVL9FgmVs9MJ2XRp0U42o6QMrlYGt5IFgxwAl3N3a59WbSTs22rJ4lGmvPntbtc3Cyd-uzges7HmfKCUfJ0pYRLKwtjkYLrwjcqJZQ2qeJS099zRwji4NYeRyk4B2mRnuF8uDTEoQKnp5jVz9hd14QrK0LLV8qm-F5lFsqSG6yvYLU-i_2zyH-VC_YmhAY90_h0LuJ1Zgw6JeT_AnS_bb4"
+     },
+     {
+      "name": "Szürke",
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=khDYdXicbVVJrqzIFbXsDXgTf_SVX0DQekYPmY-eoJukSIImgYRMmoREXs37rpLKwypLtryTqoHXYt6zhzWJ5hzde-65EYr4zx_-_J5f_wkL0k-pTjZG2l0ujb0WzKHhyZ_uQ4_mbLqiXzgKsIDDAYbhgGU4HOPon7J0Stu-vKKfCYwgKXoHAUYRDEMw3M9VnqL22uVWUeSD1GdX9A-cpPCdojiGxQiW5BiaY_5-vaVl_n-e2nMQHNjjcRrDWZIise8DGn8lbPFMYoDeRfcYArAkwFic_avtWtL597kfHnM-vP6tpsPt2n0N8m7-Cr72TT9-EcEXAQzpD-V91_zld0K_33ZHFEOTNEHRDMcQ9E5T3Pf7c3qvyveyfa_m9-pj_LFP788i--2PtTwuktgvkgNdOW5RG9aJ6vpwCzo0pTfu6t2CzXvhXgg5zJPM2Q0ELJCEypcn24oSLGsWMmtN_aIgxcXhC0HOM6LKSJsVNyN5Q0qieRKijKASA4U7Weq4eZuOuz6CoWbKvuxOTqBApBlYDp3FV6sZBkGcy7gCw2qxtOMtCTnHwLk0w1DihavrNHjkhbgGFQ5zoLLkUWBG4KimtXK3oLJCIEQexhUZLjyTCNmu5OImDKaLbM7p1l4NJXnEoEr9cCGgip_S4F6YGJJS6fgIIRV7Cv-CN1cxoCLAOtBdVRFSkK2ZFkS-itLAD2ZLngQUCX7QJpWJtTevVcRL25BhiGiHSGaPWN8M_9jlUnDL4eSFmmt7mLIYAVqy8K67YXJHwX3I61YPQ5YMJcHO4f3mYNTjApBkSGhBkTLGNb8FmkLCLVmyTZCMCE2eJCwpMK0wUOJcxbu4RiFs0Qtp5eZqZhNEyX5-bhcESoTawI99JclgVUV4Se26qxG4UdKixleDwmuoMYMUkUr85G3tDeLm2wUzNblCQVK7MN69uhDfzPYI4tvk5GoM3sJJMIX-6sDKMmQIXD-xY4ySPMyskygh96gpVaouBsYUvHDJj4TJcf62jkPxK8ZrNjMXjFwmT9IjpzMNFMWj0uOFOvdHTIQm_xec4WiSBByDk4D8Mev75pr_9qfcM3XpC5B4I-iefR0dDHd5U92TFJvH5-2Se5tERTOj-_fHUF51PaXPjjn6IS-8HV6Z6OQjm81edOH5cJTEJIzJWkLCODx4fL0gO3A7iV05P8ND9gsQvnqW6O1qIq9_7mTeFbWzxxuyp_vyB1E6-nzShQ-Wl8WPwtKUk48P1Jfm0mp5sRqPtkn9KeIfljwErxXN45DEnG3bzvFUG-ONkS0sbJSx_EiiWpb6Jp95AXryWY5kw_Z1y9zzfrpmWbbgCDJjGYokGIz8Anjf2PHPXjE4YMCOfFQx7LNu7wsGfCPBNxp8wynssIMfbvJjc98qpmQuA6NIup7nUwuen_L_a674gKLIyx6-yEIzXVj_FUD8aXjD9nYU-FSqj4t8NC93hMomL85HpF_pzOdBbyTBmoYP-RIHB055O_jGIfSzut7GvjLmNzbqG2t_zHjJ21bbNxJzvgjCqlOBXp1ag0lfFgH64OGdK9avJaMJlQcPCTqtq5lvrnKjsE8E2BNtZf2ot3hXxmRy6PJeLLHrUjGYPgr5pRZ0bLyE4abnb-o5DG_W5MQ9dd_8VySnTr6s5QGes9GQjdflxIk-kG_tbBzv2LC8sCebPzt4xUP13pf3-6m03O4kugrJKBF57rAIPfT6pGuVqmjtqxSMBgrulFraWaPBLYLB6R7Ft40B9pF6ke3Bz8coqQuJnqrUHpj5qKzGvAqa4woZU4iV6U9kyQA3NNTC67unTbsF23VGmuqktXxeu_PZy7N5yA-e736cKS-YFU_XSrR2sjCVGbisfKtSQuWQKi61w61whTAJr502SeEpzMrsBJfDuSUONTg-xLx5JN7rlXJVTejFi3IoflCZlbLlFhtqWL8e5f5ZFP-SK_4qRCa90Ph8KtGWjxab3ab2v-Z_btc"
+     },
+     {
+      "name": "Szürke, Ezüst",
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=KIyeQ3icbVXLrqvIFY2SH8g_RGd05Stw8ewZb7ANmEcVmImFKQzmafMwGOVrzk231Bl2txQpf3J7kG8J5yTDnlTt2ktrr_0oVf3nT399T2__glfKj-lGMXvGnS7lcb6ym1Kgfr53LR6T4YZ_5WnAAZ4EBEECjuVJgmd-TuIhrtrshn_ZEluKZlYnIOgty25Z_pc8jXF1a1L7ek07uU1u-DeSoskVonmWI7YcxbMMz_7zVsdZ-n-cXmNsebDySYYgOYqmiG8d7r9vj9KZIgCziq6cLeAoQHAk9_eja8vnP8Z-fIxp9_q3Fnf1rfmC0mb8Ar60Zdu_SeBNBF38Y3ZfNX_9A-q3eq2IZhmK2dIMy7NbZoVp_tv9Obzn2XtWvefje_6x_tTG9-c1-f3PhdJPstROsgNd5VThKigizfXhgho8xDV_82q0eC_SCyBPeLI1ukgkkCzmvjIc7TAiknKiksoyLipWXRK-MOQ9M8zNuJxJK1QWrEa6J2PaRLmEVH5va_3iLQbp-hgGuqX4ijs4SIVYN4kUOpOv5SNE6JQqpAqDfLL1XR0FvGOSfJwQOPKC2XVKMvQCUocqTzhQndIQWSHYaXGh3m2ozhCIoUfw14QUn1GIj67skhZEw0WxxnipbqYaPU4gj_1g2kKN3MfofrUILMfy7hFA-uSpwgvWrmpCVYQFMlxNFWOQzImOQl_DMfLRaCuDiEPRR1WUW0RVe5UqXaqSCgLMONto9LbzwfR3TSqjOoWDF-ju0SPUyUR4SoK74QbRHaN7lxaVEQQcFcjiMYX32iHoxwVg2ZTxhEO1PxXCgnSVgks0JYsomyEePFmcYmDZAVJPqUY2pwIHsMIvrGeLq1slCqN1fm6DkBriCvknX40SmOchmdGr7mwiN4wqXPoaunol3SeQ3sayMHhLVUPSOlwIS1dyjKLChae1VheSi1XtwKkenFQ7gUMwiJbY3hyY26YCgetHxxNByx5hFVEYUStriNW8OQFzQC9S9kNxcJx_zH13_U4I-pEdr6ySRU_Ko4YzA1TVo-PdhT63O0KClvADyfIMRQGeJSlA_ZS0bXlLf_9L6lmG_AZkwUTNsy3CjelOB83dyydr96wvqbfIdDiyhn9_dNnNMGLm7Fi9HwjiYfNKJCftuWT0wosgBL0sRcGJKmQs9t1DIOcLPiK3kbmZ9xMy4N6A-MWzJW9VkwTj86QIrqSfPcFUPMNXPoDMMca9IX6ggiJ9JBbHvLJ74DazpkpPr7P5qMrYH0LhYSsdes147LvoxB-PR2e3L8y-ZhWbCEq1zz6CaLatHZSzIEJPOSuhYh59w7bWuJ9Vcxx35bdUwrE0tWUJ6g0Ivrn6P3vFkoAFq-cji27djeNqsOArBb4y4CtJE5vV-VFNuivvS85m7KVjVdkw0nSowPNT_n_NlR5QkgTFIydFLIcL578QJJ-m1y2HnSjEcrGblJ11uWOclen1vMPGjUl8AbRmhOY4eCiXE9rw6mHjm5vAT4pi6dvcHA9c2Jb2-pgJsrfMR9-MrPEiirNBIyPfVyYbv-wtaNHDO-ecX8hmGagPAW6ZuMhHobwppco9MeD2jJ20vVGRTXaiok2TtlJG3KacJYxeTC-FaBD9JQgWIz1o5yCo7cE5tfR98V-hEjvpNGcbeE56UzFflz0v-UCpq9Hc3YluehFPLn028EYG2r3N7vd9ZrvNXnJVilVD6twQIX4Yxd7Qc03Vq1cmmiUU3SG29bPOgDqEaH8PT_XCguOOflHVxk_7MCquMjPk8bFjx506m-Ms6o4rJuxVyi1_oDIWuIGpXb22eR4Z98o1jRnHBmVPn9fufPbSZOzSjee7HzMVRCsXmEIN50YRhywBl1moNFrMHUoj5aqrr64YRMGt0Qc52AdJluzhtDlX200Bdg8pLR-R93rFfF5sjeuLdmih09iZPioV0RWweD2y9bO4fv-bkmc3MbSYiSHHfcYvaW9zST1UB0msPm3g_Bcw6nKZ"
+     }
+    ]
+   }
+  ]
+ }
+}

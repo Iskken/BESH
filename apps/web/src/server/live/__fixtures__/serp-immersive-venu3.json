@@ -1,0 +1,119 @@
+{
+ "search_metadata": {
+  "id": "6b13fe5b32a8e399249ff7eb",
+  "status": "Success",
+  "json_endpoint": "https://serpapi.com/searches/x0KWXHGvC7faSdSIiT_Exwwc4ePQ2IsmKFhIAnedCU0/6b13fe5b32a8e399249ff7eb.json",
+  "markdown_endpoint": "https://serpapi.com/searches/x0KWXHGvC7faSdSIiT_Exwwc4ePQ2IsmKFhIAnedCU0/6b13fe5b32a8e399249ff7eb.md",
+  "created_at": "2026-12-05 12:06:51 UTC",
+  "processed_at": "2026-12-05 12:06:51 UTC",
+  "google_immersive_product_url": "https://www.google.com/async/oapv?yv=3&ei=Uf4Ta5nEMs6RwbkPxf7-kA4&q=Garmin+Venu+3+okos%C3%B3ra&gl=hu&hl=hu&cs=1&async=productid:2300872193276948157,catalogid:16221088321110066809,gpcid:14720785095527191046,headlineOfferDocid:16182261530084388312,rds:PC_4069620121241558981|PROD_PC_4069620121241558981,imageDocid:3327515824661807926,isp:true,query:Garmin%20Venu%203%20okos%C3%B3ra,mid:576462916875309925,pvt:hg,oapvfc:EswDCowDQUREYldlYmpycFJxTlBzUkxzV0N2S29hWmdDLVVZblItWXRGOXVscG5rTkVyQVdUekdhTlJIZUF5NjFwM0lTbVB6b3RHN2JJM1A0eHloUGNhM05PQWlEeENvUE9kdHdrc09ubUlCNFo1eFZGRW9LSXB4RnZPTTdBQlpVMnBFQXYtNjNseFo4eE4wTm0xR0xxVXVvTk1wT1VEUkhKb01sVlRuOVVfUk8tVE1JQlBMdjM5VFp0UUtJZl85R2xvakwyNzVxdk51RGk0cGUtNVhJdnZBYmk5X1d2N01uQ1J6UFQzb3hiczVVbmVud0RvbEdxUlFUSDlGR3Zhckd5TE44VjJPcDl5WUUxR00zZncxVlhDMWs2MFk5SGExcy1jekU4ajNOemxpR1hGbWkyNFZYY3Q2Z194SWNWR3hlMnFRUm0wZFVacDhTZzF2TWZrUHBudEZKNXBCNkVTN1d5WlkxUW5UNUNENzg1TW5PcTNScVBGS3RCRVdMN3l5cTlqcDAyeTQ2dk12Q192VFM3EhdVZjRUYTVuRU1zNlJ3YmtQeGY3LWtBNBoiQUhOMEU3RlMyeVhNNEV5cUpXNTZzbmo1R2t2Vllaa1lZQQ,xsrf:AHP7uf4Lj-ewvE9jVFM6f4TImG9UVFq51w%3A1796426538764,sori:0,mno:3,_fmt:jspb",
+  "raw_html_file": "https://serpapi.com/searches/x0KWXHGvC7faSdSIiT_Exwwc4ePQ2IsmKFhIAnedCU0/6b13fe5b32a8e399249ff7eb.html",
+  "prettify_html_file": "https://serpapi.com/searches/x0KWXHGvC7faSdSIiT_Exwwc4ePQ2IsmKFhIAnedCU0/6b13fe5b32a8e399249ff7eb.prettify",
+  "total_time_taken": 1.94
+ },
+ "search_parameters": {
+  "engine": "google_immersive_product",
+  "page_token": "vZMnGnicbVTLzqPYEY6SF8gj9GZWLbc4h3u3_gV3gw3mesBsLG4GwwFsLjZYeZq_Z0aaLGciRcoqrzGzyLPE3dlmUyqpvqr6qlRf_edPf30vLv8MzpSf0J1ijoz7SBt7ObObRqB-uQ59PmfTJf8NkgTBsRDwJGQZnuIAzf6SJVOC-_KS_wMwEAKC40gIACAIhuEI_teqSHJ86YrD-VwMcp99xwEOQgbQ36pR5CsBwL9f2qQsvsd_I1_VaUBzkGJeSILlIfN1yMffoS2dKILhGUgACCAFaJrjOfA32z3Ip_8f--k2F8P6Ly0Z2kv3ERXd_JH82Df9-INE_iCSQ_JTef1OiWIhwXI0wdM0ZAEPCIr52l7yX2mWoRjIA4ZjX3R5HtJfr_fpvSp_nGdc_Pu9xO_V_F59sz_3yfV-zv74c62MD1nqH7ITuMoR5_jYXtdMNRYfi8-gWZ6IsKAH-Spsc3mPUJxifQojVztEaMw0evAbtDooD4omr3xs6HGg0latPkwC-ykSmZR0txY0DBMIRLHFfaBZlUnQthNipVCse6DwTb7Nh4zg5zTAkqX2oFBjzQ35vReJlNvFtu_nooOvyOxE1YmOk1VbY6H2VKFQD78lFpdYFhShu9-Ahw-QEjTVLiXAiLA7HxA6Bw03IQUYDhbNvDZppF6JIJiMGHO0C5d70jxW64mWvKGBqzVEpgWThSoj72Lx2DZ0BHJoEWB2gMEEqvNMyeqSPRFKWzTnhHtPlXwJsBp4MtZcMq6yJqd9haJQbdiZjOkwCF4ciWfcZQvClWyGIzTVhvY0ZclWUBdNQCW1dSja5eqCSkvDZrXU-HgkHRgDnvJCK3TJCpud6gYt8YhVlGRy5cdPFfphPARbcc6VeGdFomQ1yLdAToe4WYKQDqzAUqxnCfyQtjPf8jIkah7pSi7KTYvEdObjWyYLa-E7MG8AdAAPkWqSSpWjuHaDo49mNwBPCxvksZ2cQjuS-3ASLbG_OEF1MJWAdLG5FqiyLAXRWXCNrBeztO2BCyeIME4SgGPH-XEZh_PvhLC12fnM0hz1EGFuGu1lSGizihZF90bLnezHZ8DyzOvIKeKbQH7O-r65FH_8hfcsXX4TTNTd-zramO5jr7k7-WgZ9zYtvKdMRzOr-9fbUF50PWFOjjX6oSDuN2smOcXIZbMXpYIQjrIUh0eqlnNxHG4CWNLcRm4ncwvvZyDkvnzwDpL3Jgn6y1MEV9qePMFUPN1X3qTS0eedLn75ICjSm5AkvGLc8r60HnhbnBfzhpvEnyLhdlAGtC75PA7xkbdt2zF2tTm2rHIgwkYdyy8ftMNB2ysnQQw85aREimn7-sF6e83IcdyZh1T20jEFWYL67Jtv_9sJIFnys_Q2fNbtN5b8RJGfGPIToInNZ--tMJrrs2JLNh1YVdb1opgweX81-rY26RZIkqB44KGIzZRy_ooCcDe94bk3RCGRa-OhGFZ6zfOyKc4nI9cvTOYLZG_GaEnCm5Ie0YZX9xvf3IR-VtfPsa_Mec9FfXN4_SpB9p6L7ZuxNaeiuOg00qsdNtlkPUCyRzfvVHF-LZtNqN6EADJJXc1Cc1EalbvnJLdjDlk_6hh05ZGKN13RSyVxeVQsoY9ikdaiToxpGD71Yq-dwrA9TM6xp69Pf42UxCkeS7kJTtloKuaa7njJJ5UWz6ZxJYbHSty54t4FFxBq1768Xnflwe12kqtSrBpRp46I8pte7_RtpalbvJai2QSiOyWH7WnLkG0UoN01OrZPlrQNeqXwxi_GKK7PMjNViT2ws6Eu5ryIW8cVM_YsVZY_USVLuqGpnb2-u9uMe-a6zkwSnTo8Xkd1OnlFNg_FxvNd-00QrUpgajVaOkWcyoxMFwFrtFg5lAZkPLRnVwzj8NJtJznchVmZ7YLH5oThpiaNm1Q0t9hb14SvaqifV9qhhUFjF9pWMDHUQb3eyv8Cjjxebw",
+  "more_stores": true
+ },
+ "product_results": {
+  "thumbnails": [
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcSVqwk70XOOLZLw5MC-tteYaU9LDkh0BbQLrnmtUiK4ZVokScXWI8prwLoJGOlSFLY5TW1ajpP1KJs4ytJ8m3QQVHUKs3EneoHGTUicaQQmuXtbUYTwFlBPyw",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcSOiDfoL3NqijvxiHmY0v3H8P-2JizE0L_X893BdACVq1Cs8VtXKp1pXgn9pLMOAlJ2TYaGCkhS9Xj6pm9d-YyjoIAXuCitHAan7w4sagc",
+   "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcTanT92QxdBEmo77moExpy00p8P38pt98mAzttxOavuhJi6L1-eFrYL7-EF1Qx1P5_fQoF1c4W2WDP3119JLdOUaJhOyNjczwx92gbxBsZun_JeJZ-VMM8qwc8",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcR6EH9QQo1CguuaEpFTgU3uk2tfm5Il1nXEPzJmGUJm7hqz5jGSxr4CRKwdAMozF-UoXPcW27AnGIso0xcJUi3t1hlOdwmQzux_KPkzZllETQ4vESm0veeQAg",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcQSQ5gnwqAsd-hLFQS-eAxzlEKcIfkiWMx7zp3uO7xeMzqhMe2d6N8ser02-aLH8rMKCMvSS1Ri1_p7zW9temWyMqczNHT5CHD6qt-WMuZeb7psL6WDe4g36uRe",
+   "https://encrypted-tbn3.gstatic.com/shopping?q=tbn:ANd9GcSet3rp7btu1uPJ09vQE0LHBgZcnJ1igEb63_geYS-b6xKQAViIs64DEKlQ57bDdooJjOnLLEcWd3ugYzMPiBLwagALs6VwoAxLUxhqMoF9_qs9eHrUat0W",
+   "https://encrypted-tbn3.gstatic.com/shopping?q=tbn:ANd9GcTGpa0fF_u5fWj-Z1LU7NGRSCNlpBvUjHIrBFy83iTs2NdoULEh-4P2xYmWFMiv_oBLzyUahhumyVBIKBbZ0RKuFXa12stQSBdMyk4xE5VCe67t0d7Ulysrcw",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcRCdJD2bimMdppQ95BLuOzoKifb9TWtfF4UsY4Dhd6u3bBaIn9_lX9QV1XKVhi3oKOgtG8F6stsDR1Z1hgRExi7eDjvyB7y",
+   "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS_i6a99XdlLsGBpLi3Xhz5vW-hdBS4EGCzWq-8VJlw0guNjzTAjLWFngMS3QWPNc09KzLOnumXR8hMJgfHmPcZTPfVKKmp",
+   "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcRL68y3Ql62GuY_ktxzHPtWS6tSYVmiCvceI1B1s9ZL0T0XQ4xkdVCHtbMUKrGME8Vv2IKYs8Fu_Ti62WH73BWlKtEJnlh8f9e-PLxDJym0Pb1pwtn5ebjA",
+   "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:ANd9GcSE_ta8Shso2WvNNqmo_JmhatUKsKP30zekjuISuFyCFETLiLpb3COQbaK64Q5Kzoz8we1iDCERo6mDzwRStG3REUGSnR3JUZvJQr1p0oI"
+  ],
+  "title": "Garmin Venu 3",
+  "brand": "GARMIN",
+  "reviews": 4054,
+  "rating": 4.6,
+  "price_range": "96 051 Ft-139 686 Ft",
+  "stores": [
+   {
+    "name": "Alza.hu",
+    "logo": "https://encrypted-tbn3.gstatic.com/faviconV2?url=https://www.alza.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.alza.hu/garmin-venu-3-fekete-fekete-kerettel-szilikon-szijjal-d7897440.htm",
+    "title": "Garmin Venu 3 fekete, fekete kerettel, szilikon szíjjal",
+    "tags": [
+     "Legnépszerűbb"
+    ],
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Kiszállítás ideje: 600 Ft",
+     "30 napig visszaküldhető"
+    ],
+    "price": "134 990 Ft",
+    "extracted_price": 134990,
+    "shipping": "+ 600 Ft",
+    "shipping_extracted": 600,
+    "total": "135 590 Ft",
+    "extracted_total": 135590
+   },
+   {
+    "name": "Konzol Stúdió",
+    "logo": "https://encrypted-tbn2.gstatic.com/faviconV2?url=https://www.konzolstudio.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://www.konzolstudio.hu/garmin-venu-3-okosora-fekete-010-02784-01-191003?utm_source=google_shopping&utm_medium=cpp&utm_campaign=direct_link&srsltid=AYCX9vJ1BaYWEM0gbaaR7372iYkAj7SYbghwsM3kNDkDGfIr3vk9Rul6deQ",
+    "title": "Garmin Venu 3 okosóra - Fekete (010-02784-01)",
+    "tags": [
+     "Legjobb ár"
+    ],
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Szállítás H és Sze között (1300 Ft)"
+    ],
+    "price": "131 990 Ft",
+    "extracted_price": 131990,
+    "shipping": "+ 1300 Ft",
+    "shipping_extracted": 1300,
+    "total": "133 290 Ft",
+    "extracted_total": 133290
+   },
+   {
+    "name": "Garmin",
+    "logo": "https://encrypted-tbn3.gstatic.com/faviconV2?url=https://garmin.hu&client=SHOPPING&size=32&type=FAVICON&fallback_opts=TYPE,SIZE,URL",
+    "link": "https://garmin.hu/termek/venu-3-fekete-fekete-kerettel-szilikon-szijjal-ed/?srsltid=AYCX9vKGO_RDqkBuY6IVXYwpK8wdhE2jQp-LtEHzOqGPMwb7r35tGa2fczM",
+    "title": "Venu 3 fekete, fekete kerettel, szilikon szíjjal (ED)",
+    "details_and_offers": [
+     "Raktáron (online)",
+     "Díjmentes kiszállítás ekkor: dec. 10–15.",
+     "14 napig visszaküldhető"
+    ],
+    "price": "160 900 Ft",
+    "extracted_price": 160900,
+    "shipping": "Díjmentes",
+    "total": "160 900 Ft",
+    "extracted_total": 160900
+   }
+  ],
+  "stores_next_page_token": "lSZbg3ica15aklmSk7rWPbEoNzNPISw1r1TBeElxflEm8-LcvHwuAN_WDMI",
+  "variants": [
+   {
+    "title": "Szín",
+    "items": [
+     {
+      "name": "Bármely Szín",
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=IWnC-3icbVXLzqvIEY6SF8hLnNWRj-jmnh13gw02l24wG4ubwdCAzcUGKw8TncmMNFnORIqUN5lZ5Fni_882m75UVX_1VXVV93_-8OfvxfVf6MIECdtp9sh5z7Q5Lhd-00jMz7ehz-dsuua_QpqiBB4CkYY8JzICYPmfs2RKSF9e838CDkJACQINAQAUxXECJf5SFUlOrl1xuFyKQe2zTzsgQMgB9gONod8HAPzHtU3K4lP_K_1GZwErQIZ7W1K8CLkfhnz8DR6VM0NxIgcpAAFkAMsKogD-evQO6vn_6368z8Ww_ttIhvbafcVFN3-lv_ZNP35R6C8yPSQ_lrdPSgwPKV5gKZFlIQ9EQDHcD-01_4XlOYaDIuAE_k1XFCH7w-0xfa_K7yX5Xs3fq4_xpz65PS7Z73-stfGpKv1TdZGnnUhOTu1tzXRrCYj8Qs3ywpQDfShWYZure4zjlJhTGHnGIcJjZrBD0ODVxTkqmrwKiGXGSGedWn_aFAlSLHMp7W0daFk2kKhiS3pkOJVNsUc3JFqhOQ-kiU2-zYeMEucUEcXRe1DoseGF4t6PZMbr4mMQ5LJLbtjuZN2NTpNTO2Oh90yhMc-gpRaPWhYc4UfQgGcAsIaaapdSYMTEmw8YX1AjTFgDlktkO69tFus3CqHJionAenB5JM1zdV54yRsWeEZDZQaaHFxZeRfLp7ZhI5BDhwKzCywO6e4rpatr9sI4bfGcU94j1fIFER35KjE8Oq6yJmcDjWFwbR0zlbAhQm-O1CvusgWTSrXDEdp6w_qGtmQrqIsGMUntHIp2uXmgMtKwWR09Pp1oF8ZAZPzQCT26Inane6ilnrGOk0ytgvilwyCMB7SV51yLd04kK06DAwfkbEiaBYUscpCjOa8SBCF7zALHz7Bs-LSneDi3HZqwWUDumSqtReDCvAHQBSLEuk1rVY7j2kOnAM8eAi-HWPSpndzCONH7cJIdub-6qDrYGqI9Yq8FrhxHw2yGbpHzZpa2PfDgBDEhSQJI7Lp_X8bh8hslbY_8fGH29aZ4PjSxfjvj3m1stoaIsH5nwfMvgBc5BnIsLbxr-aes75tr8fufCt8x1S-0Ktm4e_R1tLG9597wdurJsR5tWvgvlY1m3gxu96G8mmbCnV1nDEJJ3m_WTHGLUchmP0olKRxVJQ5PTK3m8jjcJbCk-RF7nSosYpCBUPhCy1_9g-K_vSmS-bnTJE_Znn3J1nwz0D4UpWvOO1P-0Eqa8kEsSUTNuud96TzJtrgs9p00STBF0v2gDXhd8nkc4pN4PB5da1fbY8trByps9LH8ADEOB2OvnSUZ-dpZizT7GJgH5437GbUgCBcRMtm7qxnIU8wXWgrst_wzVzygefot-WAxvGfz-F7w9DeG_sbR3wBLbd7Cj2gKq7m9Kr7k04HXVdMsionQj0_3_0uuckeKImk-eGpyM6VCsGIEHrY_vPaWLCVqbT01y0lveV42xeVs5eaVywKJ7u0YL0l419IT3oj6fhPYmzDI6vo19pU974Wobw7v10xS_ddyDOzYmVNZXkwWm9WO2HyyHiDd47t_roSgVu0m1O8SglxSV7PUXLVGFx45Ley4Q9aPJgFdeWLiTVf0SkldnxVPmaNcpLVsUmMahi-z2BvnMGwPk3vq2dsrWCMtcYvnUm7QORttzV7TnagEtNaS2bZu1PBcqYdQPDp0BaFx68vbbVcevG6neDrD6xFz7qgov5v1ztxWhr4laynbDZK9KTlsz1uObiOEd7fo1L54-mixK0M2QTFGcX1RualKjgM_W_piz4u8dT054y9K5QQTU_K0F9rGxe-7x5HzLkLX2UliMofnZ9mdz36RzUOx8QPv404l2akkrtajpdPkqczodJGIwcqVyxhAJUN78eQwDq_ddlLDXZiV2Q49N2cCNzVt3ZWiucf-uiZiVUPzsrIuKw0Gv7BHjVBDjer1Xr4_i8vf_guJ3GYR"
+     },
+     {
+      "name": "Fehér/Ezüst",
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=tUAd-3icbVXJsqvIEXXYP9Cf4M1dvdALipneMRQIJJCYCsRGwSQQFCAxCFD4a-5zd0T3srsjHOE_eb3wt1j3eutNDZlZJ09mZVb95y8_vOfXf_kX2ouZFpoD68xJfVwu3KYW6V9ufZdN6XjNficpguA5EggUybECzQOG-yWNxxh3xTX7A7AkCQiep0gAAEGwLE8Iv5V5nOFrmx8ul7xXuvTTDvAkyQLmA42mXgcA-eu1iYv8U_879UJnAMOTNPuyJDiBZL_12fCdPMpnmmAFliQACUgaMAwv8OAfR-egnP-_7qf7lPfrv7W4b67tF5S30xfqS1d3w5tMvUlUH_9U3D4p0RxJcDxDCAxDckAABM1-a67ZbwzH0iwpAJbnXnQFgWS-3R7je1m8F_i9nN7Lj_HnLr49Lumff63gMCtyNyu278ATzvCpua2paiwelp5-vTwRYZEuKZRBkyl7hKIE62MQOtohREOqMb1Xo9VGmZ_XWelhQ498lbEqdTYJ7CVIYhPK2VqkYZhAJPIt7nzNKk2COdoBhjm0Hj4U6myb9SkhTImPZUvtQK5GmhMIezeUaKeNjp6XSTa-IbOVVDs8jVZlDbna0TmkZ68hFodYFhSih1eD2QMI-nW5SwgwIOxMB4Qufs2PCALDxpKZVSaD1Bvh-6MRYZ5xyOUR1_NqPdGS1QxwtJpINX-0UGlkbSSdmpoJQUZaBJhsYLC-aj8TqrymT4SSBk0Z4TwSmC0-Vn1XwZpDRWVaZ4wHaRpVxjFVMBP4_osj8YzadEG4VMxgIE21ZlwNLukKqrz26biyDnmz3BxQaklQr5YanU6UTUZAoN3AChyqxGarOn5DzJGK4lQpveipkl4Q9f5WmjIY7axQkq0aeRbImADXix8wvuVb0HoWwAuYY-pZbookzaUc2UGZaVGYST18TxVxzT2bzGpA2kAgkWpSsMxQVDn-yUOT44OnhQ3q1Ix2rp2ofTBKltRdbb88mNCnHGyuOSotCyIm9W-h9WKWNB1wyJFEGMcxwJFt_3MZ-st3QtweuelC76tNPj-gUL2csa821htN8JF6Z8D8I-AEliZZhuJftfxz2nX1Nf_zb7lr6cobpYgmah9dFW5MZ95rzk45WcajSXL3qTDhxOne7d4XV12P2bNtDV4gSvvNmsp2PvDp5IaJKAaDIkfBia6UTBr6uwiWJDsip1X4RfBSEPBvlPTFPcjuy5ss6p87KDry9uyKJnR1D34oClufdrr0oRWh_EEsjgVo3LOusGa8zS-Lecd17I2heD_AHq1LNg19dBKOx6Nt7CpzaDh4IIJaHYoPEO1w0PbwLEq-C88whObR0w_WC_czap7nLwJJp6-upkmOoN8o0TNf8s9ccYDiqJfkg0X_mvXja8FRX2nqK0t9BQyxeQk_osmN-vYsuYJLek5VdD3PR0w9Pt3_L7ny3ZdlEbpghlI9Jry3Ih88TLd_7g1JjJXKmKFhJbcsK-r8cjYy_cqmnkh1ZoSWOLjD5IQ2grrfeOYm8NKqeg5daU57Puzqw-s1ExX3uRw9M7KmRJIWnUF6ucMmF68HkurQ3T2XvFcpZh2od9En2bgqJ7G-wlrlHxnF79hD2g06Bm1xoqNNm3dyQVznkiP0QcqTStKJIQmCp57vtXMQNIfRPnXM7emtIYztfF6KjX9OBxOaa7ITZI-CDZ5M40b080o8-PzR-lcQaLeuuN12xcFpd7Kj0pwa0ueWCLO7Xu30bampW7wWkln7kjPGh-15y1JN6KPdLTw1T446GsxK442XD2FUXRR2LONjz02GupjTIm1tR0q5i1xa3kgXHOUEpnZxu_ZxZJ0L37ZmHOv0Yf4su_PZzdOpzzeu53zcqShZpchWari0UBqLlEoWEWuMVNq0BhTcNxdHCqLg2m5HJdgFaZHu_HlzxuSmooy7nNf3yF3XWCgrUr-sjM2IvcYtzBFioq_8ar0Xr8_i8v3vsDxdpdBiZxZMuwI0UVAp91B_RGGvPLYW8V9ukHEl"
+     },
+     {
+      "name": "Fekete",
+      "selected": true,
+      "available": true,
+      "serpapi_link": "https://serpapi.com/search.json?engine=google_immersive_product&page_token=IWnC-3icbVXLzqvIEY6SF8hLnNWRj-jmnh13gw02l24wG4ubwdCAzcUGKw8TncmMNFnORIqUN5lZ5Fni_882m75UVX_1VXVV93_-8OfvxfVf6MIECdtp9sh5z7Q5Lhd-00jMz7ehz-dsuua_QpqiBB4CkYY8JzICYPmfs2RKSF9e838CDkJACQINAQAUxXECJf5SFUlOrl1xuFyKQe2zTzsgQMgB9gONod8HAPzHtU3K4lP_K_1GZwErQIZ7W1K8CLkfhnz8DR6VM0NxIgcpAAFkAMsKogD-evQO6vn_6368z8Ww_ttIhvbafcVFN3-lv_ZNP35R6C8yPSQ_lrdPSgwPKV5gKZFlIQ9EQDHcD-01_4XlOYaDIuAE_k1XFCH7w-0xfa_K7yX5Xs3fq4_xpz65PS7Z73-stfGpKv1TdZGnnUhOTu1tzXRrCYj8Qs3ywpQDfShWYZure4zjlJhTGHnGIcJjZrBD0ODVxTkqmrwKiGXGSGedWn_aFAlSLHMp7W0daFk2kKhiS3pkOJVNsUc3JFqhOQ-kiU2-zYeMEucUEcXRe1DoseGF4t6PZMbr4mMQ5LJLbtjuZN2NTpNTO2Oh90yhMc-gpRaPWhYc4UfQgGcAsIaaapdSYMTEmw8YX1AjTFgDlktkO69tFus3CqHJionAenB5JM1zdV54yRsWeEZDZQaaHFxZeRfLp7ZhI5BDhwKzCywO6e4rpatr9sI4bfGcU94j1fIFER35KjE8Oq6yJmcDjWFwbR0zlbAhQm-O1CvusgWTSrXDEdp6w_qGtmQrqIsGMUntHIp2uXmgMtKwWR09Pp1oF8ZAZPzQCT26Inane6ilnrGOk0ytgvilwyCMB7SV51yLd04kK06DAwfkbEiaBYUscpCjOa8SBCF7zALHz7Bs-LSneDi3HZqwWUDumSqtReDCvAHQBSLEuk1rVY7j2kOnAM8eAi-HWPSpndzCONH7cJIdub-6qDrYGqI9Yq8FrhxHw2yGbpHzZpa2PfDgBDEhSQJI7Lp_X8bh8hslbY_8fGH29aZ4PjSxfjvj3m1stoaIsH5nwfMvgBc5BnIsLbxr-aes75tr8fufCt8x1S-0Ktm4e_R1tLG9597wdurJsR5tWvgvlY1m3gxu96G8mmbCnV1nDEJJ3m_WTHGLUchmP0olKRxVJQ5PTK3m8jjcJbCk-RF7nSosYpCBUPhCy1_9g-K_vSmS-bnTJE_Znn3J1nwz0D4UpWvOO1P-0Eqa8kEsSUTNuud96TzJtrgs9p00STBF0v2gDXhd8nkc4pN4PB5da1fbY8trByps9LH8ADEOB2OvnSUZ-dpZizT7GJgH5437GbUgCBcRMtm7qxnIU8wXWgrst_wzVzygefot-WAxvGfz-F7w9DeG_sbR3wBLbd7Cj2gKq7m9Kr7k04HXVdMsionQj0_3_0uuckeKImk-eGpyM6VCsGIEHrY_vPaWLCVqbT01y0lveV42xeVs5eaVywKJ7u0YL0l419IT3oj6fhPYmzDI6vo19pU974Wobw7v10xS_ddyDOzYmVNZXkwWm9WO2HyyHiDd47t_roSgVu0m1O8SglxSV7PUXLVGFx45Ley4Q9aPJgFdeWLiTVf0SkldnxVPmaNcpLVsUmMahi-z2BvnMGwPk3vq2dsrWCMtcYvnUm7QORttzV7TnagEtNaS2bZu1PBcqYdQPDp0BaFx68vbbVcevG6neDrD6xFz7qgov5v1ztxWhr4laynbDZK9KTlsz1uObiOEd7fo1L54-mixK0M2QTFGcX1RualKjgM_W_piz4u8dT054y9K5QQTU_K0F9rGxe-7x5HzLkLX2UliMofnZ9mdz36RzUOx8QPv404l2akkrtajpdPkqczodJGIwcqVyxhAJUN78eQwDq_ddlLDXZiV2Q49N2cCNzVt3ZWiucf-uiZiVUPzsrIuKw0Gv7BHjVBDjer1Xr4_i8vf_guJ3GYR"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { huf, isComplete, sub, sumTotals, toCapability, type ConsolidationMoney, type Intent, type Total } from "@lurk/shared";
 import { getDb, schema } from "../db";
 import { loadOffers } from "../providers/fixture";
+import { offerProviderName } from "../providers";
 import type { OfferWithLatestObservation } from "../providers/types";
 import { runPrompt } from "../llm/run";
 import { crossMissionPrompt, type CrossMissionInput, type CrossMissionOutput } from "../llm/prompts/cross-mission";
@@ -12,6 +13,12 @@ import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
 
 type MissionRow = typeof schema.missions.$inferSelect;
+
+/** In live mode only real store pages are considered; the fixture catalog never mixes in. */
+async function catalogForAnalysis(): Promise<OfferWithLatestObservation[]> {
+  const all = await loadOffers();
+  return offerProviderName() === "live" ? all.filter((o) => o.source === "live" || o.source === "captured") : all;
+}
 type CaptureRow = typeof schema.captures.$inferSelect;
 type ProposedInsight = CrossMissionOutput["insights"][number];
 
@@ -44,7 +51,7 @@ async function loadContext(): Promise<MissionContext[]> {
   const captures = new Map((await db.select().from(schema.captures)).map((c) => [c.id, c]));
   const reqs = await db.select().from(schema.requirements).where(inArray(schema.requirements.missionId, missions.map((m) => m.id)));
   const recs = await latestRecommendations(missions.map((m) => m.id));
-  const offers = new Map((await loadOffers()).map((o) => [o.id, o]));
+  const offers = new Map((await catalogForAnalysis()).map((o) => [o.id, o]));
   return missions.map((m) => {
     const hard = reqs.filter((r) => r.missionId === m.id && r.hard).map((r) => ({ key: r.key, value: r.value }));
     let needs = hard.map((r) => toCapability(r.key, r.value)).filter((x): x is NonNullable<typeof x> => !!x) as string[];
@@ -131,7 +138,7 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].so
 export async function runCrossMission(): Promise<{ created: number }> {
   const contexts = await loadContext();
   if (contexts.length < 2) return { created: 0 };
-  const offers = new Map((await loadOffers()).map((o) => [o.id, o]));
+  const offers = new Map((await catalogForAnalysis()).map((o) => [o.id, o]));
   const recs = await latestRecommendations(contexts.map((c) => c.mission.id));
   const bundles = [...offers.values()].filter(isMultiCapability);
 
