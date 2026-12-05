@@ -62,7 +62,10 @@ export async function createNotification(n: { missionId: string; type: string; o
       .insert(schema.notifications)
       .values({ id, userId: mission.userId, missionId: n.missionId, dedupeKey: `${key}:telegram`, channel: "telegram", title: n.title, body: n.body, state: "queued", offerId: n.offerId, price: n.price, createdAt: nowIso() })
       .onConflictDoNothing();
-    const ok = await sendTelegram(`${n.title}\n\n${n.body}\n\nhttp://localhost:3000/missions/${n.missionId}`, chatId);
+    // A link only helps when the app is reachable from the phone: set PUBLIC_APP_URL (e.g. a deployed URL) to include one.
+    const base = process.env.PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+    const link = base ? `\n\n${base}/missions/${n.missionId}` : "";
+    const ok = await sendTelegram(`${n.title}\n\n${n.body}${link}`, chatId);
     await db.update(schema.notifications).set({ state: ok ? "sent" : "failed", sentAt: ok ? nowIso() : null }).where(eq(schema.notifications.id, id));
   }
   return true;
