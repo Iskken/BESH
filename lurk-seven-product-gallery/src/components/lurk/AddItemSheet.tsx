@@ -1,23 +1,15 @@
-import { Camera, ChevronDown, Link2, PencilLine } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
-import { useStore, type AddMode } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 import { GlassSheet } from "./GlassSheet";
 import { ProductImage } from "./ProductImage";
 import { field } from "./ui";
-
-const MODES: { id: AddMode; label: string; icon: typeof Link2 }[] = [
-  { id: "link", label: "Link", icon: Link2 },
-  { id: "photo", label: "Photo", icon: Camera },
-  { id: "describe", label: "Describe", icon: PencilLine },
-];
-
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 function parseLink(raw: string): URL | null {
   const value = raw.trim();
@@ -31,12 +23,9 @@ function parseLink(raw: string): URL | null {
 }
 
 export function AddItemSheet() {
-  const { addOpen, addMode, closeAdd, addItem } = useStore();
+  const { addOpen, closeAdd, addItem } = useStore();
   const [step, setStep] = useState<"input" | "details">("input");
-  const [mode, setMode] = useState<AddMode>("link");
   const [link, setLink] = useState("");
-  const [description, setDescription] = useState("");
-  const [photo, setPhoto] = useState<{ name: string; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -45,15 +34,11 @@ export function AddItemSheet() {
   const [target, setTarget] = useState("");
   const [deadline, setDeadline] = useState("");
   const [occasion, setOccasion] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!addOpen) return;
     setStep("input");
-    setMode(addMode);
     setLink("");
-    setDescription("");
-    setPhoto(null);
     setError(null);
     setName("");
     setPrice("");
@@ -62,45 +47,16 @@ export function AddItemSheet() {
     setTarget("");
     setDeadline("");
     setOccasion("");
-  }, [addOpen, addMode]);
-
-  function onPhoto(file: File | undefined) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("That file isn't a photo. Try a JPG or PNG.");
-      return;
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setError("That photo is over 10 MB. Try a smaller one.");
-      return;
-    }
-    setError(null);
-    setPhoto({ name: file.name, url: URL.createObjectURL(file) });
-  }
+  }, [addOpen]);
 
   function onContinue(e: FormEvent) {
     e.preventDefault();
-    if (mode === "link") {
-      const url = parseLink(link);
-      if (!url) {
-        setError("That doesn't look like a link. Paste the full product address.");
-        return;
-      }
-      setName(`Item from ${url.hostname.replace(/^www\./, "")}`);
-    } else if (mode === "photo") {
-      if (!photo) {
-        setError("Add a photo first.");
-        return;
-      }
-      setName("Item from your photo");
-    } else {
-      const text = description.trim();
-      if (text.length < 2) {
-        setError("Tell me a little about it first.");
-        return;
-      }
-      setName(text.slice(0, 80));
+    const url = parseLink(link);
+    if (!url) {
+      setError("That doesn't look like a link. Paste the full product address.");
+      return;
     }
+    setName(`Item from ${url.hostname.replace(/^www\./, "")}`);
     setError(null);
     setStep("details");
   }
@@ -121,16 +77,19 @@ export function AddItemSheet() {
     const item: WishlistItem = {
       id: `saved-${Date.now()}`,
       name: cleanName,
-      brand: mode === "link" ? (parseLink(link)?.hostname.replace(/^www\./, "") ?? "") : "",
-      url: mode === "link" ? (parseLink(link)?.toString() ?? null) : null,
-      image: mode === "photo" && photo ? photo.url : null,
+      brand: parseLink(link)?.hostname.replace(/^www\./, "") ?? "",
+      url: parseLink(link)?.toString() ?? null,
+      image: null,
       price: amount,
       savedPrice: amount,
       note: note.trim(),
       status: deadline ? "deadline" : "saved",
       priority: false,
       timing: "Not tracked yet",
-      recommendation: { title: "Saved.", reasoning: "Your agent is sorting it into your list now." },
+      recommendation: {
+        title: "Saved.",
+        reasoning: "Your agent is sorting it into your list now.",
+      },
       offers: [],
       alternatives: [],
       history: [],
@@ -150,97 +109,25 @@ export function AddItemSheet() {
       title={step === "input" ? "Add item" : "What made you want this?"}
       description={
         step === "input"
-          ? "Paste a link, add a photo, or just describe it."
+          ? "Paste a product link to save it to your wishlist."
           : "Optional. A few words help me prioritize."
       }
     >
       {step === "input" ? (
         <form onSubmit={onContinue} noValidate>
-          <div role="tablist" aria-label="How to add" className="flex rounded-full bg-secondary p-1">
-            {MODES.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={mode === id}
-                onClick={() => {
-                  setMode(id);
-                  setError(null);
-                }}
-                className={cn(
-                  "flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-colors",
-                  mode === id ? "bg-surface text-foreground shadow-soft" : "text-muted-foreground",
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-4">
-            {mode === "link" ? (
-              <>
-                <label htmlFor="add-link" className="sr-only">
-                  Product link
-                </label>
-                <input
-                  id="add-link"
-                  type="url"
-                  inputMode="url"
-                  autoFocus
-                  value={link}
-                  onChange={(e) => setLink(e.target.value)}
-                  placeholder="Paste a product link"
-                  className={field}
-                />
-              </>
-            ) : null}
-            {mode === "photo" ? (
-              <>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  aria-label="Product photo"
-                  onChange={(e) => onPhoto(e.target.files?.[0])}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-secondary/70 p-3 text-left transition-colors hover:bg-secondary"
-                >
-                  <ProductImage src={photo?.url ?? null} alt="" className="size-14 rounded-xl" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-medium">
-                      {photo ? photo.name : "Choose a photo"}
-                    </span>
-                    <span className="block text-[13px] text-muted-foreground">
-                      {photo ? "Tap to change" : "A snap from a shop works too"}
-                    </span>
-                  </span>
-                </button>
-              </>
-            ) : null}
-            {mode === "describe" ? (
-              <>
-                <label htmlFor="add-describe" className="sr-only">
-                  Describe the item
-                </label>
-                <textarea
-                  id="add-describe"
-                  autoFocus
-                  rows={3}
-                  maxLength={200}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="A warm scarf for winter, under 20 000 Ft"
-                  className={field}
-                />
-              </>
-            ) : null}
-          </div>
+          <label htmlFor="add-link" className="mb-2 block text-sm font-medium">
+            Paste a product link
+          </label>
+          <input
+            id="add-link"
+            type="url"
+            inputMode="url"
+            autoFocus
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://shop.com/product"
+            className={field}
+          />
 
           {error ? (
             <p role="alert" className="mt-3 text-sm text-destructive">
@@ -255,11 +142,7 @@ export function AddItemSheet() {
       ) : (
         <form onSubmit={onSave} noValidate>
           <div className="flex items-center gap-3 rounded-2xl bg-surface p-2.5">
-            <ProductImage
-              src={mode === "photo" && photo ? photo.url : null}
-              alt=""
-              className="size-16 rounded-xl"
-            />
+            <ProductImage src={null} alt="" className="size-16 rounded-xl" />
             <div className="grid min-w-0 flex-1 gap-1.5">
               <label htmlFor="add-name" className="sr-only">
                 Name

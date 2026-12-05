@@ -66,39 +66,39 @@ function Landing() {
               How it works
             </a>
             <Button asChild>
-              <Link to="/today">Get started</Link>
+              <Link to="/wishlist">Get started</Link>
             </Button>
           </div>
         </nav>
       </header>
 
       <main>
-        <section className="mx-auto max-w-5xl px-5 pb-20 pt-36 text-center sm:pt-44">
+        <section className="mx-auto max-w-5xl px-5 pb-16 pt-28 text-center sm:pt-28">
           <h1 className="animate-rise mx-auto max-w-3xl text-balance text-5xl font-extrabold leading-[1.02] tracking-[-0.04em] sm:text-7xl">
             Shop smarter. <span className="text-brand">On your terms.</span>
           </h1>
           <p
-            className="animate-rise mx-auto mt-6 max-w-xl text-pretty text-lg text-muted-foreground sm:text-xl"
+            className="animate-rise mx-auto mt-4 max-w-xl text-pretty text-lg text-muted-foreground sm:text-xl"
             style={{ animationDelay: "80ms" }}
           >
-            Save what you love. We'll find the best value, figure out the right timing, and help
-            you prioritize what matters.
+            Save what you love. We'll find the best value, figure out the right timing, and help you
+            prioritize what matters.
           </p>
           <div
-            className="animate-rise mt-9 flex flex-wrap items-center justify-center gap-3"
+            className="animate-rise mt-6 flex flex-wrap items-center justify-center gap-3"
             style={{ animationDelay: "160ms" }}
           >
             <Button asChild size="lg" variant="brand">
-              <Link to="/today">
+              <Link to="/wishlist">
                 Get started
                 <ArrowRight />
               </Link>
             </Button>
             <Button asChild size="lg" variant="glass">
-              <Link to="/profile" hash="extension">
+              <a href="/downloads/lurk-extension.zip" download="Lurk-Extension-0.1.12.zip">
                 <Puzzle />
                 Get the extension
-              </Link>
+              </a>
             </Button>
           </div>
 
@@ -106,7 +106,9 @@ function Landing() {
         </section>
 
         <section id="how-it-works" className="mx-auto max-w-5xl scroll-mt-28 px-5 pb-28">
-          <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">How it works</h2>
+          <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">
+            How it works
+          </h2>
           <ol className="mt-10 grid gap-4 sm:grid-cols-3">
             {STEPS.map((step, i) => (
               <li key={step.title} className="rounded-[2rem] bg-surface p-7 shadow-soft">
@@ -129,7 +131,7 @@ function Landing() {
               Still love it? Let's find the best deal.
             </p>
             <Button asChild size="lg" className="mt-6">
-              <Link to="/today">Get started</Link>
+              <Link to="/wishlist">Get started</Link>
             </Button>
           </div>
         </section>
@@ -154,25 +156,28 @@ function Preview() {
 
   return (
     <div
-      className="animate-rise relative mx-auto mt-16 max-w-3xl text-left"
+      className="animate-rise relative mx-auto mt-8 max-w-3xl text-left"
       style={{ animationDelay: "240ms" }}
     >
       <div
         aria-hidden="true"
         className="absolute -inset-x-10 -top-10 bottom-0 -z-10 rounded-full bg-brand-soft blur-3xl"
       />
-      <div className="rounded-[2.25rem] bg-surface p-3 shadow-float sm:p-4">
-        <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+      <div className="rounded-[1.75rem] bg-surface p-3 shadow-float">
+        <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-4 sm:grid-cols-[20rem_minmax(0,1fr)] sm:gap-6">
           <div className="group relative">
             <ProductImage src={item.image} alt={item.name} priority className="rounded-[1.75rem]" />
-            <DemoBadge label="From your wishlist" className="absolute left-3 top-3 bg-surface/90" />
+            <DemoBadge
+              label="From your wishlist"
+              className="mt-2 text-[10px] sm:absolute sm:left-2 sm:top-2 sm:mt-0"
+            />
           </div>
 
-          <div className="flex flex-col px-2 pb-2 sm:py-4 sm:pr-4">
+          <div className="flex min-w-0 flex-col pb-1 sm:py-1 sm:pr-1">
             <p className="text-sm text-muted-foreground">{item.brand}</p>
-            <h2 className="text-2xl font-bold tracking-tight">{item.name}</h2>
+            <h2 className="text-lg font-bold leading-snug tracking-tight">{item.name}</h2>
 
-            <div key={stage} className="animate-rise mt-5 min-h-36 flex-1">
+            <div key={stage} className="animate-rise mt-4 min-h-28 flex-1">
               {stage === 0 ? (
                 <>
                   <p className="text-3xl font-bold tabular-nums tracking-tight">
@@ -218,7 +223,7 @@ function Preview() {
             <div
               role="tablist"
               aria-label="Follow the item"
-              className="glass mt-4 flex rounded-full p-1"
+              className="glass mt-3 flex rounded-full p-1"
             >
               {STAGES.map((label, i) => (
                 <button
@@ -228,7 +233,7 @@ function Preview() {
                   aria-selected={stage === i}
                   onClick={() => setStage(i)}
                   className={cn(
-                    "h-9 flex-1 cursor-pointer rounded-full text-[13px] font-semibold transition-colors duration-200",
+                    "h-8 flex-1 cursor-pointer rounded-full px-1 text-[10px] sm:text-xs font-semibold transition-colors duration-200",
                     stage === i
                       ? "bg-foreground text-background"
                       : "text-muted-foreground hover:text-foreground",

@@ -82,7 +82,10 @@ function ProductDetails() {
   const searching = item.search?.state === "searching";
 
   return (
-    <AppShell>
+    <AppShell
+      width="full"
+      mainClassName="max-w-5xl px-6 pt-5 pb-24 sm:px-8 md:px-10 md:pt-24 md:pb-10"
+    >
       <Link
         to="/wishlist"
         className="inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -91,13 +94,13 @@ function ProductDetails() {
         Wishlist
       </Link>
 
-      <div className="mt-5 grid gap-8 md:grid-cols-2 md:gap-12">
-        <div className="md:sticky md:top-28 md:self-start">
+      <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,min(26rem,46dvh))_minmax(0,1fr)] md:gap-10 lg:gap-14">
+        <div className="min-w-0 w-full md:pl-4">
           <ProductImage
             src={photos[shot] ?? item.image}
             alt={item.name}
             priority
-            className="rounded-[2rem] shadow-soft"
+            className="mx-auto w-full max-w-[24rem] rounded-3xl shadow-soft md:max-w-none"
           />
           {photos.length > 1 ? (
             <div className="mt-3 flex gap-2">
@@ -118,27 +121,8 @@ function ProductDetails() {
               ))}
             </div>
           ) : null}
-        </div>
-
-        <div>
-          {item.brand ? <p className="text-sm text-muted-foreground">{item.brand}</p> : null}
-          {item.url ? (
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline"
-            >
-              Saved from {siteOf(item.url)}
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-            </a>
-          ) : null}
-          <h1 className="mt-1 text-balance text-4xl font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-            {item.name}
-          </h1>
-
-          <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
-            <span className="text-4xl font-bold tracking-tight">
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
+            <span className="text-3xl font-bold tracking-tight sm:text-4xl">
               {item.price > 0 ? formatPrice(item.price) : "No price yet"}
             </span>
             {saving > 0 ? (
@@ -151,9 +135,16 @@ function ProductDetails() {
               </>
             ) : null}
           </div>
+        </div>
+
+        <div>
+          {item.brand ? <p className="text-sm text-muted-foreground">{item.brand}</p> : null}
+          <h1 className="mt-1 text-balance text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
+            {item.name}
+          </h1>
           <StatusLine item={item} className="mt-3 flex text-sm" />
 
-          <div className="mt-7">
+          <div className="mt-3">
             <label htmlFor="note" className={eyebrow}>
               Your note
             </label>
@@ -163,41 +154,12 @@ function ProductDetails() {
               value={item.note}
               onChange={(e) => updateItem(item.id, { note: e.target.value })}
               placeholder="A gift for someone, something I need, or just something I love..."
-              className={cn(field, "mt-2 bg-surface shadow-soft")}
+              className={cn(field, "mt-2 bg-surface text-sm shadow-soft")}
             />
           </div>
 
           <dl className="mt-4 overflow-hidden rounded-[1.5rem] bg-surface shadow-soft">
-            <div className="flex items-center justify-between gap-4 border-b px-4 py-3.5">
-              <dt className="text-[15px]">Suggested timing</dt>
-              <dd className="text-right text-[15px] font-medium text-muted-foreground">
-                {item.timing}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-b px-4 py-2">
-              <dt>
-                <label htmlFor="target" className="text-[15px]">
-                  Target price
-                </label>
-              </dt>
-              <dd className="flex items-center gap-1 text-muted-foreground">
-                Ft
-                <input
-                  id="target"
-                  inputMode="decimal"
-                  placeholder="Optional"
-                  value={item.targetPrice ?? ""}
-                  onChange={(e) => {
-                    const { targetPrice: _drop, ...rest } = item;
-                    const n = Number(e.target.value);
-                    if (e.target.value.trim() === "") replaceItem(rest);
-                    else if (Number.isFinite(n) && n >= 0) updateItem(item.id, { targetPrice: n });
-                  }}
-                  className="h-10 w-24 rounded-xl bg-secondary/70 px-3 text-right text-[15px] text-foreground tabular-nums placeholder:text-muted-foreground"
-                />
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-b px-4 py-2">
+            <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
               <dt>
                 <label htmlFor="deadline" className="text-[15px]">
                   Buy before
@@ -226,7 +188,7 @@ function ProductDetails() {
                 />
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-4 px-4 py-2">
+            <div className="flex items-center justify-between gap-3 px-4 py-2">
               <dt className="text-[15px]">Priority</dt>
               <dd>
                 <Button
@@ -242,9 +204,14 @@ function ProductDetails() {
             </div>
           </dl>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-2">
             {item.url ? (
-              <Button asChild size="lg" variant={best ? "secondary" : "brand"} className="flex-1">
+              <Button
+                asChild
+                size="default"
+                variant={best ? "secondary" : "brand"}
+                className="min-w-0 flex-1 whitespace-normal"
+              >
                 <a href={item.url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink />
                   Open on {siteOf(item.url)}
@@ -252,29 +219,21 @@ function ProductDetails() {
               </Button>
             ) : null}
             {best ? (
-              <Button asChild size="lg" variant="brand" className="flex-1">
+              <Button
+                asChild
+                size="default"
+                variant="brand"
+                className="min-w-0 flex-1 whitespace-normal"
+              >
                 <a href="#options">See best option</a>
               </Button>
             ) : null}
-            <Button
-              size="lg"
-              variant="secondary"
-              className="flex-1"
-              onClick={() => {
-                if (item.status === "later") {
-                  updateItem(item.id, { status: item.deadline ? "deadline" : "saved" });
-                }
-                toast("No rush. I'll keep watching.");
-              }}
-            >
-              Keep watching
-            </Button>
           </div>
         </div>
       </div>
 
-      <div className="mt-14 grid gap-4 md:grid-cols-2">
-        <section className="rounded-[2rem] bg-brand-soft p-7 md:col-span-2">
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <section className="rounded-3xl bg-brand-soft p-4 sm:p-5 md:col-span-2">
           <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
             <Sparkles className="size-4" aria-hidden="true" />
             My take
@@ -296,7 +255,7 @@ function ProductDetails() {
         ) : null}
 
         {item.history.length > 1 ? (
-          <section className="rounded-[2rem] bg-surface p-7 shadow-soft md:col-span-2">
+          <section className="rounded-3xl bg-surface p-4 shadow-soft sm:p-5 md:col-span-2">
             <h2 className="text-xl font-bold tracking-tight">Price history</h2>
             <div className="mt-6">
               <PriceChart history={item.history} />
@@ -314,7 +273,7 @@ function ProductDetails() {
         {options.length > 0 ? (
           <section
             id="options"
-            className="scroll-mt-28 rounded-[2rem] bg-surface p-7 shadow-soft md:col-span-2"
+            className="scroll-mt-24 rounded-3xl bg-surface p-4 shadow-soft sm:p-5 md:col-span-2"
           >
             <h2 className="text-xl font-bold tracking-tight">Alternatives</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -338,7 +297,7 @@ function ProductDetails() {
         ) : null}
 
         {!searching && item.offers.length === 0 && !item.search ? (
-          <p className="rounded-[2rem] bg-surface p-7 text-muted-foreground shadow-soft md:col-span-2">
+          <p className="rounded-3xl bg-surface p-4 text-muted-foreground shadow-soft sm:p-5 md:col-span-2">
             Offers, alternatives and price history will show up here once price tracking is
             connected.
           </p>

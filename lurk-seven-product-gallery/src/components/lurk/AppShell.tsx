@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Heart, Home, Plus, Sparkles, User } from "lucide-react";
+import { Heart, Plus, Sparkles, User } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
 
 const NAV = [
-  { to: "/today", label: "Home", icon: Home },
   { to: "/wishlist", label: "Wishlist", icon: Heart },
   { to: "/assistant", label: "Assistant", icon: Sparkles },
   { to: "/profile", label: "Profile", icon: User },
@@ -21,10 +20,11 @@ interface Props {
   children: ReactNode;
   /** "white" gives the Assistant its clean white page. */
   tone?: "default" | "white";
-  width?: "narrow" | "wide";
+  width?: "narrow" | "wide" | "full";
+  mainClassName?: string;
 }
 
-export function AppShell({ children, tone = "default", width = "wide" }: Props) {
+export function AppShell({ children, tone = "default", width = "wide", mainClassName }: Props) {
   const { openAdd, items, error, needsSignIn } = useStore();
   const simulated = items.some((i) => i.simulated);
   const badge = simulated ? (
@@ -38,8 +38,8 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
       {/* Desktop: centered floating glass bar */}
       <header className="fixed inset-x-0 top-4 z-40 hidden justify-center px-4 md:flex">
         <nav aria-label="Main" className="glass flex items-center gap-1 rounded-full p-1.5">
-          <Link to="/" className="rounded-full px-3 py-1.5" aria-label="Lurk, back to start">
-            <Logo />
+          <Link to="/" className="flex h-9 items-center rounded-full px-3" aria-label="Lurk, home">
+            <Logo className="align-middle" />
           </Link>
           {NAV.map((item) => (
             <Link
@@ -51,9 +51,14 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
               {item.label}
             </Link>
           ))}
-          <Button variant="brand" className="ml-1" onClick={() => openAdd()}>
+          <Button
+            variant="brand"
+            size="icon"
+            className="ml-1 size-9"
+            aria-label="Add item"
+            onClick={() => openAdd()}
+          >
             <Plus />
-            Add item
           </Button>
         </nav>
       </header>
@@ -61,7 +66,7 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
 
       {/* Phone: logo row on top, floating glass bar at the bottom */}
       <div className="flex items-center justify-between px-5 pt-5 md:hidden">
-        <Link to="/" aria-label="Lurk, back to start">
+        <Link to="/" aria-label="Lurk, home">
           <Logo />
         </Link>
         {badge}
@@ -70,11 +75,15 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
       <main
         className={cn(
           "mx-auto px-5 pb-40 pt-8 md:pb-24 md:pt-32",
-          width === "narrow" ? "max-w-2xl" : "max-w-5xl",
+          width === "narrow" ? "max-w-2xl" : width === "full" ? "max-w-6xl" : "max-w-5xl",
+          mainClassName,
         )}
       >
         {error ? (
-          <p role="alert" className="mb-6 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <p
+            role="alert"
+            className="mb-6 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
             {error}
           </p>
         ) : null}
@@ -85,20 +94,17 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
         aria-label="Main"
         className="glass fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-md items-center justify-between rounded-full p-1.5 md:hidden"
       >
-        {NAV.slice(0, 2).map((item) => (
+        {NAV.map((item) => (
           <MobileLink key={item.to} {...item} />
         ))}
         <button
           type="button"
           onClick={() => openAdd()}
           aria-label="Add item"
-          className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand text-brand-foreground shadow-soft transition-transform duration-200 ease-fluid active:scale-95"
+          className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand text-brand-foreground shadow-soft transition-transform duration-200 ease-fluid active:scale-95"
         >
           <Plus className="size-5" />
         </button>
-        {NAV.slice(2).map((item) => (
-          <MobileLink key={item.to} {...item} />
-        ))}
       </nav>
     </div>
   );
