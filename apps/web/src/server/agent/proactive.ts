@@ -4,8 +4,10 @@ import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
 import { createNotification, sendTelegram, telegramEnabled } from "../notify";
 import { telegramChatFor } from "../user";
-import { loadContext, savedOffer, type AgentContext } from "./context";
-import { money } from "./render";
+import { cheapestSame, loadContext, savedOffer, type AgentContext } from "./context";
+import { checkTemplate, money, offerIndex, renderTemplate } from "./render";
+import { runPrompt } from "../llm/run";
+import { checkinPrompt, type CheckinInput } from "../llm/prompts/agent-checkin";
 import { prioritize } from "./priority";
 
 /** Cut at a word boundary with an ellipsis, so a clipped "30k" never reads as a different number. */
@@ -100,7 +102,7 @@ export async function checkGoalMatches(ctx: AgentContext): Promise<{ sent: numbe
   return { sent, missionIds };
 }
 
-export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number }> {
+export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number; checkin: boolean }> {
   let ctx = await loadContext(userId);
   // New incoming products (saved with the extension since the last check) get a priority first.
   const unsorted = ctx.items.filter((i) => !i.priority).length;
@@ -113,7 +115,8 @@ export async function tick(userId: string): Promise<{ priceLows: number; reminde
   const priceLows = await checkPriceLows(ctx, goals.missionIds);
   const goalNudges = goals.sent;
   const reminders = await sendDueReminders(userId);
-  return { priceLows, reminders, goalNudges, sorted: unsorted };
+  const checkin = await checkIn(userId);
+  return { priceLows, reminders, goalNudges, sorted: unsorted, checkin: checkin.sent };
 }
 
 /** Proactive checks for every user. */
@@ -122,4 +125,75 @@ export async function tickAll(): Promise<Record<string, Awaited<ReturnType<typeo
   const out: Record<string, Awaited<ReturnType<typeof tick>>> = {};
   for (const u of await db.select().from(schema.users)) if (!u.archivedAt) out[u.id] = await tick(u.id);
   return out;
+}
+
+/* ───────────── Proactive check-in: the agent decides by itself whether to message the user ───────────── */
+
+const CHECKIN_EVERY_MIN = Number(process.env.AGENT_CHECKIN_MINUTES ?? 120);
+
+/**
+ * Let the agent look over the user's list and decide whether a message is worth sending now.
+ * Runs at most once per AGENT_CHECKIN_MINUTES per user (default 120) unless forced (/checkin).
+ * Text comes from the model with price placeholders filled in code; anything with a model-written price is dropped.
+ */
+export async function checkIn(userId: string, opts: { force?: boolean } = {}): Promise<{ sent: boolean; why: string; message?: string }> {
+  const db = await getDb();
+  const key = `agent_checkin_at:${userId}`;
+  const [last] = await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1);
+  if (!opts.force && last && Date.now() - Date.parse(last.value) < CHECKIN_EVERY_MIN * 60_000) return { sent: false, why: "too soon" };
+  const stamp = nowIso();
+  await db.insert(schema.settings).values({ key, value: stamp }).onConflictDoUpdate({ target: schema.settings.key, set: { value: stamp } });
+
+  const ctx = await loadContext(userId);
+  if (!ctx.items.length && !ctx.memory.length) return { sent: false, why: "nothing to look at" };
+  const since = Date.now() - 48 * 3600_000;
+  const recent = (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId)))
+    .filter((n) => n.channel === "in_app" && Date.parse(n.createdAt) >= since)
+    .map((n) => ({ title: n.title, body: n.body, at: n.createdAt }));
+  const idx = offerIndex(ctx);
+  const missionIds = new Set(ctx.items.map((i) => i.missionId));
+  const input: CheckinInput = {
+    now: ctx.now,
+    userName: ctx.userName,
+    items: ctx.items.map((i) => {
+      const saved = savedOffer(i);
+      const cheapest = cheapestSame(i);
+      return {
+        missionId: i.missionId,
+        title: i.title,
+        comment: i.comment,
+        section: i.priority?.bucket ?? "unsorted",
+        reason: i.priority?.reason ?? null,
+        deadline: i.priority?.deadline ?? null,
+        daysSinceSaved: Math.floor((Date.now() - Date.parse(i.savedAt)) / 86_400_000),
+        savedOfferId: saved?.id ?? null,
+        cheaperSameOfferId: cheapest && cheapest.id !== saved?.id && cheapest.total != null && saved?.total != null && cheapest.total < saved.total ? cheapest.id : null,
+        atSixtyDayLow: i.offers.filter((o) => o.kind !== "substitute" && o.stats?.isNew60Low).map((o) => o.id),
+        substitutes: i.offers.filter((o) => o.kind === "substitute").map((o) => ({ id: o.id, title: o.title })),
+      };
+    }),
+    memory: ctx.memory.map((m) => ({ kind: m.kind, content: m.content, remindAt: m.remindAt })),
+    preferences: ctx.preferences.map((p) => `${p.direction} ${p.key}=${p.value}`),
+    recentNotifications: recent,
+    recentChat: ctx.history.slice(-6).map((h) => ({ role: h.role, text: h.text })),
+  };
+  const r = await runPrompt(checkinPrompt, input, {
+    fallback: () => ({ send: false, message: "", missionId: null, why: "AI unavailable" }),
+    postCheck: (o) => (o.send ? checkTemplate(o.message, new Set(idx.keys())) : null) ?? (o.missionId && !missionIds.has(o.missionId) ? "unknown missionId" : null),
+  });
+  const o = r.output;
+  logEvent("agent.checkin", { userId, send: o.send, why: o.why });
+  if (!o.send || !o.message.trim()) return { sent: false, why: o.why };
+
+  const message = renderTemplate(o.message.trim(), idx);
+  const title = "A note from your Lurk agent";
+  await db.insert(schema.notifications).values({
+    id: newId("ntf"), userId, missionId: o.missionId, dedupeKey: `checkin:${userId}:${stamp}`, channel: "in_app",
+    title, body: message, state: "sent", offerId: null, price: null, createdAt: nowIso(), sentAt: nowIso(),
+  });
+  // Keep it in the conversation so the agent knows what it said and the user can reply.
+  await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel: "telegram", role: "agent", text: message, telegramMessageId: null, createdAt: nowIso() });
+  const chatId = await telegramChatFor(userId);
+  if (chatId && (await telegramEnabled())) await sendTelegram(`💬 ${message}`, chatId);
+  return { sent: true, why: o.why, message };
 }

@@ -30,6 +30,13 @@ describe("chat write gate (allow-list)", () => {
   it("reminders need a valid future time", () => {
     const none = gateWrites({ ...empty, remember: [mem("reminder", "Check jacket", "remind me about the jacket")] }, ctx(["remind me about the jacket"]));
     expect(none.rejected[0].why).toMatch(/without a time/);
+    // The agent may set a reminder on its own judgement (no quote needed), but only one per turn.
+    const own = gateWrites(
+      { ...empty, remember: [mem("reminder", "Order mom's gift", "", [], "2026-12-15T18:00:00+01:00"), mem("reminder", "Another", "", [], "2026-12-16T18:00:00+01:00")] },
+      ctx(["mom's birthday is on the 20th"]),
+    );
+    expect(own.allowed.remember).toHaveLength(1);
+    expect(own.rejected[0].why).toMatch(/one new reminder/);
     const past = gateWrites({ ...empty, remember: [mem("reminder", "Check jacket", "remind me", [], "2026-12-01T18:00:00+01:00")] }, ctx(["remind me yesterday"]));
     expect(past.allowed.remember).toHaveLength(0);
     const ok = gateWrites({ ...empty, remember: [mem("reminder", "Check jacket", "Friday evening", [], "2026-12-11T18:00:00+01:00")] }, ctx(["remind me Friday evening to check the jacket"]));

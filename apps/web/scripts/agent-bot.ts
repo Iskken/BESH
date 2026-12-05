@@ -11,7 +11,7 @@ import { dbLabel } from "../src/server/db";
 import { chat } from "../src/server/agent/chat";
 import { loadContext } from "../src/server/agent/context";
 import { prioritize } from "../src/server/agent/priority";
-import { tick, tickAll } from "../src/server/agent/proactive";
+import { checkIn, tick, tickAll } from "../src/server/agent/proactive";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../src/server/db";
 import { newId, nowIso } from "../src/server/ids";
@@ -71,6 +71,7 @@ Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy
 /sort — re-sort the wishlist by urgency
 /memory — what I remember and have learned about you
 /check — run price and reminder checks now
+/checkin — let the agent look over your list and decide whether to tell you something
 /whoami — which Lurk user this chat is linked to`;
 
 async function resolveUser(chatId: string) {
@@ -123,6 +124,13 @@ async function handle(chatId: string, text: string, messageId: number, firstName
     const r = await prioritize(await loadContext(user.id), "all");
     return send1(`${r.fallbackUsed ? "Sorted with simple rules (AI unavailable).\n\n" : ""}${await listText(user.id)}`);
   }
+  if (cmd === "/checkin") {
+    await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+    const r = await checkIn(user.id, { force: true });
+    // When it sends, the message itself arrives via Telegram; otherwise say why it stayed quiet.
+    if (!r.sent) return send1(`Nothing worth bothering you about right now. (${r.why})`);
+    return;
+  }
   if (cmd === "/check") {
     const r = await tick(user.id);
     return send1(`Checked. Price alerts: ${r.priceLows}, goal nudges: ${r.goalNudges}, reminders: ${r.reminders}.`);
@@ -142,7 +150,7 @@ async function runTick() {
     for (const u of await listUsers()) await learnFromActions(u.id);
     const all = await tickAll();
     for (const [id, r] of Object.entries(all))
-      if (r.priceLows || r.reminders || r.goalNudges || r.sorted) console.log(`[tick] ${id}: sorted ${r.sorted} new, price alerts ${r.priceLows}, goal nudges ${r.goalNudges}, reminders ${r.reminders}`);
+      if (r.priceLows || r.reminders || r.goalNudges || r.sorted || r.checkin) console.log(`[tick] ${id}: sorted ${r.sorted} new, price alerts ${r.priceLows}, goal nudges ${r.goalNudges}, reminders ${r.reminders}, check-in ${r.checkin ? "sent" : "quiet"}`);
   } catch (e) {
     console.error("[tick] failed:", (e as Error).message);
   }

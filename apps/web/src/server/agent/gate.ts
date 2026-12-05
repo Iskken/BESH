@@ -7,7 +7,8 @@ import type { ChatOutput } from "../llm/prompts/agent-chat";
  *  - every write must quote the user: `evidence` must appear in the user's recent messages
  *  - the agent can never add, remove or edit wishlist items (there is no such write at all)
  *  - goals need at least one concrete detail that the user actually said
- *  - reminders need a valid time in the future (within a year)
+ *  - reminders are the agent's judgement (no quote needed) but need a valid future time (within a year),
+ *    at most one new reminder per turn
  *  - forget / complete / move only touch ids that exist
  */
 
@@ -58,12 +59,14 @@ export function gateWrites(o: ChatOutput, g: GateContext): { allowed: ChatOutput
   };
   const quoted = (e: string) => quotesUser(e, g.userTexts);
 
+  let reminders = 0;
   const remember = o.remember.flatMap((m) => {
     const what = `${m.kind}: ${m.content}`;
     if (!m.content.trim()) return keep(what, false, "empty", m);
-    if (!quoted(m.evidence)) return keep(what, false, "evidence is not the user's words", m);
+    if (m.kind !== "reminder" && !quoted(m.evidence)) return keep(what, false, "evidence is not the user's words", m);
     if (m.missionId && !g.missionIds.has(m.missionId)) return keep(what, false, "unknown wishlist item", m);
     if (m.kind === "reminder") {
+      if (++reminders > 1) return keep(what, false, "only one new reminder per turn", m);
       const t = m.remindAt ? Date.parse(m.remindAt) : NaN;
       if (Number.isNaN(t)) return keep(what, false, "reminder without a time", m);
       if (t <= g.nowMs - 60_000 || t > g.nowMs + YEAR) return keep(what, false, "reminder time is in the past or over a year away", m);

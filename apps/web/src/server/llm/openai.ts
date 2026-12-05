@@ -59,7 +59,7 @@ export class OpenAiAdapter implements LlmAdapter {
     });
   }
 
-  /** Call the primary model; on 429 (quota/rate limit) try the fallback models in order. */
+  /** Call the primary model; on 429 (quota) or 5xx (overloaded) try the fallback models in order. */
   private async createWithFallback(body: Omit<OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, "model">) {
     const now = Date.now();
     const models = [this.model, ...this.fallbackModels].filter((m) => (this.exhausted.get(m) ?? 0) <= now);
@@ -70,8 +70,10 @@ export class OpenAiAdapter implements LlmAdapter {
         return await this.client.chat.completions.create({ ...body, model });
       } catch (e) {
         last = e;
-        if ((e as { status?: number }).status !== 429) throw e;
-        this.exhausted.set(model, Date.now() + 10 * 60_000); // skip it for 10 minutes
+        const status = (e as { status?: number }).status ?? 0;
+        // 429 = out of quota (skip 10 min); 5xx = model overloaded (skip 1 min). Anything else is a real error.
+        if (status !== 429 && !(status >= 500 && status < 600)) throw e;
+        this.exhausted.set(model, Date.now() + (status === 429 ? 10 : 1) * 60_000);
         logEvent("llm.quota", { provider: this.provider, model, next: models[models.indexOf(model) + 1] ?? null });
       }
     }
