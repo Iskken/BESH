@@ -34,3 +34,4 @@ package-lock.json
 
 # Vercel build output and project link
 .vercel
+.env*
