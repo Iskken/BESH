@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { DEFAULT_USER_ID } from "./db/schema";
 import { getDb, schema } from "./db";
 
@@ -25,18 +25,19 @@ export async function currentUserId(): Promise<string> {
 
 async function userExists(id: string): Promise<boolean> {
   const db = await getDb();
-  const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, id)).limit(1);
+  const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, id), isNull(schema.users.archivedAt))).limit(1);
   return !!u;
 }
 
+/** Active (not archived) users. */
 export async function listUsers() {
   const db = await getDb();
-  return db.select().from(schema.users).orderBy(schema.users.createdAt);
+  return db.select().from(schema.users).where(isNull(schema.users.archivedAt)).orderBy(schema.users.createdAt);
 }
 
 export async function userByTelegramChat(chatId: string) {
   const db = await getDb();
-  const [u] = await db.select().from(schema.users).where(eq(schema.users.telegramChatId, chatId)).limit(1);
+  const [u] = await db.select().from(schema.users).where(and(eq(schema.users.telegramChatId, chatId), isNull(schema.users.archivedAt))).limit(1);
   return u ?? null;
 }
 

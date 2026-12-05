@@ -14,6 +14,8 @@ export const users = pgTable("users", {
   about: text("about"),
   /** Telegram chat this user talks to the bot from (unique when set). */
   telegramChatId: text("telegram_chat_id").unique(),
+  /** Archived users are hidden from the app, the bot and the agent's checks; their data is kept. */
+  archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
 });
 

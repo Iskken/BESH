@@ -22,6 +22,13 @@
       "when": 1796475719944,
       "tag": "0002_multi_user",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796481852528,
+      "tag": "0003_user_archive",
+      "breakpoints": true
     }
   ]
 }

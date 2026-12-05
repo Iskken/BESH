@@ -120,6 +120,6 @@ export async function tick(userId: string): Promise<{ priceLows: number; reminde
 export async function tickAll(): Promise<Record<string, Awaited<ReturnType<typeof tick>>>> {
   const db = await getDb();
   const out: Record<string, Awaited<ReturnType<typeof tick>>> = {};
-  for (const u of await db.select().from(schema.users)) out[u.id] = await tick(u.id);
+  for (const u of await db.select().from(schema.users)) if (!u.archivedAt) out[u.id] = await tick(u.id);
   return out;
 }

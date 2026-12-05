@@ -14,6 +14,7 @@
     "seed:agent": "tsx scripts/seed-agent.ts",
     "agent:bot": "tsx scripts/agent-bot.ts",
     "agent:tick": "tsx scripts/agent-tick.ts",
+    "users": "tsx scripts/users.ts",
     "reset": "tsx scripts/reset.ts",
     "db:generate": "drizzle-kit generate",
     "eval:intent": "tsx scripts/eval-intent.ts"
