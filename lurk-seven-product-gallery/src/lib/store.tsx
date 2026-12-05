@@ -1,4 +1,12 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { StoreContext, type AddMode, type Store } from "./store-context";
 
@@ -6,11 +14,11 @@ import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
 
 // Single seam for data: everything is loaded from, and every action is sent to, the Lurk app
 // (apps/web) and its Neon database. The same agent that runs the Telegram bot sorts the list.
-export const API = (import.meta.env["VITE_LURK_API"] as string | undefined) ?? "http://localhost:3000";
+export const API =
+  (import.meta.env["VITE_LURK_API"] as string | undefined) ?? "http://localhost:3000";
 const POLL_MS = 5000;
 
 export type { AddMode } from "./store-context";
-
 
 /** Which Lurk user to act as: ?user=usr_… once (remembered in this browser), else the app's default user. */
 /** The session token from "Sign in with Telegram", kept in this browser. No token = not signed in. */
@@ -43,7 +51,12 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   const init: RequestInit =
     body === undefined
       ? { cache: "no-store", headers: userHeader() }
-      : { method: "POST", headers: { "Content-Type": "application/json", ...userHeader() }, body: JSON.stringify(body), cache: "no-store" };
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...userHeader() },
+          body: JSON.stringify(body),
+          cache: "no-store",
+        };
   const res = await fetch(`${API}${path}`, init);
   const json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new NotSignedIn(json?.error?.message ?? "Not signed in");
@@ -92,7 +105,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setError(null);
         return;
       }
-      setError(`Can't reach the Lurk app at ${API}. Is \`pnpm dev\` running? (${(e as Error).message})`);
+      setError(
+        `Can't reach the Lurk app at ${API}. Is \`pnpm dev\` running? (${(e as Error).message})`,
+      );
     } finally {
       setLoaded(true);
     }
@@ -165,18 +180,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const before = itemsRef.current.find((i) => i.id === id);
       setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
       if (!before) return;
-      if (patch.note !== undefined) sendLater(`note:${id}`, { action: "note", id, note: patch.note });
+      if (patch.note !== undefined)
+        sendLater(`note:${id}`, { action: "note", id, note: patch.note });
       if (patch.priority !== undefined && patch.priority !== before.priority) {
-        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, bucket: patch.priority ? "priority" : "deals" } : i)));
+        setItems((prev) =>
+          prev.map((i) =>
+            i.id === id ? { ...i, bucket: patch.priority ? "priority" : "deals" } : i,
+          ),
+        );
         void send({ action: "priority", id, on: patch.priority });
       }
-      if (patch.status !== undefined && (patch.status === "later") !== (before.status === "later")) {
-        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, bucket: patch.status === "later" ? "later" : "deals" } : i)));
+      if (
+        patch.status !== undefined &&
+        (patch.status === "later") !== (before.status === "later")
+      ) {
+        setItems((prev) =>
+          prev.map((i) =>
+            i.id === id ? { ...i, bucket: patch.status === "later" ? "later" : "deals" } : i,
+          ),
+        );
         void send({ action: "later", id, on: patch.status === "later" });
       }
-      if (patch.deadline !== undefined && patch.deadline !== before.deadline) void send({ action: "deadline", id, deadline: patch.deadline });
-      if (patch.targetPrice !== undefined) sendLater(`target:${id}`, { action: "meta", id, targetPrice: Math.round(patch.targetPrice) });
-      if (patch.occasion !== undefined) sendLater(`occasion:${id}`, { action: "meta", id, occasion: patch.occasion });
+      if (patch.deadline !== undefined && patch.deadline !== before.deadline)
+        void send({ action: "deadline", id, deadline: patch.deadline });
+      if (patch.targetPrice !== undefined)
+        sendLater(`target:${id}`, {
+          action: "meta",
+          id,
+          targetPrice: Math.round(patch.targetPrice),
+        });
+      if (patch.occasion !== undefined)
+        sendLater(`occasion:${id}`, { action: "meta", id, occasion: patch.occasion });
     },
     [send, sendLater],
   );
@@ -186,10 +220,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const before = itemsRef.current.find((i) => i.id === item.id);
       setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
       if (!before) return;
-      if (before.deadline && !item.deadline) void send({ action: "deadline", id: item.id, deadline: null });
-      if (before.targetPrice != null && item.targetPrice == null) void send({ action: "meta", id: item.id, targetPrice: null });
-      if (before.occasion && !item.occasion) void send({ action: "meta", id: item.id, occasion: null });
-      if ((before.status === "later") !== (item.status === "later")) void send({ action: "later", id: item.id, on: item.status === "later" });
+      if (before.deadline && !item.deadline)
+        void send({ action: "deadline", id: item.id, deadline: null });
+      if (before.targetPrice != null && item.targetPrice == null)
+        void send({ action: "meta", id: item.id, targetPrice: null });
+      if (before.occasion && !item.occasion)
+        void send({ action: "meta", id: item.id, occasion: null });
+      if ((before.status === "later") !== (item.status === "later"))
+        void send({ action: "later", id: item.id, on: item.status === "later" });
     },
     [send],
   );
@@ -222,7 +260,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setItems((prev) =>
         prev.map((i) =>
           i.id === id
-            ? { ...i, bucket: section, priority: section === "priority", status: section === "later" ? "later" : i.status === "later" ? "saved" : i.status }
+            ? {
+                ...i,
+                bucket: section,
+                priority: section === "priority",
+                status: section === "later" ? "later" : i.status === "later" ? "saved" : i.status,
+              }
             : i,
         ),
       );
@@ -244,7 +287,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         telegramBotUsername: _tb,
         ...rest
       } = patch;
-      if (Object.keys(rest).length) sendLater(`profile:${Object.keys(rest).join(",")}`, { action: "profile", patch: rest });
+      if (Object.keys(rest).length)
+        sendLater(`profile:${Object.keys(rest).join(",")}`, { action: "profile", patch: rest });
     },
     [sendLater],
   );
@@ -252,7 +296,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const research = useCallback(
     (id: string, fresh: boolean) => {
       // Show the loading state at once; the server answers with the fresh state.
-      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, search: { state: "searching", startedAt: new Date().toISOString(), understood: false, outcome: i.search?.outcome ?? null } } : i)));
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === id
+            ? {
+                ...i,
+                search: {
+                  state: "searching",
+                  startedAt: new Date().toISOString(),
+                  understood: false,
+                  outcome: i.search?.outcome ?? null,
+                },
+              }
+            : i,
+        ),
+      );
       void send({ action: "research", id, fresh });
     },
     [send],
@@ -286,7 +344,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openAdd,
       closeAdd,
     }),
-    [items, profile, loaded, error, needsSignIn, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, research, addOpen, addMode, openAdd, closeAdd],
+    [
+      items,
+      profile,
+      loaded,
+      error,
+      needsSignIn,
+      refresh,
+      addItem,
+      updateItem,
+      replaceItem,
+      removeItem,
+      moveItem,
+      moveToSection,
+      updateProfile,
+      research,
+      addOpen,
+      addMode,
+      openAdd,
+      closeAdd,
+    ],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -300,7 +377,15 @@ export function useStore(): Store {
 
 /** One turn with the real agent (same rules and memory as the Telegram bot). */
 export async function askAgent(message: string) {
-  return call<{ reply: string; showItems: string[]; remembered: string[]; learned: string[]; moved: string[]; rejected: string[]; fallbackUsed: boolean }>("/api/ui/chat", { message });
+  return call<{
+    reply: string;
+    showItems: string[];
+    remembered: string[];
+    learned: string[];
+    moved: string[];
+    rejected: string[];
+    fallbackUsed: boolean;
+  }>("/api/ui/chat", { message });
 }
 
 export interface ChatLine {
@@ -318,7 +403,10 @@ export async function loadConversation() {
 
 /** Clear the conversation on the website and in Telegram (memory and preferences stay). */
 export async function clearConversation() {
-  return call<{ messages: number; telegramDeleted: number; telegramTooOld: number }>("/api/ui/chat/clear", {});
+  return call<{ messages: number; telegramDeleted: number; telegramTooOld: number }>(
+    "/api/ui/chat/clear",
+    {},
+  );
 }
 
 /** Sign in with Telegram, step 1: the bot sends a code to that Telegram account. */
@@ -328,10 +416,31 @@ export async function startSignIn(username: string) {
 
 /** Step 2: exchange the code for a session kept in this browser. */
 export async function finishSignIn(username: string, code: string) {
-  const r = await call<{ token: string; userId: string; name: string }>("/api/auth/verify", { username, code, client: "web" });
+  const r = await call<{ token: string; userId: string; name: string }>("/api/auth/verify", {
+    username,
+    code,
+    client: "web",
+  });
   setSession(r.token);
   return r;
 }
+
+/** Opened from the extension ("Open my wishlist"): trade its one-time code for this browser's session. */
+export async function redeemHandoff(code: string) {
+  const r = await call<{ token: string; userId: string }>("/api/auth/handoff/redeem", { code });
+  setSession(r.token);
+  return r;
+}
+
+/** "Connect Telegram": a one-time t.me link whose Start button links the chat to this account. */
+export async function connectTelegram() {
+  return call<{ url: string }>("/api/telegram/link", {});
+}
+
+/** The packaged extension for this site's API: the production build talks to the deployed app. */
+export const EXTENSION = API.startsWith("http://localhost")
+  ? { file: "Lurk-Extension-0.1.10.zip", version: "0.1.10" }
+  : { file: "Lurk-Extension-0.1.10.1.zip", version: "0.1.10.1" };
 
 export async function signOut() {
   try {

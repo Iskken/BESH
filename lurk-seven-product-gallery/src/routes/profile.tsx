@@ -8,13 +8,8 @@ import { GlassSheet } from "@/components/lurk/GlassSheet";
 import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { API, signOut, useStore } from "@/lib/store";
+import { API, EXTENSION, connectTelegram, signOut, useStore } from "@/lib/store";
 import { formatDay, upcoming } from "@/lib/wishlist";
-
-/** The packaged extension for this site's API: the production build talks to the deployed app. */
-const EXTENSION = API.startsWith("http://localhost")
-  ? { file: "Lurk-Extension-0.1.10.zip", version: "0.1.10" }
-  : { file: "Lurk-Extension-0.1.10.1.zip", version: "0.1.10.1" };
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
@@ -97,7 +92,7 @@ function ProfilePage() {
   const [retailer, setRetailer] = useState("");
   const [extOpen, setExtOpen] = useState(false);
   const [tgOpen, setTgOpen] = useState(false);
-  const [tgHandleDraft, setTgHandleDraft] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const [checkingServer, setCheckingServer] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const occasions = upcoming(items).filter((i) => i.occasion);
@@ -134,18 +129,7 @@ function ProfilePage() {
   }
 
   function openTelegramSheet() {
-    setTgHandleDraft(profile.telegramUsername ?? "");
     setTgOpen(true);
-  }
-
-  function saveTelegramUsername(e: FormEvent) {
-    e.preventDefault();
-    const cleaned = tgHandleDraft.trim().replace(/^@+/, "");
-    const normalized = cleaned ? `@${cleaned}` : null;
-    updateProfile({ telegramUsername: normalized });
-    void refresh();
-    toast.success(normalized ? `Synced with ${normalized}` : "Telegram disconnected.");
-    setTgOpen(false);
   }
 
   function addRetailer(e: FormEvent) {
@@ -398,9 +382,9 @@ function ProfilePage() {
                 <span>
                   Telegram
                   <span className="block text-[13px] text-muted-foreground">
-                    {profile.telegramUsername
-                      ? `Signed in as ${profile.telegramUsername}`
-                      : `Chat with @${botUsername}`}
+                    {profile.telegramConnected
+                      ? `Connected${profile.telegramUsername ? ` as ${profile.telegramUsername}` : ""}`
+                      : "Not connected: alerts, chat, and your wishlist on any device"}
                   </span>
                 </span>
               </span>
@@ -488,25 +472,57 @@ function ProfilePage() {
           description={`Link your Lurk wishlist to @${botUsername} for price alerts and chat.`}
         >
           <div className="space-y-4">
-            <p className="rounded-2xl bg-secondary/60 p-4 text-sm">
-              {profile.telegramUsername ? (
-                <>
-                  You're signed in as <b>{profile.telegramUsername}</b>. Your Lurk account is that
-                  Telegram account: chat with the bot there and everything shows up here.
-                </>
-              ) : (
-                <>
-                  Your Lurk account is your Telegram account. Set a username in Telegram (Settings →
-                  Username) to sign in on other devices.
-                </>
-              )}
-            </p>
-            <Button asChild size="lg" variant="brand" className="w-full">
-              <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
-                Open @{botUsername} in Telegram
-                <ExternalLink className="size-4" aria-hidden="true" />
-              </a>
-            </Button>
+            {profile.telegramConnected ? (
+              <>
+                <p className="rounded-2xl bg-secondary/60 p-4 text-sm">
+                  Connected
+                  {profile.telegramUsername ? (
+                    <>
+                      {" "}
+                      as <b>{profile.telegramUsername}</b>
+                    </>
+                  ) : null}
+                  . Price alerts and reminders arrive in Telegram, and you can sign in to this
+                  wishlist on any device with your Telegram username.
+                </p>
+                <Button asChild size="lg" variant="secondary" className="w-full">
+                  <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
+                    Open @{botUsername} in Telegram
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                  </a>
+                </Button>
+              </>
+            ) : (
+              <>
+                <ul className="space-y-1.5 rounded-2xl bg-secondary/60 p-4 text-sm">
+                  <li>🔔 Price drops and reminders as Telegram messages.</li>
+                  <li>💬 Chat with your shopping agent, save links by sending them.</li>
+                  <li>🔒 Keep your wishlist if you reinstall or switch computers.</li>
+                </ul>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="brand"
+                  className="w-full"
+                  disabled={connecting}
+                  onClick={async () => {
+                    setConnecting(true);
+                    try {
+                      const { url } = await connectTelegram();
+                      window.open(url, "_blank", "noopener,noreferrer");
+                      toast("Press Start in Telegram to finish connecting.");
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    } finally {
+                      setConnecting(false);
+                    }
+                  }}
+                >
+                  <Send className="size-4" aria-hidden="true" />
+                  {connecting ? "Opening Telegram…" : "Connect Telegram"}
+                </Button>
+              </>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -526,7 +542,7 @@ function ProfilePage() {
 
         <Group
           title="Account"
-          hint="You sign in with your Telegram account. Your name is saved to Lurk."
+          hint="No registration: this wishlist belongs to your Lurk extension. Connect Telegram to keep it on any device."
         >
           <Row label="Name" htmlFor="name">
             <input

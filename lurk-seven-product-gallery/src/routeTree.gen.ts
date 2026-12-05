@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AssistantRouteImport } from './routes/assistant'
+import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as TodayRouteImport } from './routes/today'
 import { Route as WishlistIndexRouteImport } from './routes/wishlist.index'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const AssistantRoute = AssistantRouteImport.update({
   id: '/assistant',
   path: '/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -50,6 +56,7 @@ const WishlistIdRoute = WishlistIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assistant': typeof AssistantRoute
+  '/connect': typeof ConnectRoute
   '/profile': typeof ProfileRoute
   '/today': typeof TodayRoute
   '/wishlist/$id': typeof WishlistIdRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assistant': typeof AssistantRoute
+  '/connect': typeof ConnectRoute
   '/profile': typeof ProfileRoute
   '/today': typeof TodayRoute
   '/wishlist/$id': typeof WishlistIdRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assistant': typeof AssistantRoute
+  '/connect': typeof ConnectRoute
   '/profile': typeof ProfileRoute
   '/today': typeof TodayRoute
   '/wishlist/$id': typeof WishlistIdRoute
@@ -75,13 +84,27 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/assistant' | '/profile' | '/today' | '/wishlist/$id' | '/wishlist/'
+    | '/'
+    | '/assistant'
+    | '/connect'
+    | '/profile'
+    | '/today'
+    | '/wishlist/$id'
+    | '/wishlist/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/assistant' | '/profile' | '/today' | '/wishlist/$id' | '/wishlist'
+  to:
+    | '/'
+    | '/assistant'
+    | '/connect'
+    | '/profile'
+    | '/today'
+    | '/wishlist/$id'
+    | '/wishlist'
   id:
     | '__root__'
     | '/'
     | '/assistant'
+    | '/connect'
     | '/profile'
     | '/today'
     | '/wishlist/$id'
@@ -91,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssistantRoute: typeof AssistantRoute
+  ConnectRoute: typeof ConnectRoute
   ProfileRoute: typeof ProfileRoute
   TodayRoute: typeof TodayRoute
   WishlistIdRoute: typeof WishlistIdRoute
@@ -111,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/assistant'
       fullPath: '/assistant'
       preLoaderRoute: typeof AssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -147,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssistantRoute: AssistantRoute,
+  ConnectRoute: ConnectRoute,
   ProfileRoute: ProfileRoute,
   TodayRoute: TodayRoute,
   WishlistIdRoute: WishlistIdRoute,

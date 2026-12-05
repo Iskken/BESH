@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/lurk/AppShell";
 import { NoteDialog } from "@/components/lurk/NoteDialog";
 import { ProductCard } from "@/components/lurk/ProductCard";
+import { TelegramNudge } from "@/components/lurk/TelegramNudge";
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
 import { useStore } from "@/lib/store";
@@ -67,7 +68,9 @@ function Wishlist() {
     <AppShell>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-4xl font-extrabold tracking-[-0.035em] sm:text-6xl">Your wishlist.</h1>
+          <h1 className="text-4xl font-extrabold tracking-[-0.035em] sm:text-6xl">
+            Your wishlist.
+          </h1>
           <p className="mt-3 text-lg text-muted-foreground">Everything you love, in one place.</p>
         </div>
         {items.length > 0 ? (
@@ -83,6 +86,7 @@ function Wishlist() {
           </p>
         ) : null}
       </header>
+      <TelegramNudge />
 
       <nav
         aria-label="Filter wishlist"
@@ -196,7 +200,8 @@ function Wishlist() {
 
       {reorderable && visible.length > 1 ? (
         <p className="mt-6 text-center text-[13px] text-muted-foreground">
-          The order is yours. Drag a card onto a section above (Priority, Good deals, For later, Upcoming) to move it there, or use the ••• menu.
+          The order is yours. Drag a card onto a section above (Priority, Good deals, For later,
+          Upcoming) to move it there, or use the ••• menu.
         </p>
       ) : null}
 
