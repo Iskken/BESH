@@ -31,6 +31,10 @@ export const SearchSpec = z.object({
   scope: z.enum(TIERS).default("exact"),
   /** Variant attributes: "must" match the saved product, "prefer" to, or "any". */
   variant: z.object({ color: z.enum(["must", "prefer", "any"]).default("must") }).default({ color: "must" }),
+  /** Words in a title that mean a wrong match (accessories, spare parts…), chosen by the agent for this product. */
+  excludeWords: z.array(z.string().max(60)).max(20).default([]),
+  /** Words naming this kind of product (agent's choice); other models must show one of them. Empty = no check. */
+  productWords: z.array(z.string().max(60)).max(12).default([]),
   /** "Not this model": only alternatives; the saved product's own model (any variant) is left out. */
   excludeSameModel: z.boolean().default(false),
   brands: z.object({ include: z.array(z.string()).optional(), exclude: z.array(z.string()).optional() }).default({}),

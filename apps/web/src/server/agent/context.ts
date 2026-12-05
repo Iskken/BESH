@@ -12,6 +12,9 @@ export interface OfferFact {
   kind: OfferKind;
   title: string;
   retailer: string;
+  /** Product photo and brand from the store page (live offers), when known. */
+  image?: string | null;
+  brand?: string | null;
   condition: string;
   url: string;
   note: string | null;
@@ -103,7 +106,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
       const price = last?.price ?? null;
       const shipping = last ? last.shipping : null;
       return {
-        id, kind, title: o.title, retailer: o.retailer, condition: o.condition, url: o.url, note: o.notes,
+        id, kind, title: o.title, retailer: o.retailer, image: o.imageUrl, brand: o.brand, condition: o.condition, url: o.url, note: o.notes,
         inStock: last?.inStock ?? null, price, shipping, total: totalOf(price, shipping),
         stats: priceStats(list, nowMs), history: list.map((x) => x.price), simulated: o.source !== "manual_snapshot" || last?.source === "simulated",
       };

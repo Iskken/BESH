@@ -5,7 +5,7 @@ import type { ExtractedProduct } from "@lurk/shared";
 import { matchProducts, productKey, sameFamily, type ProductIdentity } from "../live/identity";
 import { hostOf } from "../live/store";
 import { findCandidates } from "./finder";
-import { isAccessory, productType, showsType } from "./queries";
+import { isExcluded, looksLike } from "./queries";
 import { SearchSpec, tierRank, type Candidate, type RequirementCheck, type SearchResult, type SearchRun, type SearchSpecInput, type Tier } from "./spec";
 
 /**
@@ -93,7 +93,6 @@ export async function searchProducts(input: SearchSpecInput, opts: SearchOptions
   };
 
   const found = await findCandidates(spec);
-  const anchorType = productType(`${spec.anchor.title} ${spec.anchor.category ?? ""}`);
   const anchorUrl = spec.anchor.url ? canonicalizeUrl(spec.anchor.url) : null;
   const seen = new Set<string>();
   const queue: Candidate[] = [];
@@ -173,9 +172,9 @@ export async function searchProducts(input: SearchSpecInput, opts: SearchOptions
         else if (!inScope) reasons.unshift(`Outside your settings: ${TIER_LABEL[settled.tier]}`);
         const item = { url: finalUrl, title: p?.title ?? c.title };
         const pageText = `${item.title} ${p?.details.category ?? ""} ${finalUrl}`;
-        if (isAccessory(item.title, spec.anchor.title)) drop("accessory", item);
-        // Other models must still be the same kind of product (headphones, not a TV of the same brand).
-        else if (anchorType && tierRank(settled.tier) >= tierRank("brand") && !showsType(anchorType, pageText)) drop("other_product_type", item, anchorType.query);
+        // The agent's words for this product: what's a wrong match, and what this kind of product is called.
+        if (isExcluded(item.title, spec.anchor.title, spec.excludeWords)) drop("accessory", item);
+        else if (tierRank(settled.tier) >= tierRank("brand") && !looksLike(pageText, spec.productWords)) drop("other_product_type", item);
         else if (spec.excludeSameModel && tierRank(settled.tier) <= tierRank("variant")) drop("same_model", item);
         else if (spec.brands.include?.length && !spec.brands.include.some((b) => brand === fold(b))) drop("brand", item);
         else if (spec.brands.exclude?.some((b) => brand === fold(b))) drop("brand", item);

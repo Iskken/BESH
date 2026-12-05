@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetDbForTests } from "../db";
 import { setFetchDeps } from "../live/fetch";
 import { setDataForSeoTransport } from "../live/dataforseo";
+import { setSerpTransport } from "../live/serpapi";
 import { rank, searchProducts, settleTier } from "./engine";
 import { searchFind, setQueryStagger } from "./finder";
 import { SearchSpec, type SearchResult } from "./spec";
@@ -51,23 +52,23 @@ afterEach(() => {
 
 describe("searchFind (queries in, ranked pages out, no model)", () => {
   const spec = (over: object = {}) => SearchSpec.parse({ anchor, ...over });
-  it("runs the caller's queries with accessory exclusions; drops comparison and social sites; ranks by relevance", async () => {
+  it("runs the agent's queries as written; drops comparison and social sites and its exclude words; ranks by relevance", async () => {
     const asked: string[] = [];
-    const r = await searchFind(spec({ queries: ["Garmin Venu 3 ár", "Polar Ignite 3 ár"] }), async (q) => {
+    const r = await searchFind(spec({ queries: ["Garmin Venu 3 ár", "Polar Ignite 3 ár"], excludeWords: ["szíj"] }), async (q) => {
       asked.push(q);
       return q.startsWith("Garmin")
         ? [{ url: "https://www.emag.hu/szij-garmin-venu-3", title: "Szíj Garmin Venu 3 okosórához" }, { url: "https://www.arukereso.hu/x", title: "Venu 3 árak" }, { url: KONZOL, title: "Garmin Venu 3" }]
         : [{ url: "https://www.youtube.com/watch?v=1", title: "Polar Ignite 3" }, { url: "https://www.polar-shop.hu/ignite-3", title: "Polar Ignite 3" }, { url: "https://blog.hu/x", title: "Kerti bútor" }];
     });
-    expect(asked).toEqual(["Garmin Venu 3 ár -szíj -tok -fólia -üvegfólia -kijelzővédő -töltőkábel", "Polar Ignite 3 ár -szíj -tok -fólia -üvegfólia -kijelzővédő -töltőkábel"]);
-    // The strap scores as an accessory and the unrelated blog page has no query word: both skipped.
+    expect(asked).toEqual(["Garmin Venu 3 ár", "Polar Ignite 3 ár"]);
+    // The strap has the agent's exclude word and the unrelated blog page no query word: both skipped.
     expect(r.candidates.map((c) => c.url)).toEqual([KONZOL, "https://www.polar-shop.hu/ignite-3"]);
     expect(r.candidates[0]).toMatchObject({ origin: "search", tier: "exact", reason: "" });
   });
-  it("without queries, searches the product by identifiers, by precise name and on the verified stores", async () => {
+  it("without queries (no agent plan), searches the product by identifiers, by name and on the verified stores", async () => {
     const r = await searchFind(spec(), async () => []);
     expect(r.queries[0]).toMatch(/^"753759314743"|^"0753759314743"/);
-    expect(r.queries[1]).toMatch(/^Garmin Venu 3 fekete okosóra -szíj/);
+    expect(r.queries[1]).toBe("Garmin Venu 3");
     expect(r.queries[2]).toMatch(/^Garmin Venu 3 \(site:emag\.hu OR /);
   });
   it("one failed query doesn't sink the search; all failing does", async () => {
@@ -116,7 +117,7 @@ describe("searchProducts", () => {
       { url: NOTEBOOK, title: "GARMIN Venu 3S okosóra" },
     ]);
     const r = await searchProducts({ anchor, scope: "exact", queries: ["Garmin Venu 3 fekete ár"] });
-    expect(ran).toEqual(["Garmin Venu 3 fekete ár -szíj -tok -fólia -üvegfólia -kijelzővédő -töltőkábel"]);
+    expect(ran).toEqual(["Garmin Venu 3 fekete ár"]);
     expect(r.results[0]).toMatchObject({ store: "konzolstudio.hu", tier: "exact", price: 131990, verified: true, inScope: true });
     expect(r.results[0].reasons).toContain("Same barcode (GTIN)");
     expect(r.results[1]).toMatchObject({ store: "notebook.hu", tier: "generation", inScope: false });
@@ -154,9 +155,9 @@ describe("searchProducts", () => {
     expect(r.stats.dropped).toMatchObject({ same_model: 1 });
   });
 
-  it("other models must be the same kind of product: watches aren't alternatives to headphones", async () => {
+  it("other models must show one of the agent's product words: watches aren't alternatives to headphones", async () => {
     google([{ url: KONZOL, title: "Sony WH-1000XM5 fejhallgató" }]);
-    const r = await searchProducts({ anchor: { title: "Sony WH-1000XM5 fejhallgató", brand: "Sony" }, scope: "category", queries: ["Sony WH-1000XM5 fejhallgató ár"] });
+    const r = await searchProducts({ anchor: { title: "Sony WH-1000XM5 fejhallgató", brand: "Sony" }, scope: "category", queries: ["Sony WH-1000XM5 fejhallgató ár"], productWords: ["fejhallgató", "headphones"] });
     expect(r.results).toEqual([]);
     expect(r.stats.dropped).toMatchObject({ other_product_type: 1 });
   });
@@ -165,6 +166,21 @@ describe("searchProducts", () => {
     google([{ url: KONZOL, title: "Garmin Venu 3" }, { url: NOTEBOOK, title: "GARMIN Venu 3S" }]);
     const r = await searchProducts({ anchor, scope: "generation", variant: { color: "any" }, price: { max: 130000 } });
     expect(r.results.map((x) => x.price)).toEqual([129900]);
+  });
+
+  it("a query DataForSEO can't answer falls back to SerpApi", async () => {
+    setDataForSeoTransport(async () => ({ status_code: 20000, tasks: [{ status_code: 40101, status_message: "Internal SE Server Error." }] }));
+    const asked: string[] = [];
+    setSerpTransport(async (p) => (asked.push(p.q), { organic_results: [{ link: KONZOL, title: "Garmin Venu 3 okosóra - Fekete" }] }));
+    process.env.SERPAPI_API_KEY = "test";
+    try {
+      const r = await searchProducts({ anchor, scope: "exact", queries: ["Garmin Venu 3 fekete ár"] });
+      expect(asked).toHaveLength(1);
+      expect(r.results[0]).toMatchObject({ store: "konzolstudio.hu", tier: "exact", price: 131990 });
+    } finally {
+      delete process.env.SERPAPI_API_KEY;
+      setSerpTransport(null);
+    }
   });
 
   it("the agent tool runs the same engine with its own queries and labels results by id", async () => {

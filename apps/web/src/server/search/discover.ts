@@ -4,19 +4,19 @@ import { getDb, schema } from "../db";
 import { logEvent } from "../log";
 import { runPrompt } from "../llm/run";
 import { fakeSearchPlan, searchPlanPrompt, type SearchPlanInput, type SearchPlanOutput } from "../llm/prompts/agent-search-plan";
-import { matchProducts, type ProductIdentity } from "../live/identity";
+import { matchProducts, productKey, type ProductIdentity } from "../live/identity";
 import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
 import { supportedStore } from "../live/stores";
 import { searchProducts } from "./engine";
 import type { SearchResult, SearchSpecInput } from "./spec";
 
 /**
- * Discovery with the product search (WP11), run when a product is saved and by the daily job:
- * 1. the same product at other stores: queries built in code (part number, precise name, verified stores);
- * 2. alternatives the agent chooses: it writes queries naming specific other models (agent-search-plan),
- *    our search runs them with "not this model".
- * Both run in parallel. Every store page that was read becomes an offer with its price and is tracked on the
- * mission as the same product (identity rules) or as an alternative; the pipeline ranks them from there.
+ * Discovery with the product search (WP11), run when a product is saved and by the daily job. The agent plans
+ * the search (agent-search-plan) from the product, the user's comment and their learned preferences: queries for
+ * the same product at other stores, queries for alternatives, and the words that mark wrong matches. Our search
+ * runs both sets in parallel; without a plan (the agent failed) it falls back to the product's identifiers and name.
+ * Every store page that was read becomes an offer with its price and is tracked on the mission as the same
+ * product (identity rules) or as an alternative; the pipeline ranks them from there.
  */
 
 /** Alternatives tracked per mission, at most. */
@@ -37,22 +37,39 @@ export function captureIdentity(c: Capture): ProductIdentity {
   return { title: c.title, brand: c.brand, model: c.model, gtin: c.gtin, sku: c.details?.sku ?? null, color: c.details?.color ?? null };
 }
 
-/** The agent's choice of alternatives for this item (its comment, intent and the user's learned preferences). */
-export async function planAlternatives(mission: Mission, capture: Capture): Promise<SearchPlanOutput> {
-  const db = await getDb();
-  const prefs = await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, mission.userId));
+/** The agent's plan for this item's search (its product, the user's comment, intent and learned preferences). */
+export async function planSearch(mission: Mission, capture: Capture): Promise<SearchPlanOutput> {
   const intent = mission.intent as Intent | null;
-  const input: SearchPlanInput = {
-    product: { title: capture.title, brand: capture.brand, category: capture.details?.category ?? null },
+  return planForProduct({
+    product: {
+      title: capture.title,
+      brand: capture.brand,
+      model: capture.model,
+      partNumbers: productKey(captureIdentity(capture)).partNumbers,
+      gtin: capture.gtin,
+      category: capture.details?.category ?? null,
+      store: hostOf(capture.canonicalUrl),
+    },
     comment: capture.rawComment,
     goal: intent?.goal ?? null,
     requirements: (intent?.requirements ?? []).map((r) => `${r.key}: ${r.value}${r.hard ? " (must)" : ""}`),
-    preferences: prefs.map((p) => `${p.direction} ${p.key}=${p.value} (${p.strength.toFixed(2)})`),
-  };
+    userId: mission.userId,
+    alternatives: mission.trackConfig?.alternatives !== false,
+  });
+}
+
+/** The agent's search plan for any product (the /test page and the agent's tool use it without a saved item). */
+export async function planForProduct(i: Omit<SearchPlanInput, "preferences"> & { userId: string }): Promise<SearchPlanOutput> {
+  const db = await getDb();
+  const prefs = await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, i.userId));
+  const { userId, ...rest } = i;
+  const input: SearchPlanInput = { ...rest, preferences: prefs.map((p) => `${p.direction} ${p.key}=${p.value} (${p.strength.toFixed(2)})`) };
   const r = await runPrompt(searchPlanPrompt, input, {
     fallback: () => fakeSearchPlan(input),
-    postCheck: (o) => (o.queries.some((q) => /https?:|www\.|site:|\d[\d\s.,]*\s?(ft|huf|eur|€)/i.test(q)) ? "queries may not contain URLs, site: or prices" : null),
+    postCheck: (o) =>
+      [...o.sameProductQueries, ...o.alternativeQueries].some((q) => /https?:|www\.|site:|\d[\d\s.,]*\s?(ft|huf|eur|€)/i.test(q)) ? "queries may not contain URLs, site: or prices" : null,
   });
+  if (r.fallbackUsed) logEvent("search.plan_fallback", { userId, product: i.product.title.slice(0, 60) });
   return r.output;
 }
 
@@ -74,19 +91,20 @@ export async function discoverWithSearch(mission: Mission, capture: Capture, dea
   const found: { result: SearchResult; page: ExtractedProduct; from: "same" | "alternatives" }[] = [];
   const collect = (from: "same" | "alternatives") => (result: SearchResult, page: ExtractedProduct) => found.push({ result, page, from });
 
-  const same = searchProducts({ anchor, scope: "variant", variant: { color: "prefer" }, rankBy: "closest_match", limit: 12 }, { deadlineMs, onPage: collect("same") });
-  let plan: SearchPlanOutput | null = null;
+  const plan = await planSearch(mission, capture);
+  const words = { excludeWords: plan.excludeWords, productWords: plan.productWords };
+  // No queries from the agent = the fallback queries built from the product's identifiers and name.
+  const same = searchProducts(
+    { anchor, ...(plan.sameProductQueries.length ? { queries: plan.sameProductQueries } : {}), ...words, scope: "variant", variant: { color: "prefer" }, rankBy: "closest_match", limit: 12 },
+    { deadlineMs, onPage: collect("same") },
+  );
   const alternatives =
-    cfg.alternatives === false
+    cfg.alternatives === false || !plan.alternativeQueries.length
       ? Promise.resolve(null)
-      : planAlternatives(mission, capture).then((p) => {
-          plan = p;
-          if (!p.queries.length) return null;
-          return searchProducts(
-            { anchor, queries: p.queries, scope: "category", excludeSameModel: true, must: p.must, brands: { exclude: p.avoidBrands }, rankBy: "closest_match", limit: 8 },
-            { deadlineMs, onPage: collect("alternatives") },
-          );
-        });
+      : searchProducts(
+          { anchor, queries: plan.alternativeQueries, ...words, scope: "category", excludeSameModel: true, must: plan.must, brands: { exclude: plan.avoidBrands }, rankBy: "closest_match", limit: 8 },
+          { deadlineMs, onPage: collect("alternatives") },
+        );
   const settled = await Promise.allSettled([same, alternatives]);
   const failed = settled.flatMap((s) => (s.status === "rejected" ? [(s.reason as Error).message] : []));
   if (failed.length === settled.length) throw settled[0].status === "rejected" ? settled[0].reason : new Error(failed[0]);
@@ -126,6 +144,6 @@ export async function discoverWithSearch(mission: Mission, capture: Capture, dea
     if ((await trackOffer(mission.id, id, "alternative", null)) === "created") sum.newStores++;
   }
   sum.alternatives = (await db.select().from(schema.trackedOffers).where(and(eq(schema.trackedOffers.missionId, mission.id), eq(schema.trackedOffers.role, "alternative")))).length;
-  logEvent("search.discover", { missionId: mission.id, queries: sum.plan?.queries ?? [], found: found.length, exact: sum.exact, alternatives: sum.alternatives, newStores: sum.newStores, failed });
+  logEvent("search.discover", { missionId: mission.id, plan: { same: plan.sameProductQueries, alternatives: plan.alternativeQueries, exclude: plan.excludeWords, productWords: plan.productWords, reason: plan.reason }, found: found.length, exact: sum.exact, alternatives: sum.alternatives, newStores: sum.newStores, failed });
   return sum;
 }

@@ -18,7 +18,18 @@ import { TIERS, type Candidate, type FindResult, type SearchSpec } from "./spec"
 export async function findCandidates(spec: SearchSpec): Promise<FindResult> {
   if (process.env.SEARCH_FINDER === "codex") return codexFind(spec, rules(spec));
   if (process.env.SEARCH_FINDER === "antigravity") return antigravityFind(spec, rules(spec));
-  return searchFind(spec, process.env.SEARCH_FINDER === "serpapi" ? searchWeb : dataForSeoSearchWeb);
+  return searchFind(spec, process.env.SEARCH_FINDER === "serpapi" ? searchWeb : withSerpFallback);
+}
+
+/** DataForSEO, and SerpApi for a query DataForSEO couldn't answer (its Google errors come in bursts). */
+async function withSerpFallback(q: string): Promise<SiteResult[]> {
+  try {
+    return await dataForSeoSearchWeb(q);
+  } catch (e) {
+    if (!process.env.SERPAPI_API_KEY) throw e;
+    logEvent("search.serpapi_fallback", { error: (e as Error).message.slice(0, 120) });
+    return searchWeb(q);
+  }
 }
 
 /** Pages the engine reads per search, at most. */
@@ -52,7 +63,7 @@ export async function searchFind(spec: SearchSpec, web: (q: string) => Promise<S
       if (!host || isNeverFetchHost(host)) skip("comparison_site");
       else if (NOT_A_STORE.test(host)) skip("not_a_store");
       else {
-        const score = relevance(r, queries[qi], spec.anchor);
+        const score = relevance(r, queries[qi], spec);
         if (score < MIN_RELEVANCE) skip("irrelevant");
         else if ((best.get(r.url)?.score ?? -Infinity) < score) best.set(r.url, { r, score, query: qi });
         else skip("duplicate");

@@ -23,7 +23,8 @@ const CACHE_MS = 24 * 60 * 60 * 1000;
 const DEPTH = 20;
 /** Links per converter request: one request runs its tasks one after another, so small batches run in parallel. */
 const CONVERT_BATCH = 4;
-const ATTEMPTS = 4;
+/** Tries per query: a second failure falls back to SerpApi (see finder.ts) rather than waiting longer. */
+const ATTEMPTS = 2;
 /** Pause before retry n (ms): DataForSEO's transient errors clear up within seconds. Tests set it to 0. */
 let retryPauseMs = 2000;
 /** Hosts that never sell the product: skipped before any link is converted. */

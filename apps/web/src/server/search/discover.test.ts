@@ -35,8 +35,9 @@ function world(googleFor: (q: string) => { url: string; title: string }[]) {
   return queries;
 }
 
-function agentPlans(plan: SearchPlanOutput) {
-  searchPlanPrompt.fake = () => plan;
+const plan = (p: Partial<SearchPlanOutput>): SearchPlanOutput => ({ sameProductQueries: [], alternativeQueries: [], excludeWords: [], productWords: [], must: [], avoidBrands: [], reason: "", ...p });
+function agentPlans(p: Partial<SearchPlanOutput>) {
+  searchPlanPrompt.fake = () => plan(p);
 }
 
 const saveFromAlza = (comment: string | null = null) =>
@@ -66,14 +67,13 @@ afterEach(() => {
 });
 
 describe("discovery with the product search (on save)", () => {
-  it("tracks the same product found by our own queries, with the price read from the store page", async () => {
+  it("runs the agent's queries for the same product and tracks what's found, with the price from the store page", async () => {
     const queries = world((q) => (q.includes("Venu 3S") ? [] : [{ url: KONZOL, title: "Garmin Venu 3 okosóra - Fekete" }]));
-    agentPlans({ queries: [], must: [], avoidBrands: [], reason: "The user wants this exact watch." });
+    agentPlans({ sameProductQueries: ["\"010-02784-01\"", "Garmin Venu 3 fekete okosóra -szíj"], reason: "The user wants this exact watch." });
     const r = await saveFromAlza();
     const sum = await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
     expect(sum).toMatchObject({ searched: true, exact: 1, alternatives: 0 });
-    // Identifiers first: the barcode and part-number query.
-    expect(queries[0]).toMatch(/^"(0)?753759314743"/);
+    expect(queries).toEqual(["\"010-02784-01\"", "Garmin Venu 3 fekete okosóra -szíj"]);
     const tracked = await trackedCandidates(r.missionId);
     expect(tracked).toHaveLength(1);
     expect(tracked[0]).toMatchObject({ retailer: "konzolstudio.hu", matchConfidence: "gtin", source: "live", price: { amount: 131990 } });
@@ -81,10 +81,10 @@ describe("discovery with the product search (on save)", () => {
 
   it("tracks the agent's alternatives as alternatives, never as the same product", async () => {
     const queries = world((q) => (q.startsWith("Garmin Venu 3S") ? [{ url: NOTEBOOK, title: "GARMIN Venu 3S okosóra" }, { url: KONZOL, title: "Garmin Venu 3" }] : []));
-    agentPlans({ queries: ["Garmin Venu 3S okosóra"], must: [], avoidBrands: [], reason: "Smaller sibling." });
+    agentPlans({ sameProductQueries: ["Garmin Venu 3 okosóra"], alternativeQueries: ["Garmin Venu 3S okosóra"], productWords: ["okosóra"], reason: "Smaller sibling." });
     const r = await saveFromAlza("maybe something smaller");
     const sum = await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
-    expect(queries).toContain("Garmin Venu 3S okosóra -szíj -tok -fólia -üvegfólia -kijelzővédő -töltőkábel");
+    expect(queries).toContain("Garmin Venu 3S okosóra");
     expect(sum).toMatchObject({ exact: 0, alternatives: 1 });
     const tracked = await trackedCandidates(r.missionId);
     // The Venu 3 page that came back for the Venu 3S query is "not this model" there: not tracked as an alternative.
@@ -93,7 +93,7 @@ describe("discovery with the product search (on save)", () => {
 
   it("a pipeline run that starts while the item is being searched waits for the search (user edited the item)", async () => {
     world((q) => (q.includes("Venu 3S") ? [] : [{ url: KONZOL, title: "Garmin Venu 3 okosóra - Fekete" }]));
-    agentPlans({ queries: [], must: [], avoidBrands: [], reason: "" });
+    agentPlans({});
     const r = await saveFromAlza();
     const first = liveProvider.search({ missionId: r.missionId });
     await new Promise((x) => setTimeout(x, 50)); // the first run has claimed the item and is searching
@@ -102,15 +102,24 @@ describe("discovery with the product search (on save)", () => {
     expect((await first).map((o) => o.retailer)).toEqual(["konzolstudio.hu"]);
   });
 
-  it("'Start tracking' with alternatives off: the agent isn't asked", async () => {
-    world(() => []);
-    let asked = 0;
-    searchPlanPrompt.fake = (i) => (asked++, fakeSearchPlan(i));
+  it("without an agent plan (agent failed), the product is searched by its own identifiers and name", async () => {
+    const queries = world(() => []);
+    agentPlans({});
+    const r = await saveFromAlza();
+    await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+    expect(queries[0]).toMatch(/^"(0)?753759314743"$/);
+  });
+
+  it("'Start tracking' with alternatives off: the agent is told, and no alternatives are searched", async () => {
+    const queries = world(() => []);
+    let told: boolean | null = null;
+    searchPlanPrompt.fake = (i) => ((told = i.alternatives), plan({ sameProductQueries: ["Garmin Venu 3"], alternativeQueries: ["Polar Ignite 3"] }));
     const r = await saveFromAlza();
     const { getDb, schema } = await import("../db");
     const { eq } = await import("drizzle-orm");
     await (await getDb()).update(schema.missions).set({ trackConfig: { alternatives: false } }).where(eq(schema.missions.id, r.missionId));
     await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
-    expect(asked).toBe(0);
+    expect(told).toBe(false);
+    expect(queries).toEqual(["Garmin Venu 3"]);
   });
 });

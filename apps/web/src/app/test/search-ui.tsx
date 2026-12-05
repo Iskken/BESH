@@ -24,6 +24,7 @@ interface Response {
   nameSource: string;
   priceRead: boolean;
   priceFromUser: boolean;
+  plan: { sameProductQueries: string[]; alternativeQueries: string[]; excludeWords: string[]; productWords: string[]; reason: string } | null;
   run: {
     results: Result[];
     stats: { searchQueries: string[]; candidates: number; verified: number; dropped: Record<string, number>; droppedItems: { url: string; title: string; why: string }[]; ms: number };
@@ -117,8 +118,10 @@ export function SearchUI() {
   const [query, setQuery] = useState("");
   const [name, setName] = useState("");
   const [notThisModel, setNotThisModel] = useState(false);
-  /** Google queries, one per line: what the agent will choose. */
+  /** Your own Google queries, one per line (empty: the agent plans them). */
   const [queries, setQueries] = useState("");
+  /** Why you want it: the agent reads this. */
+  const [why, setWhy] = useState("");
   const [needName, setNeedName] = useState(false);
   const [seenPrice, setSeenPrice] = useState("");
   const [scope, setScope] = useState("exact");
@@ -150,6 +153,7 @@ export function SearchUI() {
             scope: effectiveScope,
             excludeSameModel: notThisModel,
             queries: queries.split("\n").map((q) => q.trim()).filter((q) => q.length >= 2).slice(0, 5),
+            note: why.trim() || null,
             color: effectiveScope === "exact" ? "must" : color,
             must,
             maxPrice: maxPrice ? Number(maxPrice) : null,
@@ -246,11 +250,15 @@ export function SearchUI() {
           </div>
         </div>
         <label className="block text-[14px]">
-          <span className="label">Search queries, one per line (what the agent will choose; empty = the product name)</span>
+          <span className="label">Why you want it (the agent reads this, like the comment when you save)</span>
+          <input className="field-input mt-1 w-full" placeholder="e.g. I want to track my sleep" value={why} onChange={(e) => setWhy(e.target.value)} />
+        </label>
+        <label className="block text-[14px]">
+          <span className="label">Your own search queries, one per line (optional: empty = the agent plans them)</span>
           <textarea
             className="field-input mt-1 w-full"
             rows={3}
-            placeholder={notThisModel ? "Name the models you want to compare, e.g.\nSennheiser Momentum 4 ár\nBose QuietComfort Ultra ár" : "e.g. Garmin Venu 3 fekete ár"}
+            placeholder="Leave empty to let the agent decide"
             value={queries}
             onChange={(e) => setQueries(e.target.value)}
           />
@@ -310,6 +318,13 @@ export function SearchUI() {
           )}
           <details className="text-[12px] muted">
             <summary className="cursor-pointer">How it searched</summary>
+            {data.plan && (
+              <p className="mt-1">
+                Agent's plan: {data.plan.reason}
+                {data.plan.excludeWords.length ? ` Excluded words: ${data.plan.excludeWords.join(", ")}.` : ""}
+                {data.plan.productWords.length ? ` Product words: ${data.plan.productWords.join(", ")}.` : ""}
+              </p>
+            )}
             <p className="mt-1">Search: {data.run.stats.searchQueries.join(" · ")}</p>
             <p>
               {data.run.stats.candidates} candidates found; dropped: {Object.entries(data.run.stats.dropped).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(", ") || "none"}

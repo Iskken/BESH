@@ -1,59 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { SearchSpec } from "./spec";
-import { buildQueries, isAccessory, productQueries, productType, relevance, showsType, withExclusions } from "./queries";
+import { buildQueries, fallbackQueries, isExcluded, looksLike, relevance } from "./queries";
 
-const MINUS = "-szíj -tok -fólia -üvegfólia -kijelzővédő -töltőkábel";
-
-describe("productQueries", () => {
-  it("identifiers first, then the precise name with accessory exclusions, then the verified stores", () => {
-    const q = productQueries({ title: "Garmin Venu 3 okosóra - Fekete (010-02784-01)", brand: "Garmin", gtin: "0753759314743" });
-    expect(q[0]).toBe(`"010-02784-01" OR "0753759314743" ${MINUS}`);
-    expect(q[1]).toBe(`Garmin Venu 3 Fekete okosóra ${MINUS}`);
-    expect(q[2]).toMatch(/^Garmin Venu 3 \(site:emag\.hu OR site:pcx\.hu OR /);
-    // Google reads at most ~32 words.
+describe("fallbackQueries (no agent plan)", () => {
+  it("identifiers first, then the name, then the name on the verified stores", () => {
+    const q = fallbackQueries({ title: "Garmin Venu 3 okosóra - Fekete (010-02784-01)", brand: "Garmin", gtin: "0753759314743" });
+    expect(q[0]).toBe(`"010-02784-01" OR "0753759314743"`);
+    expect(q[1]).toBe("Garmin Venu 3");
+    expect(q[2]).toMatch(/^Garmin Venu 3 \(site:emag\.hu OR /);
     expect(q[2].split(/\s+/).length).toBeLessThanOrEqual(32);
   });
-  it("keeps storage and colour, uses the Hungarian type word, and puts brand specialists first", () => {
-    const [name, stores] = productQueries({ title: "iphone 18 pro 256gb burgundy" });
-    expect(name).toBe(`Apple iphone 18 pro 256gb burgundy okostelefon ${MINUS}`);
-    expect(stores).toMatch(/\(site:oneclick\.hu OR site:iphonemuhely\.hu/);
-    expect(productQueries({ title: "Logitech G305 wireless gaming mouse", brand: "Logitech" })[0]).toMatch(/^Logitech G305 egér /);
-  });
-  it("doesn't exclude the product's own kind: a case search keeps 'tok'", () => {
-    expect(productQueries({ title: "Apple iPhone 18 Pro szilikon tok" })[0]).not.toContain("-tok");
+  it("adds no minus words or product words of its own", () => {
+    expect(fallbackQueries({ title: "iphone 18 pro 256gb burgundy" }).join(" ")).not.toMatch(/(^|\s)-\S|okostelefon/);
   });
 });
 
-describe("caller queries", () => {
-  it("get accessory exclusions unless they already have minus words", () => {
-    expect(withExclusions("Sennheiser Momentum 4 ár", "Sony WH-1000XM5 fejhallgató")).toBe(`Sennheiser Momentum 4 ár ${MINUS}`);
-    expect(withExclusions("Bose QC Ultra ár -tok", "Sony WH-1000XM5")).toBe("Bose QC Ultra ár -tok");
-    const spec = SearchSpec.parse({ anchor: { title: "Sony WH-1000XM5" }, queries: ["a b", "a  b"] });
-    expect(buildQueries(spec)).toEqual([`a b ${MINUS}`]);
+describe("the agent's queries and words", () => {
+  it("queries are run as the agent wrote them (deduplicated)", () => {
+    const spec = SearchSpec.parse({ anchor: { title: "Sony WH-1000XM5" }, queries: ["Sennheiser Momentum 4 fejhallgató -tok", "Sennheiser  Momentum 4 fejhallgató -tok"] });
+    expect(buildQueries(spec)).toEqual(["Sennheiser Momentum 4 fejhallgató -tok"]);
   });
-});
-
-describe("filters", () => {
-  it("product types: a TV isn't headphones; earbuds are", () => {
-    const t = productType("Sony WH-1000XM5 fülhallgató")!;
-    expect(t.query).toBe("fülhallgató");
-    expect(showsType(t, "Sony Bravia 43 4K TV")).toBe(false);
-    expect(showsType(t, "BOSE QuietComfort Ultra Open Earbuds")).toBe(true);
-    expect(productType("Kerti locsolócső 20 m")).toBeNull();
+  it("exclude words match whole words, and never a word the saved product's own title has", () => {
+    expect(isExcluded("Szíj Garmin Venu 3 okosórához", "Garmin Venu 3 okosóra", ["szíj"])).toBe(true);
+    expect(isExcluded("Garmin Venu 3 okosóra fekete szilikon szíjjal", "Garmin Venu 3 okosóra", ["szíj"])).toBe(false);
+    expect(isExcluded("AirPods Pro 3 MagSafe Charging Case", "Apple AirPods Pro 3 with Charging Case", ["case"])).toBe(false);
+    expect(isExcluded("Xiaomi Smart Band 8 aktivitásmérő", "WOWME Vital, Black", ["szíj", "csereszíj"])).toBe(false);
+    expect(isExcluded("Anything", "Saved", [])).toBe(false);
   });
-  it("accessories, unless the product itself is one", () => {
-    expect(isAccessory("Szíj Garmin Venu 3 okosórához", "Garmin Venu 3 okosóra")).toBe(true);
-    expect(isAccessory("Garmin Venu 3 okosóra fekete szilikon szíjjal", "Garmin Venu 3 okosóra")).toBe(false);
-    expect(isAccessory("Spigen tok iPhone 18 Pro", "Apple iPhone 18 Pro tok")).toBe(false);
+  it("product words: a TV isn't headphones; word starts count; no words = no check", () => {
+    const headphones = ["fejhallgató", "fülhallgató", "headphones"];
+    expect(looksLike("Sony Bravia 43 4K TV", headphones)).toBe(false);
+    expect(looksLike("Sennheiser MOMENTUM 4 Bluetooth fejhallgató szürke", headphones)).toBe(true);
+    expect(looksLike("Xiaomi aktivitásmérők", ["aktivitásmérő"])).toBe(true);
+    expect(looksLike("Anything", [])).toBe(true);
   });
-  it("relevance: query words in the title, identifiers and verified stores count; accessories don't", () => {
-    const anchor = { title: "Garmin Venu 3 okosóra (010-02784-01)", brand: "Garmin" };
-    const q = "Garmin Venu 3 okosóra ár -szíj";
-    const page = relevance({ url: "https://www.aqua.hu/garmin-venu-3-010-02784-01", title: "Garmin Venu 3 okosóra" }, q, anchor);
-    const other = relevance({ url: "https://www.shop.hu/garmin-venu-3", title: "Garmin Venu 3 okosóra" }, q, anchor);
-    const strap = relevance({ url: "https://www.shop.hu/szij", title: "Szíj Garmin Venu 3 okosórához" }, q, anchor);
+  it("relevance: query words, identifiers and verified stores count; excluded titles don't", () => {
+    const spec = SearchSpec.parse({ anchor: { title: "Garmin Venu 3 okosóra (010-02784-01)", brand: "Garmin" }, excludeWords: ["szíj"] });
+    const q = "Garmin Venu 3 okosóra -szíj";
+    const page = relevance({ url: "https://www.aqua.hu/garmin-venu-3-010-02784-01", title: "Garmin Venu 3 okosóra" }, q, spec);
+    const other = relevance({ url: "https://www.shop.hu/garmin-venu-3", title: "Garmin Venu 3 okosóra" }, q, spec);
+    const strap = relevance({ url: "https://www.shop.hu/szij", title: "Szíj Garmin Venu 3 okosórához" }, q, spec);
     expect(page).toBeGreaterThan(other);
     expect(other).toBeGreaterThan(strap);
-    expect(relevance({ url: "https://blog.hu/x", title: "Kerti bútor" }, q, anchor)).toBe(0);
+    expect(relevance({ url: "https://blog.hu/x", title: "Kerti bútor" }, q, spec)).toBe(0);
   });
 });

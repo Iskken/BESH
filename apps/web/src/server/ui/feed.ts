@@ -175,10 +175,13 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
     })),
     alternatives: subs.map((o) => ({
       name: o.title,
-      brand: o.retailer,
-      image: null,
+      brand: o.brand ?? "",
+      image: o.image ?? null,
       price: o.total ?? o.price ?? 0,
-      why: (o.note ?? "").replace(/^MOCK\.?\s*/, "") || "A different product that may meet the same need.",
+      // Live offers have no note: say what's true (the agent picked it for this need, where it's sold).
+      why:
+        (o.note ?? "").replace(/^MOCK\.?\s*/, "") ||
+        [i.comment ? `My pick for “${i.comment.trim().slice(0, 60)}”` : "A similar product to compare", `sold by ${o.retailer}`].join(" · "),
     })),
     history: historySource?.history.slice(-12) ?? [],
     simulated: i.offers.some((o) => o.simulated),
