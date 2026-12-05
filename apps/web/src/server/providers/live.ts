@@ -10,6 +10,8 @@ import { productStores, searchShopping, searchStoreSites, SerpBudgetExceeded, ty
 import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
 import { shouldFetchStore, SUPPORTED_STORES, supportedStore, supportedStoreByName } from "../live/stores";
 import { loadOffers } from "./fixture";
+import { discoverWithSearch } from "../search/discover";
+import { DataForSeoBudgetExceeded } from "../live/dataforseo";
 import type { OfferProvider, OfferQuery, OfferWithLatestObservation } from "./types";
 
 /**
@@ -29,6 +31,9 @@ const SITES_PER_QUERY = 11;
 const MIN_SITE_MATCHES = 2;
 const MAX_SHOPPING_QUERIES = 3;
 export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
+
+/** "search" (default): the WP11 product search (DataForSEO + agent-chosen alternatives). "serpapi": WP10 Google Shopping. */
+export const discoveryMode = () => (process.env.LIVE_DISCOVERY === "serpapi" ? "serpapi" : "search");
 
 /** Accessories that share the watch's name ("Garmin Venu 3S okosóra szíj"). "szíjjal" (= with strap) is fine. */
 const ACCESSORY = /\b(szíj|szij|strap|tok|case|fólia|folia|üvegfólia|protector|védő|vedo|töltő|tolto|charger|kábel|kabel|cable|karkötő|karkoto|adapter|fülharang|fulharang|gumiharang|eartips?)\b/i;
@@ -101,6 +106,18 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
   sum.claimed = true;
   const [capture] = await db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).limit(1);
   if (!capture) return sum;
+  if (discoveryMode() === "search") {
+    try {
+      const r = await discoverWithSearch(mission, capture, opts.deadlineMs);
+      Object.assign(sum, { searched: true, exact: r.exact, alternatives: r.alternatives, newStores: r.newStores });
+    } catch (e) {
+      if (e instanceof DataForSeoBudgetExceeded) sum.budgetExceeded = true;
+      else throw e;
+    } finally {
+      logEvent("live.discover", { missionId, mode: "search", ...sum });
+    }
+    return sum;
+  }
   const me = captureIdentity(capture);
   const captureHost = hostOf(capture.canonicalUrl);
   // Settings from "Start tracking" on /test: which supported stores, and whether to keep alternatives.
@@ -290,7 +307,9 @@ export class LiveProvider implements OfferProvider {
     const db = await getDb();
     const [m] = await db.select({ at: schema.missions.liveSearchedAt }).from(schema.missions).where(eq(schema.missions.id, q.missionId)).limit(1);
     // Search right after a product is saved; later refreshes come from rediscover / Recheck now.
-    if (m && !m.at) await discover(q.missionId, { deadlineMs: Date.now() + 90_000, minAgeMs: Number.MAX_SAFE_INTEGER });
+    // The product search (DataForSEO, every page read) takes 1–3 minutes; Shopping discovery ~30 s.
+    const budgetMs = discoveryMode() === "search" ? 220_000 : 90_000;
+    if (m && !m.at) await discover(q.missionId, { deadlineMs: Date.now() + budgetMs, minAgeMs: Number.MAX_SAFE_INTEGER });
     return trackedCandidates(q.missionId);
   }
 

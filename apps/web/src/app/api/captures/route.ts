@@ -8,7 +8,8 @@ import { runMission } from "@/server/pipeline/mission";
 
 export const runtime = "nodejs";
 /** The live search runs after the response (SerpApi + store pages, ~30 s). */
-export const maxDuration = 120;
+/** After saving, the pipeline searches the stores (1–3 minutes with the product search). */
+export const maxDuration = 300;
 
 export const OPTIONS = async (req: Request) => preflight(req);
 

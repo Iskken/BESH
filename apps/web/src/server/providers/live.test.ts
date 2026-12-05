@@ -19,6 +19,8 @@ const venu3s = json("serp-immersive-venu3s.json");
 beforeEach(async () => {
   await resetDbForTests();
   process.env.SERPAPI_MONTHLY_BUDGET = "200";
+  // These tests cover the WP10 Google Shopping discovery; the WP11 search discovery has its own tests.
+  process.env.LIVE_DISCOVERY = "serpapi";
 });
 afterEach(() => {
   setSerpTransport(null);

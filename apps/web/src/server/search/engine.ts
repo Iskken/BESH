@@ -1,6 +1,7 @@
 import { canonicalizeUrl } from "@lurk/shared";
 import { logEvent } from "../log";
 import { fetchProductPage, isNeverFetchHost } from "../live/fetch";
+import type { ExtractedProduct } from "@lurk/shared";
 import { matchProducts, productKey, sameFamily, type ProductIdentity } from "../live/identity";
 import { hostOf } from "../live/store";
 import { findCandidates } from "./finder";
@@ -73,7 +74,13 @@ const checks = (list: { requirement: string; value: RequirementCheck }[], wanted
 /** One-sentence reason from the search model, with anything that looks like a price removed. */
 const cleanReason = (r: string) => r.replace(/\d[\d\s.,]*\s?(ft|huf|forint|€|eur)\b/gi, "").replace(/\s+/g, " ").trim().slice(0, 240);
 
-export async function searchProducts(input: SearchSpecInput, opts: { deadlineMs?: number } = {}): Promise<SearchRun> {
+export interface SearchOptions {
+  deadlineMs?: number;
+  /** Called for every result whose store page was read, with the full page data (to save it as an offer). */
+  onPage?: (result: SearchResult, page: ExtractedProduct) => void;
+}
+
+export async function searchProducts(input: SearchSpecInput, opts: SearchOptions = {}): Promise<SearchRun> {
   const started = Date.now();
   const deadline = opts.deadlineMs ?? started + 75_000;
   const spec = SearchSpec.parse(input);
@@ -111,6 +118,7 @@ export async function searchProducts(input: SearchSpecInput, opts: { deadlineMs?
   }
 
   const results: SearchResult[] = [];
+  const pages = new Map<string, ExtractedProduct>();
   const seenFinal = new Set<string>();
   let i = 0;
   await Promise.all(
@@ -175,7 +183,8 @@ export async function searchProducts(input: SearchSpecInput, opts: { deadlineMs?
         else if (p?.price != null && spec.price.maxVsAnchor != null && spec.anchor.price && p.price > spec.anchor.price * spec.price.maxVsAnchor) drop("price", item);
         else if (spec.inStockOnly && p?.availability === "out_of_stock") drop("stock", item);
         else if (Object.values(must).includes("no")) drop("requirement", item);
-        else
+        else {
+          if (p) pages.set(finalUrl, p);
           results.push({
             inScope,
             url: finalUrl,
@@ -193,6 +202,7 @@ export async function searchProducts(input: SearchSpecInput, opts: { deadlineMs?
             reasons,
             unknowns,
           });
+        }
       }
     }),
   );
@@ -202,6 +212,10 @@ export async function searchProducts(input: SearchSpecInput, opts: { deadlineMs?
     results: results.slice(0, spec.limit),
     stats: { searchQueries: found.queries, candidates: found.candidates.length, verified: results.filter((r) => r.verified).length, dropped, droppedItems, ms: Date.now() - started },
   };
+  for (const r of run.results) {
+    const page = pages.get(r.url);
+    if (page) opts.onPage?.(r, page);
+  }
   const { droppedItems: _items, ...counts } = run.stats;
   logEvent("search.done", { anchor: spec.anchor.title.slice(0, 80), scope: spec.scope, rankBy: spec.rankBy, ...counts, returned: run.results.length, inScope: run.results.filter((r) => r.inScope).length });
   return run;
