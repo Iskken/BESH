@@ -1,6 +1,7 @@
+import type { ProductDetails } from "@lurk/shared";
 import type { RawPageData } from "./page-extract";
 
-export type FieldSource = "json_ld" | "og" | "document" | "manual";
+export type FieldSource = "json_ld" | "og" | "dom" | "document" | "manual";
 
 export interface ExtractedProduct {
   url: string;
@@ -13,6 +14,8 @@ export interface ExtractedProduct {
   imageUrl: string | null;
   price: number | null; // integer, in `currency`
   currency: string | null;
+  /** Basic facts from the page. Untrusted retailer text: displayed as plain text, never sent to the LLM. */
+  details: ProductDetails;
   extraction: Record<string, FieldSource>;
 }
 
@@ -30,10 +33,92 @@ function nameOf(v: unknown): string | null {
   return str(v);
 }
 
-function imageOf(v: unknown): string | null {
-  if (Array.isArray(v)) return imageOf(v[0]);
-  if (v && typeof v === "object") return str((v as Node).url) ?? str((v as Node).contentUrl);
-  return str(v);
+function imagesOf(v: unknown): string[] {
+  if (Array.isArray(v)) return v.flatMap(imagesOf);
+  if (v && typeof v === "object") {
+    const u = str((v as Node).url) ?? str((v as Node).contentUrl);
+    return u ? [u] : [];
+  }
+  const u = str(v);
+  return u ? [u] : [];
+}
+
+/** Resolve against the page URL; keep only http(s). */
+export function absoluteUrl(u: string, base: string): string | null {
+  try {
+    const href = new URL(u.trim(), base).href;
+    return /^https?:/.test(href) ? href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Strip tags and entities-lite, collapse whitespace, cut on a word boundary. */
+export function cleanText(v: unknown, max = 600): string | null {
+  const s = str(v);
+  if (!s) return null;
+  const t = s
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!t) return null;
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 40))}…`;
+}
+
+export function availabilityOf(v: unknown): ProductDetails["availability"] {
+  const s = str(v)?.toLowerCase().replace(/^https?:\/\/schema\.org\//, "").replace(/[\s_-]/g, "");
+  if (!s) return null;
+  if (["instock", "onlineonly"].includes(s)) return "in_stock";
+  if (["outofstock", "soldout", "discontinued", "oos"].includes(s)) return "out_of_stock";
+  if (["preorder", "presale", "backorder"].includes(s)) return "preorder";
+  if (["limitedavailability", "instoreonly"].includes(s)) return "limited";
+  return null;
+}
+
+function ratingOf(product: Node): { rating: number | null; reviewCount: number | null } {
+  const r = product.aggregateRating as Node | undefined;
+  if (!r || typeof r !== "object") return { rating: null, reviewCount: null };
+  const value = Number(str(r.ratingValue)?.replace(",", "."));
+  const best = Number(str(r.bestRating)?.replace(",", ".") ?? 5) || 5;
+  const count = Number(str(r.reviewCount) ?? str(r.ratingCount));
+  const rating = Number.isFinite(value) && value > 0 ? Math.round(Math.min(5, (value / best) * 5) * 10) / 10 : null;
+  return { rating, reviewCount: Number.isInteger(count) && count >= 0 ? count : null };
+}
+
+function breadcrumbsFromLd(blocks: string[]): string[] {
+  for (const b of blocks) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(b);
+    } catch {
+      continue;
+    }
+    const list = flatten(parsed).find((n) => n["@type"] === "BreadcrumbList");
+    const items = list?.itemListElement;
+    if (Array.isArray(items)) {
+      return items
+        .map((i) => (i && typeof i === "object" ? (str((i as Node).name) ?? nameOf((i as Node).item)) : null))
+        .filter((x): x is string => !!x);
+    }
+  }
+  return [];
+}
+
+/** "Home › Tools › Screwdrivers › This product" → "Tools › Screwdrivers". */
+export function categoryFrom(crumbs: string[], title: string): string | null {
+  const t = title.toLowerCase();
+  const kept = crumbs
+    .map((c) => c.trim())
+    .filter((c) => c && !/^(home|főoldal|kezdőlap|start|shop)$/i.test(c) && c.toLowerCase() !== t && !t.startsWith(c.toLowerCase()));
+  return kept.length ? kept.slice(-3).join(" › ") : null;
 }
 
 function isProduct(n: Node): boolean {
@@ -137,6 +222,7 @@ export function parseProduct(raw: RawPageData, canonicalize: (u: string) => stri
     imageUrl: null,
     price: null,
     currency: null,
+    details: {},
     extraction,
   };
   const set = <K extends keyof ExtractedProduct>(k: K, v: ExtractedProduct[K] | null, src: FieldSource) => {
@@ -145,13 +231,16 @@ export function parseProduct(raw: RawPageData, canonicalize: (u: string) => stri
     extraction[k] = src;
   };
 
+  const images: string[] = [];
   const p = findJsonLdProduct(raw.ldJson);
   if (p) {
     set("title", str(p.name), "json_ld");
     set("brand", nameOf(p.brand), "json_ld");
     set("model", str(p.mpn) ?? nameOf(p.model), "json_ld");
     set("gtin", str(p.gtin13) ?? str(p.gtin) ?? str(p.gtin12) ?? str(p.gtin14) ?? str(p.gtin8), "json_ld");
-    set("imageUrl", imageOf(p.image), "json_ld");
+    const ldImages = imagesOf(p.image);
+    set("imageUrl", ldImages[0] ?? null, "json_ld");
+    images.push(...ldImages);
     const o = offerOf(p);
     set("price", o.price, "json_ld");
     if (o.price != null) set("currency", o.currency, "json_ld");
@@ -159,16 +248,52 @@ export function parseProduct(raw: RawPageData, canonicalize: (u: string) => stri
 
   const m = raw.meta;
   set("title", str(m["og:title"]), "og");
-  set("imageUrl", str(m["og:image"]), "og");
+  const metaImage = str(m["og:image"]) ?? str(m["og:image:url"]) ?? str(m["og:image:secure_url"]) ?? str(m["twitter:image"]) ?? str(m["image"]);
+  set("imageUrl", metaImage, "og");
+  if (metaImage) images.push(metaImage);
   const ogPrice = parsePrice(m["product:price:amount"] ?? m["og:price:amount"]);
   set("price", ogPrice, "og");
   if (ogPrice != null) set("currency", str(m["product:price:currency"] ?? m["og:price:currency"]), "og");
   set("brand", str(m["product:brand"]), "og");
 
+  set("title", str(raw.h1), "dom");
+  set("imageUrl", raw.domImages?.[0] ?? null, "dom");
+  images.push(...(raw.domImages ?? []));
   set("title", str(raw.documentTitle), "document");
   if (!out.title) {
     out.title = out.retailer;
     extraction.title = "document";
   }
+
+  // Images: absolute, de-duplicated, product photo first.
+  if (out.imageUrl) out.imageUrl = absoluteUrl(out.imageUrl, url);
+  const gallery: string[] = [];
+  for (const u of [out.imageUrl, ...images]) {
+    const a = u ? absoluteUrl(u, url) : null;
+    if (a && !gallery.includes(a)) gallery.push(a);
+  }
+  if (!out.imageUrl && gallery[0]) out.imageUrl = gallery[0];
+
+  const d: ProductDetails = {};
+  const description = cleanText(p?.description) ?? cleanText(m["og:description"]) ?? cleanText(m["description"]);
+  if (description) d.description = description;
+  const crumbs = breadcrumbsFromLd(raw.ldJson);
+  const category = cleanText(p?.category, 200) ?? categoryFrom(crumbs.length ? crumbs : (raw.breadcrumbs ?? []), out.title);
+  if (category) d.category = category;
+  const sku = cleanText(p?.sku, 100) ?? cleanText(m["product:retailer_item_id"], 100);
+  if (sku) d.sku = sku;
+  const color = cleanText(p?.color, 100) ?? cleanText(m["product:color"], 100);
+  if (color) d.color = color;
+  const offers = p?.offers;
+  const firstOffer = (Array.isArray(offers) ? offers[0] : offers) as Node | undefined;
+  const availability = availabilityOf(firstOffer?.availability) ?? availabilityOf(m["product:availability"] ?? m["og:availability"]);
+  if (availability) d.availability = availability;
+  if (p) {
+    const { rating, reviewCount } = ratingOf(p);
+    if (rating != null) d.rating = rating;
+    if (reviewCount != null) d.reviewCount = reviewCount;
+  }
+  if (gallery.length) d.images = gallery.slice(0, 6);
+  out.details = d;
   return out;
 }

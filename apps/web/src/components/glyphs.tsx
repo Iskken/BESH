@@ -58,7 +58,12 @@ export function ProductTile({ imageUrl, kind, size = 72 }: { imageUrl: string | 
       className={`relative grid shrink-0 place-items-center overflow-hidden rounded-[18px] bg-gradient-to-br ${tint} shadow-[inset_0_1px_0_rgb(255_255_255/0.7),inset_0_0_0_1px_rgb(255_255_255/0.25)]`}
       style={{ width: size, height: size }}
     >
-      {imageUrl ? <img src={imageUrl} alt="" className="h-full w-full object-cover" /> : <Glyph kind={kind} size={Math.round(size * 0.46)} />}
+      <Glyph kind={kind} size={Math.round(size * 0.46)} />
+      {imageUrl && (
+        // Shop-hosted photo. It sits over the glyph, so if the shop blocks hotlinking the glyph shows instead
+        // (a broken <img> with empty alt paints nothing). No referrer: shops often block foreign referrers.
+        <img src={imageUrl} alt="" referrerPolicy="no-referrer" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain p-[8%]" />
+      )}
     </div>
   );
 }

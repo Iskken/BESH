@@ -68,6 +68,7 @@ export function createCapture(input: CaptureInput): CaptureResult {
         price,
         currency: price != null ? "HUF" : currency,
         rawComment: input.comment?.trim() || null,
+        details: input.details ?? null,
         extraction: input.extraction ?? {},
         idempotencyKey: input.idempotencyKey,
         createdAt: now,

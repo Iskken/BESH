@@ -7,6 +7,7 @@ import { Chip, RecChip, SourceBadges, StateChip } from "@/components/badges";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { day, money, observed, tagLabel } from "@/components/format";
 import { ProductTile } from "@/components/glyphs";
+import { ProductAbout, ProductFacts } from "@/components/product-facts";
 import { ClarifyForm, CommentEditor, MissionActions, OfferActions, RequirementsEditor, ShowAlternatives } from "@/components/mission-controls";
 
 export const dynamic = "force-dynamic";
@@ -189,7 +190,7 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
       </Link>
 
       <section className="glass flex flex-col gap-5 p-5 sm:flex-row sm:p-6">
-        <ProductTile imageUrl={d.capture.imageUrl} kind={guessCategory(d.capture.title)} size={96} />
+        <ProductTile imageUrl={d.capture.imageUrl} kind={guessCategory(d.capture.title)} size={128} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-1.5">
             <StateChip state={m.state} researchStatus={m.researchStatus} />
@@ -202,6 +203,7 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
               Original page
             </a>
           </p>
+          <ProductFacts c={d.capture} />
           {d.capture.rawComment ? (
             <blockquote className="mt-3 whitespace-pre-line text-[17px] leading-snug">“{d.capture.rawComment}”</blockquote>
           ) : (
@@ -212,6 +214,7 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
               <CommentEditor id={m.id} revision={m.revision} comment={d.capture.rawComment} mode={d.intent?.mode ?? null} />
             </div>
           )}
+          <ProductAbout c={d.capture} />
         </div>
       </section>
 

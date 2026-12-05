@@ -1,4 +1,5 @@
 import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import type { ProductDetails } from "@lurk/shared";
 
 /** Tables per architecture §4.2. Extra columns are marked "(added)". */
 
@@ -14,6 +15,8 @@ export const captures = sqliteTable("captures", {
   price: integer("price"),
   currency: text("currency"),
   rawComment: text("raw_comment"),
+  /** ProductDetails read from the page (added). Untrusted retailer text: display only, never sent to the LLM. */
+  details: text("details", { mode: "json" }).$type<ProductDetails>(),
   extraction: text("extraction", { mode: "json" }).$type<Record<string, string>>().notNull(),
   idempotencyKey: text("idempotency_key").notNull().unique(),
   createdAt: text("created_at").notNull(),

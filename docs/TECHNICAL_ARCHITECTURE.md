@@ -167,7 +167,7 @@ erDiagram
 
 | Table | Key columns |
 |---|---|
-| `captures` | `id`, `url`, `canonical_url`, `title`, `brand`, `model`, `gtin`, `image_url`, `price` (int, nullable), `currency`, `raw_comment` (nullable), `extraction` (JSON: which fields came from JSON-LD / og / manual), `idempotency_key` (unique), `created_at` |
+| `captures` | `id`, `url`, `canonical_url`, `title`, `brand`, `model`, `gtin`, `image_url`, `price` (int, nullable), `currency`, `raw_comment` (nullable), `details` (JSON, nullable, added: description, category, SKU, colour, availability, rating, review count, photo URLs read from the page; untrusted retailer text, display only, never sent to the LLM), `extraction` (JSON: which fields came from JSON-LD / og / DOM / manual), `idempotency_key` (unique), `created_at` |
 | `missions` | `id`, `capture_id`, `state` (`active` \| `needs_input` \| `paused` \| `done`), `research_status` (`idle` \| `researching` \| `ready` \| `failed`), `revision` (int), `intent` (JSON, §4.3), `priority` (int, nullable), `resolution` (nullable: `bought` \| `skipped` \| `merged` \| `not_needed`), `paid_amount` (nullable), `created_at`, `updated_at` |
 | `requirements` | `id`, `mission_id`, `key`, `value`, `hard` (bool), `source` (`stated` \| `inferred` \| `user_corrected`), `confidence` (0–1) |
 | `offers` | `id`, `title`, `brand`, `model`, `gtin`, `category`, `capabilities` (JSON string array), `specs` (JSON), `retailer`, `url`, `condition`, `source` (`manual_snapshot` \| `simulated`) |
@@ -487,7 +487,7 @@ All routes are under `/api`, JSON in and out, errors as `{ error: { code, messag
 
 | Method & route | Body / query | Returns |
 |---|---|---|
-| `POST /api/captures` | `{ url, title, brand?, model?, gtin?, imageUrl?, price?, currency?, comment?, extraction, idempotencyKey }` | `201 { missionId, captureId, warnings[] }` (or `200` with existing IDs on a repeat key) |
+| `POST /api/captures` | `{ url, title, brand?, model?, gtin?, imageUrl?, price?, currency?, comment?, details?, extraction, idempotencyKey }` | `201 { missionId, captureId, warnings[] }` (or `200` with existing IDs on a repeat key) |
 | `GET /api/missions` | `?state=` | `{ missions: MissionSummary[], headline: MoneyHeadline }` |
 | `GET /api/missions/:id` | — | `{ mission, capture, intent, requirements, recommendation, exactOffers[], alternatives[], feedback[] }` |
 | `PATCH /api/missions/:id` | `{ revision, comment?, requirements?, mode? }` | `200 { mission }` and bumps revision + re-runs pipeline; `409` on stale revision |

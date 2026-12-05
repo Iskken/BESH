@@ -5,8 +5,24 @@ import type { OfferSource } from "./offer";
 
 // ---------- Request bodies (architecture §8) ----------
 
-export const ExtractionSource = z.enum(["json_ld", "og", "document", "manual"]);
+export const ExtractionSource = z.enum(["json_ld", "og", "dom", "document", "manual"]);
 export type ExtractionSource = z.infer<typeof ExtractionSource>;
+
+/**
+ * Basic facts read from the product page at capture time. Retailer text: untrusted, shown to the user
+ * as plain text only, never sent to the LLM.
+ */
+export const ProductDetails = z.object({
+  description: z.string().max(600).nullish(),
+  category: z.string().max(200).nullish(),
+  sku: z.string().max(100).nullish(),
+  color: z.string().max(100).nullish(),
+  availability: z.enum(["in_stock", "out_of_stock", "preorder", "limited"]).nullish(),
+  rating: z.number().min(0).max(5).nullish(),
+  reviewCount: z.number().int().nonnegative().nullish(),
+  images: z.array(z.string().url().max(2000)).max(6).optional(),
+});
+export type ProductDetails = z.infer<typeof ProductDetails>;
 
 export const CaptureInput = z.object({
   url: z.string().url(),
@@ -18,6 +34,7 @@ export const CaptureInput = z.object({
   price: z.number().int().nonnegative().nullish(),
   currency: z.string().max(8).nullish(),
   comment: z.string().max(1000).nullish(),
+  details: ProductDetails.nullish(),
   extraction: z.record(z.string(), ExtractionSource).default({}),
   idempotencyKey: z.string().min(8).max(200),
 });
@@ -140,6 +157,7 @@ export interface CaptureView {
   gtin: string | null;
   imageUrl: string | null;
   price: Money | null;
+  details: ProductDetails | null;
   rawComment: string | null;
   createdAt: string;
 }

@@ -194,3 +194,10 @@ mission → exactly one "Price drop" notification in the bell.
 - Placeholder disclosure stays loud on purpose: a solid red strip and solid red "PLACEHOLDER DATA" badges, the same in both themes, never glass.
 - Product tiles use simple SF-style stroke glyphs per category (screwdriver, drill, toolbox) when a capture has no image. No emoji.
 - Extension now ships icons (16/32/48/128, rendered from one SVG-style mark) and has glass states for loading, preview, saving, saved, error and non-product pages.
+
+## Capture: richer product info and photo
+
+- The extension now also reads a short description, category (from breadcrumbs), SKU, colour, stock status and rating, and finds the product photo even without JSON-LD/og tags (largest visible image, lazy-load `data-src`/`srcset`, `link[rel=image_src]`; logos and SVGs skipped; relative URLs resolved). Title falls back to the page's `<h1>` before `document.title`.
+- Stored in a new nullable `captures.details` JSON column (migration `0001_capture_details`). Shown in the popup preview and on the mission page ("About this product · from the shop page").
+- This is retailer text, so it is untrusted: rendered as plain text only and never passed to any LLM prompt (prompts take an explicit field list: title, brand, model, host).
+- Shop photos are hotlinked with `referrerPolicy="no-referrer"`; if a shop blocks that, the category glyph shows instead.

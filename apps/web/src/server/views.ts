@@ -34,6 +34,7 @@ export function toCaptureView(c: CaptureRow): CaptureView {
     gtin: c.gtin,
     imageUrl: c.imageUrl,
     price: c.price == null ? null : huf(c.price),
+    details: c.details ?? null,
     rawComment: c.rawComment,
     createdAt: c.createdAt,
   };

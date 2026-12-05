@@ -34,6 +34,24 @@ function priceLabel(p: ExtractedProduct): string {
   return `${p.price} ${p.currency}`;
 }
 
+const AVAILABILITY: Record<string, [string, string]> = {
+  in_stock: ["In stock", "green"],
+  out_of_stock: ["Out of stock", "red"],
+  preorder: ["Pre-order", "orange"],
+  limited: ["Limited stock", "orange"],
+};
+
+/** Small facts shown under the product, all read from the page. Plain text only (textContent). */
+function productFacts(p: ExtractedProduct): [string, string][] {
+  const d = p.details;
+  const out: [string, string][] = [];
+  if (d.availability) out.push(AVAILABILITY[d.availability]);
+  if (d.rating != null) out.push([`★ ${d.rating.toFixed(1)}${d.reviewCount ? ` (${d.reviewCount})` : ""}`, ""]);
+  if (p.brand) out.push([p.brand, ""]);
+  if (d.category) out.push([d.category.split(" › ").pop()!, ""]);
+  return out.slice(0, 4);
+}
+
 async function render(p: ExtractedProduct) {
   const stored = await chrome.storage.local.get(draftKey(p));
   const draft = (stored[draftKey(p)] as string | undefined) ?? "";
@@ -48,14 +66,24 @@ async function render(p: ExtractedProduct) {
     void chrome.storage.local.set({ [draftKey(p)]: comment.value });
   });
 
+  // Product photo: try each candidate in turn; the one that loads is what we save.
   const thumb = el("div", { className: "thumb" });
-  if (p.imageUrl) {
-    const img = el("img", { src: p.imageUrl, alt: "" });
-    img.addEventListener("error", () => img.remove());
-    thumb.append(img);
-  } else {
-    thumb.innerHTML = TAG_ICON;
-  }
+  const candidates = [...new Set([p.imageUrl, ...(p.details.images ?? [])].filter((u): u is string => !!u))];
+  let imageUrl: string | null = null;
+  const tryImage = (i: number) => {
+    if (i >= candidates.length) {
+      imageUrl = null;
+      thumb.innerHTML = TAG_ICON;
+      return;
+    }
+    const img = el("img", { src: candidates[i], alt: "", referrerPolicy: "no-referrer" });
+    img.addEventListener("load", () => (imageUrl = candidates[i]));
+    img.addEventListener("error", () => tryImage(i + 1));
+    thumb.replaceChildren(img);
+  };
+  tryImage(0);
+
+  const facts = productFacts(p);
   const price = p.price == null ? el("span", { textContent: "Price not found" }) : el("b", { textContent: priceLabel(p) });
   const productCard = el(
     "section",
@@ -66,6 +94,7 @@ async function render(p: ExtractedProduct) {
       thumb,
       el("div", {}, el("p", { className: "title", textContent: p.title }), el("p", { className: "meta" }, price, ` · ${p.retailer}`)),
     ),
+    ...(facts.length ? [el("div", { className: "facts" }, ...facts.map(([text, tone]) => el("span", { className: `fact ${tone}`, textContent: text })))] : []),
     ...(p.extraction.title === "document"
       ? [el("label", { textContent: "Product name" }), titleInput, el("p", { className: "hint", textContent: "We couldn't read product details here, so check the name." })]
       : []),
@@ -99,7 +128,8 @@ async function render(p: ExtractedProduct) {
       brand: p.brand,
       model: p.model,
       gtin: p.gtin,
-      imageUrl: p.imageUrl,
+      imageUrl: imageUrl ?? p.imageUrl,
+      details: p.details,
       price: p.price ?? manualPrice,
       currency: p.price != null ? p.currency : manualPrice != null ? "HUF" : null,
       comment: comment.value.trim() || null,
