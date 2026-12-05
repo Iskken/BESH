@@ -8,6 +8,7 @@ import { setDataForSeoTransport } from "../live/dataforseo";
 import { searchPlanPrompt, fakeSearchPlan, type SearchPlanOutput } from "../llm/prompts/agent-search-plan";
 import { discover, liveProvider, trackedCandidates } from "../providers/live";
 import { setQueryStagger } from "./finder";
+import { loadSearchOutcomes } from "./discover";
 
 /** Saved store pages (5 Dec 2026) behind a fake network; Google results and the agent's plan are faked. */
 const page = (f: string) => fs.readFileSync(path.join(__dirname, "..", "live", "__fixtures__", f), "utf8");
@@ -89,6 +90,28 @@ describe("discovery with the product search (on save)", () => {
     const tracked = await trackedCandidates(r.missionId);
     // The Venu 3 page that came back for the Venu 3S query is "not this model" there: not tracked as an alternative.
     expect(tracked.map((o) => [o.retailer, o.matchConfidence])).toEqual([["notebook.hu", null]]);
+  });
+
+  it("records what the search came to, so the item page can say it: found / nothing / failed", async () => {
+    world((q) => (q.includes("fekete") ? [{ url: KONZOL, title: "Garmin Venu 3 okosóra - Fekete" }] : []));
+    agentPlans({ sameProductQueries: ["Garmin Venu 3 fekete"] });
+    const found = await saveFromAlza("a");
+    await discover(found.missionId, { deadlineMs: Date.now() + 60_000 });
+    expect((await loadSearchOutcomes([found.missionId])).get(found.missionId)).toMatchObject({ status: "found", sameStores: 1, alternatives: 0, pagesChecked: 1, problems: [] });
+
+    world(() => [{ url: "https://www.example-shop.hu/blog/venu-3-teszt", title: "Garmin Venu 3 teszt" }]);
+    agentPlans({ sameProductQueries: ["Garmin Venu 3 teszt"] });
+    const nothing = await saveFromAlza("b");
+    await discover(nothing.missionId, { deadlineMs: Date.now() + 60_000 });
+    expect((await loadSearchOutcomes([nothing.missionId])).get(nothing.missionId)).toMatchObject({ status: "nothing", pagesChecked: 1 });
+
+    setDataForSeoTransport(async () => {
+      throw new Error("DataForSEO 40200: Payment required");
+    });
+    agentPlans({ sameProductQueries: ["Garmin Venu 3 failing query"] });
+    const failed = await saveFromAlza("c");
+    await expect(discover(failed.missionId, { deadlineMs: Date.now() + 60_000 })).rejects.toThrow("40200");
+    expect((await loadSearchOutcomes([failed.missionId])).get(failed.missionId)).toMatchObject({ status: "failed", problems: ["search_errors"], detail: expect.stringContaining("40200") });
   });
 
   it("a pipeline run that starts while the item is being searched waits for the search (user edited the item)", async () => {

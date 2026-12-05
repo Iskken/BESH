@@ -1,5 +1,10 @@
 import { z } from "zod";
+import { after } from "next/server";
+import { and, eq } from "drizzle-orm";
 import { handle, json, parseBody, preflight, HttpError } from "@/server/api/http";
+import { getDb, schema } from "@/server/db";
+import { nowIso } from "@/server/ids";
+import { runMission } from "@/server/pipeline/mission";
 import { currentUserId } from "@/server/user";
 import { applyUiAction, uiState } from "@/server/ui/feed";
 
@@ -17,6 +22,8 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("deadline"), id: z.string(), deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }),
   z.object({ action: z.literal("meta"), id: z.string(), targetPrice: z.number().int().nonnegative().nullish(), occasion: z.string().max(100).nullish() }),
   z.object({ action: z.literal("order"), ids: z.array(z.string()).max(500) }),
+  /** Search the stores again (fresh), or rebuild the item's page from what was already found. */
+  z.object({ action: z.literal("research"), id: z.string(), fresh: z.boolean() }),
   z.object({
     action: z.literal("profile"),
     patch: z.object({
@@ -36,6 +43,18 @@ const Action = z.discriminatedUnion("action", [
 export const POST = handle(async (req: Request) => {
   const a = await parseBody(req, Action);
   const userId = await currentUserId();
+  if (a.action === "research") {
+    const db = await getDb();
+    const [m] = await db.select().from(schema.missions).where(and(eq(schema.missions.id, a.id), eq(schema.missions.userId, userId))).limit(1);
+    if (!m) throw new HttpError(404, "not_found", "Item not found");
+    // Shown as "searching" right away; a fresh search clears the claim so discovery runs again.
+    await db
+      .update(schema.missions)
+      .set({ researchStatus: "researching", updatedAt: nowIso(), ...(a.fresh ? { liveSearchedAt: null } : {}) })
+      .where(eq(schema.missions.id, m.id));
+    after(() => runMission(m.id, m.revision));
+    return json(await uiState(userId), { req });
+  }
   try {
     await applyUiAction(userId, a);
   } catch (e) {

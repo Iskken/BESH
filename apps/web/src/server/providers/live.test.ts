@@ -25,6 +25,7 @@ beforeEach(async () => {
 afterEach(() => {
   setSerpTransport(null);
   setFetchDeps(null);
+  delete process.env.LIVE_DISCOVERY;
 });
 
 describe("SerpApi mapping", () => {

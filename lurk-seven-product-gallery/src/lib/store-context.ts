@@ -23,6 +23,8 @@ export interface Store {
   /** Move an item to another section (priority, deals, later, upcoming). */
   moveToSection: (id: string, section: "priority" | "deals" | "later" | "upcoming") => void;
   updateProfile: (patch: Partial<Profile>) => void;
+  /** Search the stores again (fresh), or rebuild the item's page from what was already found. */
+  research: (id: string, fresh: boolean) => void;
   addOpen: boolean;
   addMode: AddMode;
   openAdd: (mode?: AddMode) => void;

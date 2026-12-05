@@ -10,7 +10,7 @@ import { productStores, searchShopping, searchStoreSites, SerpBudgetExceeded, ty
 import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
 import { shouldFetchStore, SUPPORTED_STORES, supportedStore, supportedStoreByName } from "../live/stores";
 import { loadOffers } from "./fixture";
-import { discoverWithSearch } from "../search/discover";
+import { discoverWithSearch, saveSearchOutcome } from "../search/discover";
 import { DataForSeoBudgetExceeded } from "../live/dataforseo";
 import type { OfferProvider, OfferQuery, OfferWithLatestObservation } from "./types";
 
@@ -119,7 +119,10 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
       const r = await run;
       Object.assign(sum, { searched: true, exact: r.exact, alternatives: r.alternatives, newStores: r.newStores });
     } catch (e) {
-      if (e instanceof DataForSeoBudgetExceeded) sum.budgetExceeded = true;
+      // Tell the item page the search failed (and why) instead of quietly showing nothing.
+      const budget = e instanceof DataForSeoBudgetExceeded;
+      await saveSearchOutcome(missionId, { status: "failed", sameStores: 0, alternatives: 0, pagesChecked: 0, problems: [budget ? "budget" : "search_errors"], detail: (e as Error).message.slice(0, 160) }).catch(() => undefined);
+      if (budget) sum.budgetExceeded = true;
       else throw e;
     } finally {
       inFlight.delete(missionId);

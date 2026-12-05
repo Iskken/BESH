@@ -44,11 +44,14 @@ beforeEach(async () => {
     }) as typeof fetch,
   });
   setSerpTransport(async () => ({ shopping_results: [] }));
+  // These tests cover the WP10 jobs with Google Shopping discovery; the WP11 search has its own tests.
+  process.env.LIVE_DISCOVERY = "serpapi";
 });
 afterEach(() => {
   setFetchDeps(null);
   setSerpTransport(null);
   delete process.env.OFFER_PROVIDER;
+  delete process.env.LIVE_DISCOVERY;
 });
 
 /** A saved watch (original page, 150 000 Ft) plus one other store tracked as the same product (GTIN). */

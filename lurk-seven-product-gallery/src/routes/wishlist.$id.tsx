@@ -1,12 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, Sparkles, Star } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/lurk/AppShell";
 import { PriceChart } from "@/components/lurk/PriceChart";
 import { ProductImage } from "@/components/lurk/ProductImage";
-import { SearchFailed, SearchProgress, SearchSkeletons } from "@/components/lurk/SearchProgress";
+import {
+  SearchOutcomeNote,
+  SearchProgress,
+  SearchRebuilding,
+  SearchSkeletons,
+} from "@/components/lurk/SearchProgress";
 import { StatusLine } from "@/components/lurk/StatusLine";
 import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
@@ -34,9 +39,25 @@ export const Route = createFileRoute("/wishlist/$id")({
 
 function ProductDetails() {
   const { id } = Route.useParams();
-  const { items, updateItem, replaceItem } = useStore();
+  const { items, updateItem, replaceItem, research } = useStore();
   const item = items.find((i) => i.id === id);
   const [shot, setShot] = useState(0);
+  // The saved listing is always in `offers`: results are other stores or alternatives.
+  const hasResults = !!item && (item.offers.length > 1 || item.alternatives.length > 0);
+  // Results were saved but the page was built before they arrived: rebuild it once, by itself.
+  const outcome = item?.search?.outcome;
+  const needsRebuild =
+    item?.search?.state === "ready" &&
+    outcome?.status === "found" &&
+    outcome.sameStores + outcome.alternatives > 0 &&
+    !hasResults;
+  const rebuilt = useRef(false);
+  useEffect(() => {
+    if (needsRebuild && !rebuilt.current) {
+      rebuilt.current = true;
+      research(id, false);
+    }
+  }, [needsRebuild, id, research]);
 
   if (!item) {
     return (
@@ -57,7 +78,7 @@ function ProductDetails() {
   const photos = item.image ? [item.image] : [];
   const best = item.offers[0];
   const searching = item.search?.state === "searching";
-  const nothingYet = item.offers.length === 0 && item.alternatives.length === 0;
+  const nothingYet = !hasResults;
 
   return (
     <AppShell>
@@ -269,6 +290,16 @@ function ProductDetails() {
 
         {searching && nothingYet ? <SearchSkeletons /> : null}
 
+        {!searching && needsRebuild ? <SearchRebuilding className="md:col-span-2" /> : null}
+        {!searching && !needsRebuild && item.search ? (
+          <SearchOutcomeNote
+            search={item.search}
+            hasResults={hasResults}
+            onRetry={() => research(item.id, true)}
+            className="md:col-span-2"
+          />
+        ) : null}
+
         {item.offers.length > 0 ? (
           <section id="offers" className="scroll-mt-28 rounded-[2rem] bg-surface p-7 shadow-soft">
             <h2 className="text-xl font-bold tracking-tight">Best offers</h2>
@@ -345,11 +376,7 @@ function ProductDetails() {
           </section>
         ) : null}
 
-        {!searching && nothingYet && item.search?.state === "failed" ? (
-          <SearchFailed className="md:col-span-2" />
-        ) : null}
-
-        {!searching && item.offers.length === 0 && item.search?.state !== "failed" ? (
+        {!searching && item.offers.length === 0 && !outcome && item.search?.state !== "failed" ? (
           <p className="rounded-[2rem] bg-surface p-7 text-muted-foreground shadow-soft md:col-span-2">
             Offers, alternatives and price history will show up here once price tracking is
             connected.

@@ -3,6 +3,7 @@ import { format, huf } from "@lurk/shared";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 import { loadContext, cheapestSame, savedOffer, type Bucket, type WishItem } from "../agent/context";
+import { loadSearchOutcomes, type SearchOutcome } from "../search/discover";
 
 export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", deals: "Good deals", later: "For later", upcoming: "Upcoming", unsorted: "Unsorted" };
 
@@ -45,18 +46,20 @@ export interface UiSearch {
   startedAt: string | null;
   /** The agent has read the user's note (intent) for this search. */
   understood: boolean;
+  /** What the last finished search found, or why it failed. */
+  outcome: SearchOutcome | null;
 }
 
 /** A search that hasn't finished in this long has died with its process: don't spin forever. */
 const SEARCH_STALE_MS = 8 * 60 * 1000;
 
-export function searchStatus(m: { researchStatus: string; updatedAt: string; intent: unknown } | undefined, nowMs = Date.now()): UiSearch {
-  if (!m) return { state: "idle", startedAt: null, understood: false };
+export function searchStatus(m: { researchStatus: string; updatedAt: string; intent: unknown } | undefined, outcome: SearchOutcome | null = null, nowMs = Date.now()): UiSearch {
+  if (!m) return { state: "idle", startedAt: null, understood: false, outcome };
   const understood = m.intent != null;
   if (m.researchStatus === "researching") {
-    return nowMs - Date.parse(m.updatedAt) < SEARCH_STALE_MS ? { state: "searching", startedAt: m.updatedAt, understood } : { state: "failed", startedAt: null, understood };
+    return nowMs - Date.parse(m.updatedAt) < SEARCH_STALE_MS ? { state: "searching", startedAt: m.updatedAt, understood, outcome } : { state: "failed", startedAt: null, understood, outcome };
   }
-  return { state: m.researchStatus === "ready" ? "ready" : m.researchStatus === "failed" ? "failed" : "idle", startedAt: null, understood };
+  return { state: m.researchStatus === "ready" ? "ready" : m.researchStatus === "failed" ? "failed" : "idle", startedAt: null, understood, outcome };
 }
 
 export interface UiProfile {
@@ -198,10 +201,11 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
   const capOf = (missionId: string) => captures.find((c) => c.id === missions.find((m) => m.id === missionId)?.captureId);
   const metas = await getSetting<Record<string, Meta>>(`ui_meta:${userId}`, {});
   const order = await getSetting<string[]>(`ui_order:${userId}`, []);
+  const outcomes = await loadSearchOutcomes(ids);
 
   let items = ctx.items.map((i) => {
     const c = capOf(i.missionId);
-    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null, searchStatus(missions.find((m) => m.id === i.missionId)));
+    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null, searchStatus(missions.find((m) => m.id === i.missionId), outcomes.get(i.missionId) ?? null));
   });
   // The user's own order wins; new items go on top.
   const pos = new Map(order.map((id, n) => [id, n]));

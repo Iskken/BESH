@@ -220,6 +220,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [sendLater],
   );
 
+  const research = useCallback(
+    (id: string, fresh: boolean) => {
+      // Show the loading state at once; the server answers with the fresh state.
+      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, search: { state: "searching", startedAt: new Date().toISOString(), understood: false, outcome: i.search?.outcome ?? null } } : i)));
+      void send({ action: "research", id, fresh });
+    },
+    [send],
+  );
+
   const openAdd = useCallback((mode: AddMode = "link") => {
     setAddMode(mode);
     setAddOpen(true);
@@ -240,12 +249,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       moveItem,
       moveToSection,
       updateProfile,
+      research,
       addOpen,
       addMode,
       openAdd,
       closeAdd,
     }),
-    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, addMode, openAdd, closeAdd],
+    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, research, addOpen, addMode, openAdd, closeAdd],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

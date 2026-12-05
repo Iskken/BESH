@@ -55,6 +55,19 @@ export interface ItemSearch {
   startedAt: string | null;
   /** The agent has read the user's note for this search. */
   understood: boolean;
+  /** What the last finished search found, or why it failed. */
+  outcome?: SearchOutcome | null;
+}
+
+export interface SearchOutcome {
+  status: "found" | "nothing" | "failed";
+  at: string;
+  sameStores: number;
+  alternatives: number;
+  pagesChecked: number;
+  /** "ai_unavailable", "search_errors", "budget" */
+  problems: string[];
+  detail?: string;
 }
 
 export interface Profile {

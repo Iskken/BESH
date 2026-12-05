@@ -197,8 +197,12 @@ export async function rediscover(limit: number, deadlineMs: number, missionId?: 
       continue;
     }
     // Recheck now: search again unless another run did so in the last 2 minutes.
-    const r = await discover(m.id, { deadlineMs, minAgeMs: missionId ? undefined : REDISCOVER_AFTER_MS });
-    if (!r.claimed) continue;
+    // One item's failed search (its page says so) doesn't stop the others.
+    const r = await discover(m.id, { deadlineMs, minAgeMs: missionId ? undefined : REDISCOVER_AFTER_MS }).catch((e: Error) => {
+      logEvent("live.rediscover_failed", { missionId: m.id, error: e.message.slice(0, 160) });
+      return null;
+    });
+    if (!r?.claimed) continue;
     sum.searched++;
     sum.newStores += r.newStores;
     if (r.newStores > 0 && deadlineMs - Date.now() >= FETCH_RESERVE_MS) await runMission(m.id, m.revision);

@@ -93,10 +93,10 @@ describe("searchStatus (the item page's loading state)", () => {
   const at = Date.parse("2026-12-05T20:00:00Z");
   it("searching while the pipeline researches; ready/failed after; a stuck search stops spinning after 8 minutes", async () => {
     const { searchStatus } = await import("./feed");
-    expect(searchStatus({ researchStatus: "researching", updatedAt: "2026-12-05T19:58:00Z", intent: null }, at)).toEqual({ state: "searching", startedAt: "2026-12-05T19:58:00Z", understood: false });
-    expect(searchStatus({ researchStatus: "researching", updatedAt: "2026-12-05T19:58:00Z", intent: {} }, at).understood).toBe(true);
-    expect(searchStatus({ researchStatus: "researching", updatedAt: "2026-12-05T19:50:00Z", intent: null }, at).state).toBe("failed");
-    expect(searchStatus({ researchStatus: "ready", updatedAt: "2026-12-05T19:50:00Z", intent: {} }, at)).toEqual({ state: "ready", startedAt: null, understood: true });
-    expect(searchStatus(undefined, at).state).toBe("idle");
+    expect(searchStatus({ researchStatus: "researching", updatedAt: "2026-12-05T19:58:00Z", intent: null }, null, at)).toEqual({ state: "searching", startedAt: "2026-12-05T19:58:00Z", understood: false, outcome: null });
+    expect(searchStatus({ researchStatus: "researching", updatedAt: "2026-12-05T19:58:00Z", intent: {} }, null, at).understood).toBe(true);
+    expect(searchStatus({ researchStatus: "researching", updatedAt: "2026-12-05T19:50:00Z", intent: null }, null, at).state).toBe("failed");
+    expect(searchStatus({ researchStatus: "ready", updatedAt: "2026-12-05T19:50:00Z", intent: {} }, null, at)).toEqual({ state: "ready", startedAt: null, understood: true, outcome: null });
+    expect(searchStatus(undefined, null, at).state).toBe("idle");
   });
 });
