@@ -29,7 +29,11 @@ const WATCH = /watch|óra|ora\b|smartwatch|okosóra|fitness tracker|aktivitásm�
 export function deterministicQuery(i: SearchQueryInput): string {
   const k = productKey({ title: i.title, brand: i.brand, model: i.model, gtin: null });
   const brand = i.brand?.trim() || (k.brand ? k.brand[0].toUpperCase() + k.brand.slice(1) : "");
-  const base = k.family ? `${brand} ${k.family}` : i.title.split(/\s+/).slice(0, 6).join(" ");
+  // Keep the title's own casing ("Venu 3S", not "venu 3s").
+  const fold = (w: string) => w.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+  const words = i.title.split(/\s+/);
+  const family = k.family?.split(" ").map((t) => words.find((w) => fold(w) === t) ?? t).join(" ");
+  const base = family ? `${brand} ${family}` : words.slice(0, 6).join(" ");
   // Google Shopping HU returns unrelated items for bare model names; a category noun anchors it.
   const noun = WATCH.test(`${i.title} ${i.category ?? ""}`) ? " okosóra" : "";
   return `${base}${noun}`.replace(/\s+/g, " ").trim().slice(0, 80);

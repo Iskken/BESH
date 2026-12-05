@@ -550,6 +550,7 @@ All routes are under `/api`, JSON in and out, errors as `{ error: { code, messag
 | **Mission detail** (`/missions/:id`) | Original item and comment; "What I understood" with stated vs inferred requirements (inferred ones editable inline); recommendation with explanation and assumptions; **Exact matches** and **Alternatives** as separate groups, each offer with retailer, link, total breakdown, "observed 5 Dec 09:12", "demo data" badge; actions: accept / reject / pause / close / recheck |
 | **Insights panel** | Verified cross-mission insights with the confirm question as buttons ("Yes, I planned to buy both" / "No, they're alternatives") |
 | **Notifications** | Bell with in-app list |
+| **Live search test** (`/test`, hidden link, WP10) | Paste a store URL → the server reads the page, saves it and runs the live search; shows every tracked store with its role, match, status and full price log, unverified stores, and Recheck now |
 | **Admin** (`/admin`, hidden link) | Simulate price change per offer, reset demo, toggle Telegram |
 
 Needs clear states for: researching, needs input, no suitable offer found, unknown costs, and LLM fallback used.

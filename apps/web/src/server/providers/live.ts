@@ -5,7 +5,7 @@ import { logEvent } from "../log";
 import { runPrompt } from "../llm/run";
 import { deterministicQuery, searchQueryPrompt } from "../llm/prompts/search-query";
 import { fetchProductPage, isNeverFetchHost } from "../live/fetch";
-import { matchProducts, normalizeGtin, sameFamily, type MatchConfidence, type ProductIdentity } from "../live/identity";
+import { matchProducts, normalizeGtin, productKey, sameFamily, type MatchConfidence, type ProductIdentity } from "../live/identity";
 import { productStores, searchShopping, SerpBudgetExceeded, type ShoppingCard, type StoreListing } from "../live/serpapi";
 import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
 import { loadOffers } from "./fixture";
@@ -21,7 +21,8 @@ const MAX_CARDS = 3;
 const MAX_STORES = 12;
 const MAX_ALTERNATIVES = 3;
 const FETCH_CONCURRENCY = 4;
-const MIN_CARDS_BEFORE_TEXT_QUERY = 3;
+const MIN_RELEVANT_CARDS = 3;
+const MAX_SHOPPING_QUERIES = 3;
 export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
 
 /** Accessories that share the watch's name ("Garmin Venu 3S okosóra szíj"). "szíjjal" (= with strap) is fine. */
@@ -96,7 +97,9 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
   const captureHost = hostOf(capture.canonicalUrl);
   const timeLeft = () => opts.deadlineMs - Date.now();
 
-  // 1. Product cards: GTIN first, then "brand model category".
+  // 1. Product cards. Google Shopping HU is erratic for some queries (it sometimes answers a model name
+  // with generic fitness trackers), so try the most specific queries first until enough cards are relevant:
+  // GTIN → manufacturer part number → "brand model okosóra" → the title's first words.
   const cards: ShoppingCard[] = [];
   const seenCards = new Set<string>();
   const addCards = (list: ShoppingCard[]) => {
@@ -108,13 +111,19 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
     }
   };
   try {
-    const gtin = normalizeGtin(capture.gtin);
-    if (gtin) {
-      addCards(await searchShopping(capture.gtin!.replace(/\D/g, "")));
-      sum.serpCalls++;
-    }
-    if (cards.length < MIN_CARDS_BEFORE_TEXT_QUERY) {
-      addCards(await searchShopping(await buildQuery(capture)));
+    const queries: (() => Promise<string | null>)[] = [
+      async () => (normalizeGtin(capture.gtin) ? capture.gtin!.replace(/\D/g, "") : null),
+      async () => productKey(me).partNumbers.find((p) => /^\d{3}-\d{5}-\d{2}$/.test(p) || p.length >= 8) ?? null,
+      () => buildQuery(capture),
+      async () => capture.title.split(/\s+/).slice(0, 5).join(" "),
+    ];
+    const tried = new Set<string>();
+    for (const next of queries) {
+      if (cards.length >= MIN_RELEVANT_CARDS || tried.size >= MAX_SHOPPING_QUERIES) break;
+      const q = (await next())?.trim();
+      if (!q || tried.has(q.toLowerCase())) continue;
+      tried.add(q.toLowerCase());
+      addCards(await searchShopping(q));
       sum.serpCalls++;
     }
     sum.searched = true;

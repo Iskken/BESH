@@ -171,6 +171,29 @@ describe("LiveProvider.discover (recorded responses, fake network)", () => {
     expect(after.filter((t) => t.role === "alternative" && t.offerId !== konzol.id).length).toBeLessThanOrEqual(3);
   });
 
+  it("without a GTIN, tries the part number, then text queries, until results are relevant", async () => {
+    const w = fakeWorld();
+    const junk = { shopping_results: [{ position: 1, title: "Okos fitnesz karkötő", source: "eMAG", extracted_price: 9266, immersive_product_page_token: "x" }] };
+    setSerpTransport(async (p) => {
+      if (p.engine !== "google_shopping") return venu3;
+      w.queries.push(p.q);
+      return p.q === "Garmin Venu 3 okosóra" ? shopping : junk;
+    });
+    const r = await createCapture({
+      url: "https://www.alza.hu/garmin-venu-3-d7897440.htm",
+      title: "Garmin Venu 3 okosóra fekete (010-02784-01)",
+      brand: "Garmin",
+      model: "010-02784-01",
+      price: 134990,
+      currency: "HUF",
+      extraction: {},
+      idempotencyKey: "no-gtin-1",
+    });
+    const sum = await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+    expect(w.queries).toEqual(["010-02784-01", "Garmin Venu 3 okosóra"]);
+    expect(sum.exact).toBeGreaterThan(0);
+  });
+
   it("overlapping runs search a mission once", async () => {
     fakeWorld();
     const r = await saveFromAlza();
