@@ -52,7 +52,7 @@ export function NotificationBell() {
           <ul className="max-h-96 overflow-auto">
             {items.map((n) => (
               <li key={n.id}>
-                <Link href={`/missions/${n.missionId}`} onClick={() => setOpen(false)} className="block rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[var(--sunken)]">
+                <Link href={n.missionId ? `/missions/${n.missionId}` : "/"} onClick={() => setOpen(false)} className="block rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[var(--sunken)]">
                   <div className="flex items-baseline justify-between gap-3">
                     <div className="text-[14px] font-semibold leading-snug">{n.title}</div>
                     <div className="shrink-0 text-[12px] muted">{fmt.format(new Date(n.createdAt))}</div>

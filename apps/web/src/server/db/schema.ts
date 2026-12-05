@@ -147,7 +147,8 @@ export const feedback = pgTable("feedback", {
 
 export const notifications = pgTable("notifications", {
   id: text("id").primaryKey(),
-  missionId: text("mission_id").notNull(),
+  /** Optional since the agent branch: memory reminders aren't tied to an item. */
+  missionId: text("mission_id"),
   dedupeKey: text("dedupe_key").notNull().unique(),
   channel: text("channel", { enum: ["in_app", "telegram"] }).notNull(),
   title: text("title").notNull(),
@@ -175,3 +176,67 @@ export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/* ───────────────────────── Agent tables (agent branch) ───────────────────────── */
+
+/** The agent's urgency bucket for a wishlist item, inferred from intent (one row per mission). */
+export const itemPriorities = pgTable("item_priorities", {
+  missionId: text("mission_id")
+    .primaryKey()
+    .references(() => missions.id),
+  bucket: text("bucket", { enum: ["urgent", "planned", "someday", "unsorted"] }).notNull(),
+  reason: text("reason").notNull(),
+  /** Deadline read from the comment ("by Dec 20"), ISO date. */
+  deadline: text("deadline"),
+  setBy: text("set_by", { enum: ["agent", "user"] }).notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** Short facts the agent chose to keep about the user. */
+export const userMemory = pgTable(
+  "user_memory",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind", { enum: ["fact", "goal", "reminder"] }).notNull(),
+    content: text("content").notNull(),
+    /** When to remind the user (reminders only), ISO timestamp. */
+    remindAt: text("remind_at"),
+    missionId: text("mission_id"),
+    source: text("source", { enum: ["telegram", "comment", "action", "seed"] }).notNull(),
+    status: text("status", { enum: ["active", "done", "forgotten"] }).notNull().default("active"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [index("memory_status_idx").on(t.status)],
+);
+
+/** Learned tastes: key/value with direction and strength, plus the evidence behind them. */
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    id: text("id").primaryKey(),
+    /** e.g. brand, condition, retailer, price_sensitivity, category */
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    direction: text("direction", { enum: ["likes", "avoids"] }).notNull(),
+    /** 0..1 */
+    strength: doublePrecision("strength").notNull(),
+    evidence: jsonb("evidence").$type<{ at: string; source: string; note: string }[]>().notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [index("pref_key_value_idx").on(t.key, t.value)],
+);
+
+/** Conversation history with the agent (Telegram or web). */
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: text("id").primaryKey(),
+    channel: text("channel", { enum: ["telegram", "web"] }).notNull(),
+    role: text("role", { enum: ["user", "agent"] }).notNull(),
+    text: text("text").notNull(),
+    telegramMessageId: integer("telegram_message_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("chat_created_idx").on(t.createdAt)],
+);
