@@ -1,6 +1,6 @@
 // Load the mock personas from data/mock/wishlists.json into the AGENT database as separate users,
-// with 60 days of simulated price history per offer. Wipes Lurk's data first; users are upserted
-// so Telegram links survive a re-seed.
+// with 60 days of simulated price history per offer. Replaces only the personas' own data; other
+// users (your own list) are untouched, and Telegram links survive a re-seed.
 //
 //   pnpm seed:agent            # all four users (Anna, Bence, Dóra, Gergő)
 //   pnpm seed:agent gergo      # only Gergő
@@ -10,6 +10,7 @@
 import "./env";
 import fs from "node:fs";
 import path from "node:path";
+import { inArray } from "drizzle-orm";
 import { closeDb, getDb, schema } from "../src/server/db";
 import { nowIso } from "../src/server/ids";
 
@@ -83,11 +84,25 @@ let seq = 0;
 const patterns: Record<string, number> = {};
 
 await db.transaction(async (tx) => {
-  for (const t of [
-    schema.chatMessages, schema.userPreferences, schema.userMemory, schema.itemPriorities,
-    schema.notifications, schema.feedback, schema.insights, schema.recommendations,
-    schema.requirements, schema.missions, schema.captures, schema.priceObservations, schema.offers,
-  ]) await tx.delete(t);
+  // Only the mock personas' data is replaced; other users (e.g. your own list) are left alone.
+  const ids = users.map((u) => u.id);
+  const missionIds = (await tx.select({ id: schema.missions.id }).from(schema.missions).where(inArray(schema.missions.userId, ids))).map((m) => m.id);
+  const captureIds = (await tx.select({ id: schema.captures.id }).from(schema.captures).where(inArray(schema.captures.userId, ids))).map((c) => c.id);
+  for (const t of [schema.chatMessages, schema.userPreferences, schema.userMemory, schema.notifications, schema.feedback, schema.insights])
+    await tx.delete(t).where(inArray(t.userId, ids));
+  if (missionIds.length) {
+    await tx.delete(schema.itemPriorities).where(inArray(schema.itemPriorities.missionId, missionIds));
+    await tx.delete(schema.recommendations).where(inArray(schema.recommendations.missionId, missionIds));
+    await tx.delete(schema.requirements).where(inArray(schema.requirements.missionId, missionIds));
+    await tx.delete(schema.missions).where(inArray(schema.missions.id, missionIds));
+  }
+  if (captureIds.length) await tx.delete(schema.captures).where(inArray(schema.captures.id, captureIds));
+  // Mock offers are the ones this script created (off_wish_… / off_alt_…).
+  const mockOffers = (await tx.select({ id: schema.offers.id }).from(schema.offers)).map((o) => o.id).filter((id) => /^off_(wish|alt)_/.test(id));
+  if (mockOffers.length) {
+    await tx.delete(schema.priceObservations).where(inArray(schema.priceObservations.offerId, mockOffers));
+    await tx.delete(schema.offers).where(inArray(schema.offers.id, mockOffers));
+  }
 
   async function addOffer(id: string, p: Product, note: string | null) {
     await tx.insert(schema.offers).values({
