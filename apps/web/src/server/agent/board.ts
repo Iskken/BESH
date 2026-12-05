@@ -19,6 +19,8 @@ export interface BoardCard {
   saving: number | null;
   atLow: boolean;
   alternatives: number;
+  /** Added by talking to the agent (no product page). */
+  fromChat: boolean;
 }
 
 export interface Board {
@@ -47,6 +49,7 @@ export function toCard(i: WishItem): BoardCard {
     saving,
     atLow: i.offers.some((o) => o.kind !== "substitute" && !!o.stats?.isNew60Low),
     alternatives: i.offers.filter((o) => o.kind !== "saved").length,
+    fromChat: !!saved?.url.startsWith("lurk://chat/"),
   };
 }
 

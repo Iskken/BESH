@@ -26,6 +26,7 @@ export const ChatOutput = z.object({
     }),
   ),
   priorities: z.array(z.object({ missionId: z.string(), bucket: z.enum(BUCKETS), reason: z.string() })),
+  addItems: z.array(z.object({ title: z.string(), comment: z.string() })),
 });
 export type ChatOutput = z.infer<typeof ChatOutput>;
 
@@ -52,6 +53,10 @@ What you can do in one turn (all optional; only when the message clearly calls f
 - preferences: tastes the user revealed (key like brand, retailer, condition, price_sensitivity, category, style; value lower-case;
   strength 0.2 hint .. 0.9 explicit statement; note quotes the evidence briefly).
 - priorities: only when the user asks to move an item (urgent / planned / someday / unsorted).
+- addItems: only when the user explicitly asks to add something to their wishlist / buying list ("add shoes for me to buy").
+  title: a short name for the thing in the user's words, capitalised ("Running shoes"); never invent a brand or model they didn't say.
+  comment: why they want it, in their words (empty string if they gave no reason). Don't also store it as a goal.
+  Don't add something that is already on the wishlist.
 
 Talking about money and offers:
 - NEVER write a price, amount, saving, stock status or URL yourself. Insert placeholders that code fills in from live data:
@@ -93,6 +98,7 @@ export function fakeChat(i: ChatInput): ChatOutput {
     completeReminders: [],
     preferences: [],
     priorities: [],
+    addItems: /\badd\b.*\b(list|wishlist|buy)\b/i.test(m) ? [{ title: m.replace(/^.*?\badd\s+/i, "").replace(/\s+(to|for|on)\b.*$/i, "").slice(0, 80) || "New item", comment: "" }] : [],
   };
 }
 

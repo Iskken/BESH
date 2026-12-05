@@ -219,8 +219,14 @@ function Card({
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-[var(--line)] pt-2 text-[13px]">
         <span className="num">
-          {c.savedTotal != null ? ft(c.savedTotal) : c.savedPrice != null ? `${ft(c.savedPrice)} + shipping?` : "Price unknown"}
-          {c.savedRetailer && <span className="muted"> at {c.savedRetailer}</span>}
+          {c.fromChat ? (
+            <span className="muted">Added in chat · no product picked yet</span>
+          ) : (
+            <>
+              {c.savedTotal != null ? ft(c.savedTotal) : c.savedPrice != null ? `${ft(c.savedPrice)} + shipping?` : "Price unknown"}
+              {c.savedRetailer && <span className="muted"> at {c.savedRetailer}</span>}
+            </>
+          )}
         </span>
         {c.saving != null && c.best && (
           <span className="num font-semibold" style={{ color: "var(--moss)" }}>

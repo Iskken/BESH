@@ -4,7 +4,7 @@ import { runPrompt } from "../llm/run";
 import { chatPrompt, type ChatInput } from "../llm/prompts/agent-chat";
 import { loadContext, cheapestSame, savedOffer, type AgentContext } from "./context";
 import { learnPreference, remember, setMemoryStatus } from "./memory";
-import { setPriorityByUser } from "./priority";
+import { prioritize, setPriorityByUser } from "./priority";
 import { checkTemplate, offerIndex, renderTemplate } from "./render";
 
 /** One chat turn with the agent (Telegram or web). The model decides what to remember; code applies it. */
@@ -52,6 +52,7 @@ export interface ChatResult {
   forgot: number;
   learned: string[];
   moved: string[];
+  added: string[];
   fallbackUsed: boolean;
 }
 
@@ -66,7 +67,7 @@ export async function chat(userId: string, message: string, channel: "telegram" 
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "user", text: message, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
 
   const r = await runPrompt(chatPrompt, input, {
-    fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [] }),
+    fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], addItems: [] }),
     postCheck: (o) => {
       const t = checkTemplate(o.reply, offerIds);
       if (t) return t;
@@ -98,7 +99,35 @@ export async function chat(userId: string, message: string, channel: "telegram" 
     moved.push(`${ctx.items.find((i) => i.missionId === p.missionId)?.title ?? p.missionId} → ${p.bucket}`);
   }
 
+  const added: string[] = [];
+  for (const a of o.addItems) {
+    const title = a.title.trim().slice(0, 120);
+    if (!title) continue;
+    await addWishlistItem(userId, title, a.comment.trim() || null, channel);
+    added.push(title);
+  }
+  // New items get a priority right away so they show up sorted.
+  if (added.length) await prioritize(await loadContext(userId));
+
   const reply = renderTemplate(o.reply, idx);
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "agent", text: reply, telegramMessageId: null, createdAt: nowIso() });
-  return { reply, remembered, forgot, learned, moved, fallbackUsed: r.fallbackUsed };
+  return { reply, remembered, forgot, learned, moved, added, fallbackUsed: r.fallbackUsed };
+}
+
+/** A wishlist item added by talking to the agent: no product page yet, price unknown. */
+export async function addWishlistItem(userId: string, title: string, comment: string | null, channel: "telegram" | "web"): Promise<string> {
+  const db = await getDb();
+  const now = nowIso();
+  const captureId = newId("cap");
+  const missionId = newId("mis");
+  const url = `lurk://chat/${captureId}`;
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.captures).values({
+      id: captureId, userId, url, canonicalUrl: url, title, brand: null, model: null, gtin: null, imageUrl: null,
+      price: null, currency: null, rawComment: comment, details: null, extraction: { source: channel },
+      idempotencyKey: `chat_${captureId}`, createdAt: now,
+    });
+    await tx.insert(schema.missions).values({ id: missionId, userId, captureId, state: "active", researchStatus: "idle", revision: 1, createdAt: now, updatedAt: now });
+  });
+  return missionId;
 }

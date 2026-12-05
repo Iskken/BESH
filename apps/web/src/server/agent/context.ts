@@ -137,6 +137,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
 }
 
 function hostOf(url: string): string {
+  if (url.startsWith("lurk://chat/")) return "added in chat";
   try { return new URL(url).host.replace(/^www\./, ""); } catch { return "unknown shop"; }
 }
 

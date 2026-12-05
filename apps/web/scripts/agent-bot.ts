@@ -129,6 +129,7 @@ async function handle(chatId: string, text: string, messageId: number, firstName
   await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
   const r = await chat(user.id, text, "telegram", messageId);
   const notes = [
+    ...r.added.map((t) => `🛒 Added to your list: ${t} (see /list or the Priorities page)`),
     ...r.remembered.map((m) => `🧠 Remembered: ${m}`),
     ...r.learned.map((p) => `✨ Learned: ${p}`),
     ...r.moved.map((m) => `↕️ Moved: ${m}`),
