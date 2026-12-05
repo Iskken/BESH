@@ -1,0 +1,77 @@
+# Deploy to Vercel production on every push to main (or by hand: Actions → Deploy → Run workflow).
+#   app:     apps/web (Next.js app, API, Telegram webhook)  → https://lurk-omega.vercel.app   (Vercel builds it)
+#   website: lurk-seven-product-gallery (TanStack Start)     → https://lurk-gallery.vercel.app (built here, uploaded prebuilt)
+# Each part deploys only when its files changed; a manual run deploys both.
+# Needs the repository secret VERCEL_TOKEN (vercel.com/account/tokens, scope: cr1m1s-projects).
+# Production environment variables live in the Vercel projects, not here.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  VERCEL_ORG_ID: team_rY2Up9HUi52OPYMvUBmcOIv3
+  # The production API the website is built against.
+  LURK_API: https://lurk-omega.vercel.app
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.app == 'true' }}
+      website: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.website == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            app:
+              - 'apps/web/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+            website:
+              - 'lurk-seven-product-gallery/**'
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy-app, cancel-in-progress: false }
+    env:
+      VERCEL_PROJECT_ID: prj_fyeMBLdEXahGxGCV0BNTWvd6zQRY
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Vercel builds apps/web (the project's root directory) on its own machines, with its production env.
+      - name: Deploy app to production
+        run: npx --yes vercel@latest deploy --prod --yes --token "${{ secrets.VERCEL_TOKEN }}"
+
+  website:
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy-website, cancel-in-progress: false }
+    defaults:
+      run:
+        working-directory: lurk-seven-product-gallery
+    env:
+      VERCEL_PROJECT_ID: prj_Hxv4Qy3xOa6538VThALD4SpB0jjw
+    steps:
+      - uses: actions/checkout@v4
+      # Node 22: Nitro stamps the function's runtime from the build machine's Node (Vercel no longer runs 20).
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build for Vercel
+        run: bun run build
+        env:
+          NITRO_PRESET: vercel
+          VITE_LURK_API: ${{ env.LURK_API }}
+      - name: Deploy website to production
+        run: npx --yes vercel@latest deploy --prebuilt --prod --yes --token "${{ secrets.VERCEL_TOKEN }}"
