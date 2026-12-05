@@ -43,26 +43,18 @@ export function Glyph({ kind, size = 28 }: { kind: string | null; size?: number 
   }
 }
 
-const TINTS: Record<string, string> = {
-  screwdriver: "from-sky-300/70 to-blue-500/50 text-blue-950 dark:text-sky-50",
-  drill: "from-orange-200/80 to-rose-400/50 text-orange-950 dark:text-orange-50",
-  tool_set: "from-emerald-200/80 to-teal-500/50 text-emerald-950 dark:text-emerald-50",
-  bundle: "from-orange-200/80 to-orange-400/50 text-orange-950 dark:text-orange-50",
-};
-
-/** Square product tile: the photo if we have one, else a tinted glass glyph. */
-export function ProductTile({ imageUrl, kind, size = 72 }: { imageUrl: string | null; kind: string | null; size?: number }) {
-  const tint = TINTS[kind ?? ""] ?? "from-slate-200/80 to-slate-400/50 text-slate-800 dark:text-slate-100";
+/** Square product thumbnail: the shop photo if we have one, over a flat glyph fallback. */
+export function ProductTile({ imageUrl, kind, size = 48 }: { imageUrl: string | null; kind: string | null; size?: number }) {
   return (
     <div
-      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-[18px] bg-gradient-to-br ${tint} shadow-[inset_0_1px_0_rgb(255_255_255/0.7),inset_0_0_0_1px_rgb(255_255_255/0.25)]`}
+      className="relative grid shrink-0 place-items-center overflow-hidden rounded-[10px] bg-[var(--sunken)] text-[var(--ink-3)]"
       style={{ width: size, height: size }}
     >
-      <Glyph kind={kind} size={Math.round(size * 0.46)} />
+      <Glyph kind={kind} size={Math.round(size * 0.44)} />
       {imageUrl && (
-        // Shop-hosted photo. It sits over the glyph, so if the shop blocks hotlinking the glyph shows instead
-        // (a broken <img> with empty alt paints nothing). No referrer: shops often block foreign referrers.
-        <img src={imageUrl} alt="" referrerPolicy="no-referrer" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain p-[8%]" />
+        // Shop-hosted photo over the glyph: if the shop blocks hotlinking, the glyph shows instead
+        // (a broken <img> with empty alt paints nothing). No referrer, which shops often block.
+        <img src={imageUrl} alt="" referrerPolicy="no-referrer" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain p-[6%]" />
       )}
     </div>
   );

@@ -201,3 +201,16 @@ mission → exactly one "Price drop" notification in the bell.
 - Stored in a new nullable `captures.details` JSON column (migration `0001_capture_details`). Shown in the popup preview and on the mission page ("About this product · from the shop page").
 - This is retailer text, so it is untrusted: rendered as plain text only and never passed to any LLM prompt (prompts take an explicit field list: title, brand, model, host).
 - Shop photos are hotlinked with `referrerPolicy="no-referrer"`; if a shop blocks that, the category glyph shows instead.
+
+## UI: second pass, simpler and quieter (replaces the glass-everywhere look)
+
+Critique of the first pass (following the impeccable design playbooks: craft floor, distill, colorize, Operate mode): every element was a glass card; a hero-metric strip of three big numbers; decorative colour blobs behind everything; gradient logo and gradient tiles; chips on every row ("Fits your must-haves" and "PLACEHOLDER DATA" thirteen times); an eyebrow chip above every heading; per-row button pairs; an empty insights card always on screen.
+
+What changed:
+- One world: a price tag on oat paper. Warm paper canvas, ink text, **cobalt** only for actions, a **saffron highlighter** behind the single figure worth looking at (the pick's price, a real saving). Moss = fits, rust = needs attention or unknown, red = placeholder/error. Contrast checked ≥ 4.5:1 for every text pair in both themes.
+- Liquid glass kept where Apple uses it: the floating layer only (sticky top bar, notification popover). Content is never glass.
+- Lists are rows on hairlines, not cards. One bordered block per screen (the recommendation).
+- Wishlist: summary is one line of figures; insights appear only when there are some.
+- Mission page: offer rows show fit only when something is wrong; row actions appear on hover/focus (always on touch); first 5 alternatives, rest behind "Show N more"; product facts are one line of text.
+- Popup: same palette, no cards; icon redrawn (cobalt tile, white l, saffron dot).
+- Placeholder disclosure unchanged in force: red banner on every page and a solid red "Placeholder" tag on every placeholder offer.

@@ -557,7 +557,7 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 | Extension capture | Real (built, smoke-tested on a local JSON-LD page only) | Supported retailer not yet picked or tested | "Works on [retailer] today" |
 | Mission persistence | Real | Local SQLite, single user | — |
 | Intent interpretation | Real adapter (Anthropic/OpenAI), **never run against a live API yet**; deterministic **fake** used when no key is set | Cached for repeated identical inputs | If the fake is used: "AI step is simulated" |
-| Live offer research | **Mocked** | Curated catalog. **Right now `offers.placeholder.json`: generated, NOT real** (red PLACEHOLDER DATA badge + banner). Real `offers.json` (WP2) replaces it with no code change | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
+| Live offer research | **Mocked** | Curated catalog. **Right now `offers.placeholder.json`: generated, NOT real** (solid red "Placeholder" tag on every offer + red banner on every page). Real `offers.json` (WP2) replaces it with no code change | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
 | Ranking & explanation | Real adapter (LLM) with code post-checks; fake when no key | Explanation text can't contain prices/URLs/savings; fallbacks labelled "LLM fallback used" | — |
 | Coupon verification | Not built | — | — |
 | Cross-mission analysis | Real adapter (LLM) + code verification; fake when no key | Only over the catalog; only bundles/tool sets proposed | — |

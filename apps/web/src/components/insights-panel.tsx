@@ -1,87 +1,84 @@
 import Link from "next/link";
 import { listInsights } from "@/server/insights";
-import { Chip, SourceBadges } from "./badges";
+import { SourceBadges } from "./badges";
 import { money, total } from "./format";
 import { InsightButtons, ReanalyzeButton } from "./insight-controls";
 
 const TYPE_LABEL: Record<string, string> = {
-  overlap: "One buy, several needs",
-  duplicate: "Saved twice",
+  overlap: "One purchase covers several items",
+  duplicate: "You saved this twice",
   priority: "Priority",
-  conflict: "Conflict",
-  shipping_combo: "Ship together",
+  conflict: "These conflict",
+  shipping_combo: "Ship these together",
 };
 
 /** Cross-mission insights (architecture §10). Only verified insights are shown. */
 export function InsightsPanel() {
   const insights = listInsights({ includeAccepted: true });
+  if (insights.length === 0) return null;
   return (
-    <section className="glass p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[19px] font-semibold tracking-tight">Insights</h2>
+    <div>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-[22px] font-bold tracking-[-0.01em]">Overlaps</h2>
         <ReanalyzeButton />
       </div>
-      {insights.length === 0 && <p className="mt-1 text-[14px] secondary">When two or more missions overlap, your agent shows how to combine them here.</p>}
-      <div className="mt-3 space-y-4">
+      <div className="rows mt-3 border-y border-[var(--line)]">
         {insights.map((i) => (
-          <article key={i.id} className="space-y-3 border-t border-[var(--hairline)] pt-4 first:border-t-0 first:pt-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Chip tone="blue">{TYPE_LABEL[i.type] ?? i.type}</Chip>
-              <Chip tone="green" title="Code checked that the offer covers every must-have of every mission.">
-                Verified
-              </Chip>
-              {i.status === "accepted" && <Chip tone="green">Plan accepted</Chip>}
-            </div>
-            <p className="text-[15px] leading-snug">{i.rationale}</p>
-            <ul className="space-y-1 text-[14px]">
-              {i.missionIds.map((id, k) => (
-                <li key={id} className="flex gap-2">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ink-3)]" />
-                  <Link className="link truncate" href={`/missions/${id}`}>
-                    {i.missionTitles[k]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {i.offer && (
-              <div className="glass glass-thin glass-sm p-3">
-                <div className="flex flex-wrap gap-1">
-                  <SourceBadges source={i.offer.source} observationSource={i.offer.observationSource} />
-                </div>
-                <div className="mt-1 text-[14px] font-semibold leading-snug">{i.offer.title}</div>
-                <div className="text-[13px] secondary">
-                  <span className="num font-semibold text-[var(--ink)]">{total(i.offer.total)}</span> · {i.offer.retailer} ·{" "}
+          <article key={i.id} className="grid gap-x-10 gap-y-4 py-5 md:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="space-y-2">
+              <h3 className="text-[17px] font-semibold">
+                {TYPE_LABEL[i.type] ?? i.type}
+                {i.status === "accepted" && <span className="status status-moss ml-3 align-middle">Plan accepted</span>}
+              </h3>
+              <p className="max-w-[65ch] secondary">{i.rationale}</p>
+              <p className="text-[14px]">
+                {i.missionIds.map((id, k) => (
+                  <span key={id}>
+                    {k > 0 && <span className="muted"> + </span>}
+                    <Link className="link" href={`/missions/${id}`}>
+                      {i.missionTitles[k]}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+              {i.offer && (
+                <p className="text-[14px]">
+                  <span className="muted">Instead: </span>
                   <a className="link" href={i.offer.url} target="_blank" rel="noreferrer">
-                    View offer
-                  </a>
+                    {i.offer.title}
+                  </a>{" "}
+                  <span className="num font-semibold">{total(i.offer.total)}</span> <span className="muted">at {i.offer.retailer}</span>{" "}
+                  <SourceBadges source={i.offer.source} observationSource={i.offer.observationSource} />
+                </p>
+              )}
+              <p className="text-[13px] muted">{i.assumption}</p>
+            </div>
+            <div className="space-y-3">
+              {i.money && (
+                <div>
+                  <div className="label">{i.money.label}</div>
+                  {i.money.difference ? (
+                    <>
+                      <div className="num text-[22px] font-bold">
+                        <span className={i.money.label === "Potential saving" ? "marker" : ""}>{money(i.money.difference)}</span>
+                      </div>
+                      <div className="num text-[13px] muted">
+                        {money(i.money.missionsTotal.known)} separately, {money(i.money.bundleTotal.known)} combined
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-[13px] secondary">
+                      Can&apos;t compare yet: {total(i.money.bundleTotal)}, missing {i.money.missing.join(", ")}
+                    </div>
+                  )}
+                  {i.money.label !== "Potential saving" && <p className="mt-1 text-[13px] muted">Only a saving if you meant to buy all of them.</p>}
                 </div>
-              </div>
-            )}
-            {i.money && (
-              <div>
-                <div className="label">{i.money.label}</div>
-                {i.money.difference ? (
-                  <>
-                    <div className={`num text-[26px] font-semibold tracking-tight ${i.money.label === "Potential saving" ? "text-[var(--green)]" : ""}`}>
-                      {money(i.money.difference)}
-                    </div>
-                    <div className="num text-[12px] muted">
-                      {money(i.money.missionsTotal.known)} saved prices − {money(i.money.bundleTotal.known)} bundle
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-[13px] secondary">
-                    Incomplete: {money(i.money.missionsTotal.known)} vs {total(i.money.bundleTotal)}, missing {i.money.missing.join(", ")}
-                  </div>
-                )}
-                {i.money.label !== "Potential saving" && <p className="mt-1 text-[12px] muted">Only a saving if you meant to buy all of them.</p>}
-              </div>
-            )}
-            <p className="text-[12px] muted">{i.assumption}</p>
-            {i.status === "open" && <InsightButtons id={i.id} question={i.confirmQuestion} answer={i.answer} canAccept={!!i.offer} />}
+              )}
+              {i.status === "open" && <InsightButtons id={i.id} question={i.confirmQuestion} answer={i.answer} canAccept={!!i.offer} />}
+            </div>
           </article>
         ))}
       </div>
-    </section>
+    </div>
   );
 }

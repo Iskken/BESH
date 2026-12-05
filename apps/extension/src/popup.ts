@@ -35,10 +35,10 @@ function priceLabel(p: ExtractedProduct): string {
 }
 
 const AVAILABILITY: Record<string, [string, string]> = {
-  in_stock: ["In stock", "green"],
-  out_of_stock: ["Out of stock", "red"],
-  preorder: ["Pre-order", "orange"],
-  limited: ["Limited stock", "orange"],
+  in_stock: ["In stock", "moss"],
+  out_of_stock: ["Out of stock", "rust"],
+  preorder: ["Pre-order", "rust"],
+  limited: ["Limited stock", "rust"],
 };
 
 /** Small facts shown under the product, all read from the page. Plain text only (textContent). */
@@ -46,8 +46,7 @@ function productFacts(p: ExtractedProduct): [string, string][] {
   const d = p.details;
   const out: [string, string][] = [];
   if (d.availability) out.push(AVAILABILITY[d.availability]);
-  if (d.rating != null) out.push([`★ ${d.rating.toFixed(1)}${d.reviewCount ? ` (${d.reviewCount})` : ""}`, ""]);
-  if (p.brand) out.push([p.brand, ""]);
+  if (d.rating != null) out.push([`Rated ${d.rating.toFixed(1)}/5`, ""]);
   if (d.category) out.push([d.category.split(" › ").pop()!, ""]);
   return out.slice(0, 4);
 }
@@ -87,14 +86,14 @@ async function render(p: ExtractedProduct) {
   const price = p.price == null ? el("span", { textContent: "Price not found" }) : el("b", { textContent: priceLabel(p) });
   const productCard = el(
     "section",
-    { className: "glass card" },
+    { className: "head" },
     el(
       "div",
       { className: "product" },
       thumb,
       el("div", {}, el("p", { className: "title", textContent: p.title }), el("p", { className: "meta" }, price, ` · ${p.retailer}`)),
     ),
-    ...(facts.length ? [el("div", { className: "facts" }, ...facts.map(([text, tone]) => el("span", { className: `fact ${tone}`, textContent: text })))] : []),
+    ...(facts.length ? [el("p", { className: "facts" }, ...facts.flatMap(([text, tone], i) => [...(i ? [" · "] : []), el("span", { className: tone, textContent: text })]))] : []),
     ...(p.extraction.title === "document"
       ? [el("label", { textContent: "Product name" }), titleInput, el("p", { className: "hint", textContent: "We couldn't read product details here, so check the name." })]
       : []),
@@ -105,10 +104,10 @@ async function render(p: ExtractedProduct) {
     productCard,
     el(
       "section",
-      { className: "glass card" },
-      el("label", { textContent: "What made you want this?", htmlFor: "comment" }),
+      {},
+      el("label", { textContent: "Why do you want it?", htmlFor: "comment" }),
       comment,
-      el("p", { className: "hint", textContent: "Optional. The more you say, the better the advice." }),
+      el("p", { className: "hint", textContent: "Optional, but it's what makes the advice yours." }),
       button,
     ),
     status,
@@ -146,12 +145,12 @@ async function render(p: ExtractedProduct) {
       if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
       // Durable acceptance confirmed → only now drop the draft.
       await chrome.storage.local.remove(draftKey(p));
-      const link = el("a", { className: "open", href: `${API}/missions/${data.missionId}`, target: "_blank", textContent: "Open in Lurk ›" });
+      const link = el("a", { className: "open", href: `${API}/missions/${data.missionId}`, target: "_blank", textContent: "Open in lurk" });
       status.replaceChildren(
         el(
           "div",
           { className: "notice ok" },
-          el("p", { className: "strong", textContent: "On your wishlist. We'll take it from here." }),
+          el("p", { className: "strong", textContent: "Saved. Your agent is comparing offers." }),
           link,
           ...((data.warnings ?? []) as string[]).map((w) => el("p", { className: "warn", textContent: w })),
         ),
@@ -181,7 +180,7 @@ async function render(p: ExtractedProduct) {
     app.replaceChildren(
       el(
         "div",
-        { className: "glass card" },
+        { className: "head" },
         el("p", { className: "title", textContent: "This doesn't look like a product page" }),
         el("p", { className: "meta", textContent: "Open a product in your shop, then click Lurk again." }),
         el("p", { className: "hint", textContent: (e as Error).message }),

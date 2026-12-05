@@ -7,15 +7,14 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <div class="field" aria-hidden="true"></div>
     <header>
-      <span class="brand"><span class="mark" aria-hidden="true">L</span>lurk</span>
+      <span class="brand">lurk<span class="dot">.</span></span>
       <button id="close" class="icon-btn" type="button" aria-label="Close">
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
       </button>
     </header>
     <main id="app">
-      <div class="glass card loading"><span class="spinner" aria-hidden="true"></span><span class="muted">Reading this page…</span></div>
+      <p class="loading muted"><span class="spinner" aria-hidden="true"></span>Reading this page…</p>
     </main>
     <script src="popup.js"></script>
   </body>

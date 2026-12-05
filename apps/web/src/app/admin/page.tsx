@@ -10,23 +10,23 @@ export const dynamic = "force-dynamic";
 export default function AdminPage() {
   const offers = loadOffers().sort((a, b) => a.id.localeCompare(b.id));
   return (
-    <main className="space-y-6">
+    <main className="space-y-8">
       <div>
-        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Admin</h1>
-        <p className="secondary">Demo controls. Nothing here runs on a schedule.</p>
+        <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em]">Admin</h1>
+        <p className="mt-1 secondary">Demo controls. Nothing here runs on a schedule.</p>
       </div>
-      <section className="glass flex flex-wrap items-center gap-4 p-5">
+      <section className="flex flex-wrap items-center gap-6 border-y border-[var(--line)] py-4">
         <ResetButton />
         <TelegramToggle configured={telegramConfigured()} enabled={telegramEnabled()} />
       </section>
-      <section className="glass p-5 sm:p-6">
-        <h2 className="text-[19px] font-semibold tracking-tight">Simulate a price change</h2>
+      <section>
+        <h2 className="text-[17px] font-semibold">Simulate a price change</h2>
         <p className="mb-4 mt-1 max-w-[70ch] text-[14px] secondary">
           Writes a <b>simulated</b> price observation (labelled in the UI) and re-runs every active mission that references the offer.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-[14px]">
-            <thead>
+            <thead className="border-b border-[var(--line)]">
               <tr className="label text-left">
                 <th className="py-2 font-semibold">Offer</th>
                 <th className="py-2 font-semibold">Current total</th>
@@ -34,7 +34,7 @@ export default function AdminPage() {
                 <th className="py-2 font-semibold">New price (Ft)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--hairline)]">
+            <tbody className="divide-y divide-[var(--line)]">
               {offers.map((o) => (
                 <tr key={o.id} className="align-top">
                   <td className="py-3 pr-3">

@@ -14,8 +14,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e9f0f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#070d18" },
+    { media: "(prefers-color-scheme: light)", color: "#f3efe6" },
+    { media: "(prefers-color-scheme: dark)", color: "#161511" },
   ],
 };
 
@@ -27,30 +27,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="min-h-screen">
-        <div className="field" />
         {(placeholder || llm.provider === "fake") && (
-          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 bg-[var(--red-solid)] px-4 py-1.5 text-center text-[13px] font-semibold text-white">
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-0.5 bg-[var(--red-solid)] px-4 py-1.5 text-center text-[13px] font-semibold text-white">
             {placeholder && <span>Placeholder data: offers, shops and prices are generated stand-ins, not real.</span>}
             {llm.provider === "fake" && <span className="opacity-90">AI steps are simulated ({llm.reason}).</span>}
           </div>
         )}
-        <header className="sticky top-3 z-30 mx-auto mt-3 max-w-6xl px-4 sm:px-6">
-          <nav className="glass glass-pill flex h-14 items-center justify-between pl-5 pr-2">
-            <Link href="/" className="flex items-center gap-2 text-[19px] font-bold tracking-tight">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-[13px] font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]">
-                L
-              </span>
-              lurk
+        <header className="bar sticky top-0 z-30">
+          <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5">
+            <Link href="/" className="text-[19px] font-bold tracking-[-0.02em]">
+              lurk<span className="text-[var(--saffron)]">.</span>
             </Link>
-            <div className="flex items-center gap-1">
-              <Link href="/" className="btn btn-plain btn-sm text-[var(--ink-2)]">
-                Wishlist
-              </Link>
-              <NotificationBell />
-            </div>
+            <NotificationBell />
           </nav>
         </header>
-        <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">{children}</div>
+        <div className="mx-auto max-w-5xl px-5 pb-20 pt-8">{children}</div>
       </body>
     </html>
   );

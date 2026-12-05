@@ -63,7 +63,7 @@ export function TelegramToggle({ configured, enabled }: { configured: boolean; e
   if (!configured) return <span className="text-[14px] muted">Telegram: not configured (set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID). In-app only.</span>;
   return (
     <label className="flex items-center gap-2 text-[14px]">
-      <input type="checkbox" className="h-4 w-4 accent-[var(--blue)]" checked={enabled} disabled={pending} onChange={(e) => run(async () => { await api("/api/admin/telegram", { enabled: e.target.checked }); })} />
+      <input type="checkbox" className="h-4 w-4 accent-[var(--cobalt)]" checked={enabled} disabled={pending} onChange={(e) => run(async () => { await api("/api/admin/telegram", { enabled: e.target.checked }); })} />
       Send Telegram messages (chat ID is hardcoded in env; no linking flow)
     </label>
   );

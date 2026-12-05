@@ -1,58 +1,59 @@
 import type { OfferSource } from "@lurk/shared";
 import { REC_LABEL, STATE_LABEL } from "./format";
 
-type Tone = "neutral" | "blue" | "green" | "orange" | "red";
+type Tone = "neutral" | "cobalt" | "moss" | "rust" | "red";
 
-export function Chip({ children, tone = "neutral", title, dot, pulse }: { children: React.ReactNode; tone?: Tone; title?: string; dot?: boolean; pulse?: boolean }) {
-  const cls = tone === "neutral" ? "chip" : `chip chip-${tone}`;
+/** A dot and a word. */
+export function Status({ children, tone = "neutral", title, live }: { children: React.ReactNode; tone?: Tone; title?: string; live?: boolean }) {
   return (
-    <span title={title} className={`${cls}${dot ? " chip-dot" : ""}${pulse ? " chip-pulse" : ""}`}>
+    <span title={title} className={`status${tone === "neutral" ? "" : ` status-${tone}`}${live ? " status-live" : ""}`}>
       {children}
     </span>
   );
 }
 
-/** Loud badge on every placeholder offer (not real data). */
+/** Solid red tag on every placeholder offer (not real data). */
 export function PlaceholderBadge() {
   return (
-    <span className="badge-placeholder" title="Generated overnight as a stand-in. Not a real product, shop or price.">
-      PLACEHOLDER DATA
+    <span className="placeholder-tag" title="Generated as a stand-in. Not a real product, shop or price.">
+      Placeholder
     </span>
   );
 }
 
-/** Disclosure badges for the offer's data source (architecture §12). */
+/** Disclosure tags for the offer's data source (architecture §12). */
 export function SourceBadges({ source, observationSource }: { source: OfferSource; observationSource: OfferSource }) {
   const demoBadges = (process.env.NEXT_PUBLIC_DEMO_BADGES ?? process.env.DEMO_BADGES ?? "on") !== "off";
   return (
     <>
       {source === "placeholder" && <PlaceholderBadge />}
-      {source === "manual_snapshot" && demoBadges && <Chip title="Copied by hand from the shop's page; no live research adapter.">Demo data</Chip>}
+      {source === "manual_snapshot" && demoBadges && (
+        <span className="tag" title="Copied by hand from the shop's page; no live research adapter.">
+          Demo data
+        </span>
+      )}
       {observationSource === "simulated" && (
-        <Chip tone="orange" title="Changed with the admin 'simulate price change' button.">
+        <span className="tag !text-[var(--rust)]" title="Changed with the admin 'simulate price change' button.">
           Simulated price
-        </Chip>
+        </span>
       )}
     </>
   );
 }
 
-const REC_TONE: Record<string, Tone> = { buy: "green", substitute: "blue", wait: "neutral", consolidate: "blue", skip: "neutral", clarify: "orange" };
+const REC_TONE: Record<string, Tone> = { buy: "moss", substitute: "cobalt", wait: "neutral", consolidate: "cobalt", skip: "neutral", clarify: "rust" };
 
-export function RecChip({ type }: { type: string | null }) {
-  if (!type) return null;
-  return <Chip tone={REC_TONE[type] ?? "neutral"}>{REC_LABEL[type] ?? type}</Chip>;
-}
-
-export function StateChip({ state, researchStatus }: { state: string; researchStatus: string }) {
+/** What the agent recommends, or what state the mission is in: one word, never two. */
+export function MissionStatus({ state, researchStatus, recType }: { state: string; researchStatus: string; recType: string | null }) {
   if (researchStatus === "researching")
     return (
-      <Chip tone="blue" dot pulse>
+      <Status tone="cobalt" live>
         Researching
-      </Chip>
+      </Status>
     );
-  if (researchStatus === "failed") return <Chip tone="red" dot>Research failed</Chip>;
-  if (state === "needs_input") return <Chip tone="orange" dot>Needs you</Chip>;
-  if (state === "active") return null;
-  return <Chip>{STATE_LABEL[state] ?? state}</Chip>;
+  if (researchStatus === "failed") return <Status tone="red">Research failed</Status>;
+  if (state === "needs_input") return <Status tone="rust">Needs you</Status>;
+  if (state !== "active") return <Status>{STATE_LABEL[state] ?? state}</Status>;
+  if (!recType) return null;
+  return <Status tone={REC_TONE[recType] ?? "neutral"}>{REC_LABEL[recType] ?? recType}</Status>;
 }

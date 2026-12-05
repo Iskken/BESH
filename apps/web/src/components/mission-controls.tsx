@@ -35,41 +35,41 @@ export function MissionActions({ id, state }: { id: string; state: string }) {
   if (state === "done") return <p className="text-[14px] secondary">This mission is closed.</p>;
   return (
     <div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
         {state === "paused" ? (
-          <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => act("resume")}>
+          <button className="act" disabled={pending} onClick={() => act("resume")}>
             Resume
           </button>
         ) : (
           <>
-            <button className="btn btn-sm" disabled={pending} onClick={() => act("recheck")} title="Runs the same research a scheduler would. No scheduler is running.">
-              Recheck now
+            <button className="act" disabled={pending} onClick={() => act("recheck")} title="Runs the same research a scheduler would. No scheduler is running.">
+              {pending ? "Working…" : "Recheck now"}
             </button>
-            <button className="btn btn-sm" disabled={pending} onClick={() => act("pause")}>
+            <button className="act" disabled={pending} onClick={() => act("pause")}>
               Pause
             </button>
           </>
         )}
-        <button className="btn btn-sm" disabled={pending} onClick={() => setClosing((x) => !x)} aria-expanded={closing}>
+        <button className="act" disabled={pending} onClick={() => setClosing((x) => !x)} aria-expanded={closing}>
           Close…
         </button>
-        <button className="btn btn-plain btn-sm" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "not_interested" }))}>
+        <button className="act act-quiet" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "not_interested" }))}>
           Not interested
         </button>
       </div>
       {closing && (
-        <div className="mt-3 space-y-2 rounded-[14px] bg-[var(--glass-thin)] p-3">
+        <div className="mt-3 space-y-2">
           <label className="label" htmlFor={`res-${id}`}>
             How did it end?
           </label>
-          <select id={`res-${id}`} className="field-input !py-2" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+          <select id={`res-${id}`} className="field-input" value={resolution} onChange={(e) => setResolution(e.target.value)}>
             <option value="bought">I bought it</option>
             <option value="skipped">I decided not to buy</option>
             <option value="not_needed">No longer needed</option>
           </select>
           {resolution === "bought" && (
             <input
-              className="field-input !py-2"
+              className="field-input"
               placeholder="What you paid, in Ft (optional)"
               inputMode="numeric"
               value={paid}
@@ -98,7 +98,7 @@ export function CommentEditor({ id, revision, comment, mode }: { id: string; rev
     return (
       <div className="space-y-2">
         <textarea className="field-input" rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="Why you want this" />
-        <div className="flex gap-2">
+        <div className="flex items-center gap-4">
           <button
             className="btn btn-primary btn-sm"
             disabled={pending}
@@ -111,7 +111,7 @@ export function CommentEditor({ id, revision, comment, mode }: { id: string; rev
           >
             Save and re-run
           </button>
-          <button className="btn btn-sm" onClick={() => setEditing(false)}>
+          <button className="act act-quiet text-[14px]" onClick={() => setEditing(false)}>
             Cancel
           </button>
         </div>
@@ -120,12 +120,12 @@ export function CommentEditor({ id, revision, comment, mode }: { id: string; rev
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button className="btn btn-sm" onClick={() => setEditing(true)}>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <button className="act text-[14px]" onClick={() => setEditing(true)}>
         Edit reason
       </button>
       {mode && (
-        <div className="flex rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] p-1" role="radiogroup" aria-label="What to compare">
+        <div className="segmented" role="radiogroup" aria-label="What to compare">
           {(
             [
               ["exact", "This product"],
@@ -138,9 +138,6 @@ export function CommentEditor({ id, revision, comment, mode }: { id: string; rev
               aria-checked={mode === value}
               disabled={pending || mode === value}
               onClick={() => run(() => api(`/api/missions/${id}`, { revision, mode: value }, "PATCH"))}
-              className={`rounded-full px-3 py-1 text-[13px] font-medium transition ${
-                mode === value ? "bg-[var(--glass-strong)] shadow-[inset_0_1px_0_var(--glass-rim),0_1px_3px_rgb(15_30_60/0.15)]" : "secondary hover:text-[var(--ink)]"
-              }`}
             >
               {label}
             </button>
@@ -170,9 +167,9 @@ export function RequirementsEditor({ id, revision, requirements }: { id: string;
     return (
       <li key={r.id} className="py-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[15px] font-medium">{tagLabel(`${r.key}:${r.value}`)}</span>
-          <span className={`chip ${r.hard ? "chip-blue" : ""}`}>{r.hard ? "Must have" : "Nice to have"}</span>
-          {r.needsConfirmation && <span className="chip chip-orange">Please confirm</span>}
+          <span className="font-medium">{tagLabel(`${r.key}:${r.value}`)}</span>
+          <span className={`tag ${r.hard ? "tag-cobalt" : ""}`}>{r.hard ? "Must have" : "Nice to have"}</span>
+          {r.needsConfirmation && <span className="status status-rust">Confirm?</span>}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px]">
           <span className="muted">
@@ -180,14 +177,14 @@ export function RequirementsEditor({ id, revision, requirements }: { id: string;
             {r.source === "inferred" ? ` · ${Math.round(r.confidence * 100)}% sure` : ""}
           </span>
           {r.needsConfirmation && (
-            <button className="link font-medium" disabled={pending} onClick={() => save(list.map((x, j) => (j === i ? { ...x, confirmed: true } : x)))}>
+            <button className="act" disabled={pending} onClick={() => save(list.map((x, j) => (j === i ? { ...x, confirmed: true } : x)))}>
               Confirm
             </button>
           )}
-          <button className="link" disabled={pending} onClick={() => save(list.map((x, j) => (j === i ? { ...x, hard: !x.hard } : x)))}>
+          <button className="act font-normal" disabled={pending} onClick={() => save(list.map((x, j) => (j === i ? { ...x, hard: !x.hard } : x)))}>
             {r.hard ? "Make optional" : "Make required"}
           </button>
-          <button className="text-[var(--red)] hover:underline" disabled={pending} onClick={() => save(list.filter((_, j) => j !== i))}>
+          <button className="act act-danger font-normal" disabled={pending} onClick={() => save(list.filter((_, j) => j !== i))}>
             Remove
           </button>
         </div>
@@ -197,13 +194,13 @@ export function RequirementsEditor({ id, revision, requirements }: { id: string;
 
   return (
     <div className={pending ? "opacity-60 transition" : "transition"}>
-      <div className="label">What you said</div>
-      <ul className="divide-y divide-[var(--hairline)]">{stated.length ? stated.map(row) : <li className="py-2 text-[14px] muted">Nothing specific.</li>}</ul>
-      <div className="label mt-3">What I inferred</div>
-      <ul className="divide-y divide-[var(--hairline)]">{others.length ? others.map(row) : <li className="py-2 text-[14px] muted">Nothing inferred.</li>}</ul>
+      <div className="label">You said</div>
+      <ul className="rows">{stated.length ? stated.map(row) : <li className="py-2 text-[14px] muted">Nothing specific.</li>}</ul>
+      <div className="label mt-4">I inferred</div>
+      <ul className="rows">{others.length ? others.map(row) : <li className="py-2 text-[14px] muted">Nothing inferred.</li>}</ul>
       {adding ? (
-        <div className="mt-3 space-y-2 rounded-[14px] bg-[var(--glass-thin)] p-3">
-          <select className="field-input !py-2" value={newTag} onChange={(e) => setNewTag(e.target.value)} aria-label="Requirement">
+        <div className="mt-3 space-y-2">
+          <select className="field-input" value={newTag} onChange={(e) => setNewTag(e.target.value)} aria-label="Requirement">
             {CAPABILITIES.map((c) => (
               <option key={c} value={c}>
                 {tagLabel(c)}
@@ -211,9 +208,9 @@ export function RequirementsEditor({ id, revision, requirements }: { id: string;
             ))}
           </select>
           <label className="flex items-center gap-2 text-[14px]">
-            <input type="checkbox" className="h-4 w-4 accent-[var(--blue)]" checked={newHard} onChange={(e) => setNewHard(e.target.checked)} /> Must have
+            <input type="checkbox" className="h-4 w-4 accent-[var(--cobalt)]" checked={newHard} onChange={(e) => setNewHard(e.target.checked)} /> Must have
           </label>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-4">
             <button
               className="btn btn-primary btn-sm"
               disabled={pending}
@@ -225,14 +222,14 @@ export function RequirementsEditor({ id, revision, requirements }: { id: string;
             >
               Add and re-run
             </button>
-            <button className="btn btn-sm" onClick={() => setAdding(false)}>
+            <button className="act act-quiet text-[14px]" onClick={() => setAdding(false)}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <button className="btn btn-plain btn-sm mt-2 !px-0" onClick={() => setAdding(true)}>
-          + Add requirement
+        <button className="act mt-3 text-[14px]" onClick={() => setAdding(true)}>
+          Add requirement
         </button>
       )}
       <ErrorText error={error} />
@@ -245,7 +242,7 @@ export function ClarifyForm({ id, question }: { id: string; question: string }) 
   const [answer, setAnswer] = useState("");
   return (
     <form
-      className="rounded-[18px] bg-[color-mix(in_srgb,var(--orange)_12%,transparent)] p-4"
+      className="rounded-[10px] border border-[color-mix(in_srgb,var(--rust)_40%,transparent)] p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (answer.trim()) run(() => api(`/api/missions/${id}/feedback`, { action: "answer_question", answer }));
@@ -265,18 +262,18 @@ export function ClarifyForm({ id, question }: { id: string; question: string }) 
   );
 }
 
-export function OfferActions({ id, offerId, accepted }: { id: string; offerId: string; accepted: boolean }) {
+export function OfferActions({ id, offerId, accepted, primary }: { id: string; offerId: string; accepted: boolean; primary?: boolean }) {
   const { pending, error, run } = useAction();
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px]">
       {accepted ? (
-        <span className="chip chip-green">You picked this</span>
+        <span className="status status-moss">Your pick</span>
       ) : (
-        <button className="btn btn-sm" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "accept_offer", offerId }))}>
+        <button className={primary ? "btn btn-primary" : "act"} disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "accept_offer", offerId }))}>
           I&apos;ll take this
         </button>
       )}
-      <button className="btn btn-plain btn-sm !text-[var(--ink-3)]" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "reject_offer", offerId }))}>
+      <button className="act act-quiet font-normal" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "reject_offer", offerId }))}>
         Not for me
       </button>
       <ErrorText error={error} />
@@ -288,7 +285,7 @@ export function ShowAlternatives({ id }: { id: string }) {
   const { pending, error, run } = useAction();
   return (
     <div>
-      <button className="btn btn-sm" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "opt_in_alternatives" }))}>
+      <button className="act text-[14px]" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "opt_in_alternatives" }))}>
         Show alternatives too
       </button>
       <ErrorText error={error} />
