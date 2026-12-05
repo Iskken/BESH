@@ -1,0 +1,659 @@
+{
+  "collectedAt": "2026-12-05T02:00:00+01:00",
+  "collectedBy": "placeholder (generated overnight, NOT real data)",
+  "offers": [
+    {
+      "id": "ph_001",
+      "title": "[PLACEHOLDER] Xiaomi Mi 16-in-1 Electric Precision Screwdriver",
+      "brand": "Xiaomi",
+      "model": "Mi 16-in-1 Electric Precision",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:precision",
+        "use:electronics_repair",
+        "bits:phillips",
+        "bits:torx",
+        "bits:flat",
+        "feature:usb_c",
+        "feature:case_included",
+        "gift:presentable"
+      ],
+      "specs": {
+        "bits": 24,
+        "torque_nm": 0.4
+      },
+      "retailer": "Placeholder Retailer A",
+      "url": "https://example.invalid/ph_001",
+      "condition": "new",
+      "price": 19990,
+      "shipping": null,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder. Shipping not shown before checkout.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_002",
+      "title": "[PLACEHOLDER] Xiaomi Mi 16-in-1 Electric Precision Screwdriver",
+      "brand": "Xiaomi",
+      "model": "Mi 16-in-1 Electric Precision",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:precision",
+        "use:electronics_repair",
+        "bits:phillips",
+        "bits:torx",
+        "bits:flat",
+        "feature:usb_c",
+        "feature:case_included",
+        "gift:presentable"
+      ],
+      "specs": {
+        "bits": 24,
+        "torque_nm": 0.4
+      },
+      "retailer": "Placeholder Retailer B",
+      "url": "https://example.invalid/ph_002",
+      "condition": "new",
+      "price": 18490,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_003",
+      "title": "[PLACEHOLDER] Xiaomi Mi 16-in-1 Electric Precision Screwdriver",
+      "brand": "Xiaomi",
+      "model": "Mi 16-in-1 Electric Precision",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:precision",
+        "use:electronics_repair",
+        "bits:phillips",
+        "bits:torx",
+        "bits:flat",
+        "feature:usb_c",
+        "feature:case_included",
+        "gift:presentable"
+      ],
+      "specs": {
+        "bits": 24,
+        "torque_nm": 0.4
+      },
+      "retailer": "Placeholder Retailer C",
+      "url": "https://example.invalid/ph_003",
+      "condition": "new",
+      "price": 17990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_004",
+      "title": "[PLACEHOLDER] 6-piece manual screwdriver set",
+      "brand": "GenericTools",
+      "model": "MS-6",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat"
+      ],
+      "specs": {
+        "pieces": 6
+      },
+      "retailer": "Placeholder Retailer A",
+      "url": "https://example.invalid/ph_004",
+      "condition": "new",
+      "price": 2990,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_005",
+      "title": "[PLACEHOLDER] 12-piece screwdriver set with magnetic tips",
+      "brand": "GenericTools",
+      "model": "MS-12",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:pozidriv"
+      ],
+      "specs": {
+        "pieces": 12
+      },
+      "retailer": "Placeholder Retailer B",
+      "url": "https://example.invalid/ph_005",
+      "condition": "new",
+      "price": 4990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_006",
+      "title": "[PLACEHOLDER] Ratchet screwdriver with 32 bits and case",
+      "brand": "HandyPro",
+      "model": "RS-32",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:torx",
+        "bits:hex",
+        "bits:pozidriv",
+        "feature:case_included"
+      ],
+      "specs": {
+        "bits": 32
+      },
+      "retailer": "Placeholder Retailer C",
+      "url": "https://example.invalid/ph_006",
+      "condition": "new",
+      "price": 6990,
+      "shipping": null,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder. Shipping unknown.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_007",
+      "title": "[PLACEHOLDER] Premium 9-piece workshop screwdriver set",
+      "brand": "HandyPro",
+      "model": "WS-9",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:pozidriv",
+        "gift:presentable"
+      ],
+      "specs": {
+        "pieces": 9
+      },
+      "retailer": "Placeholder Retailer D",
+      "url": "https://example.invalid/ph_007",
+      "condition": "new",
+      "price": 11990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_008",
+      "title": "[PLACEHOLDER] Allen key + screwdriver furniture kit",
+      "brand": "GenericTools",
+      "model": "FK-20",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "bits:phillips",
+        "bits:hex",
+        "bits:flat"
+      ],
+      "specs": {
+        "pieces": 20
+      },
+      "retailer": "Placeholder Retailer E",
+      "url": "https://example.invalid/ph_008",
+      "condition": "new",
+      "price": 3490,
+      "shipping": 790,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_009",
+      "title": "[PLACEHOLDER] Manual precision screwdriver kit 25-in-1",
+      "brand": "FineFix",
+      "model": "PK-25",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:precision",
+        "use:electronics_repair",
+        "bits:phillips",
+        "bits:torx",
+        "bits:flat",
+        "bits:hex",
+        "feature:case_included"
+      ],
+      "specs": {
+        "bits": 25
+      },
+      "retailer": "Placeholder Retailer A",
+      "url": "https://example.invalid/ph_009",
+      "condition": "new",
+      "price": 3990,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_010",
+      "title": "[PLACEHOLDER] Electric precision screwdriver pen",
+      "brand": "FineFix",
+      "model": "EP-1",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:precision",
+        "use:electronics_repair",
+        "bits:phillips",
+        "bits:torx",
+        "feature:usb_c"
+      ],
+      "specs": {
+        "bits": 12,
+        "torque_nm": 0.3
+      },
+      "retailer": "Placeholder Retailer B",
+      "url": "https://example.invalid/ph_010",
+      "condition": "new",
+      "price": 8990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_011",
+      "title": "[PLACEHOLDER] Precision repair kit 60-in-1 for phones and laptops",
+      "brand": "FineFix",
+      "model": "PK-60",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:manual",
+        "size:precision",
+        "use:electronics_repair",
+        "bits:phillips",
+        "bits:torx",
+        "bits:flat",
+        "bits:hex",
+        "bits:pozidriv",
+        "feature:case_included"
+      ],
+      "specs": {
+        "bits": 60
+      },
+      "retailer": "Placeholder Retailer C",
+      "url": "https://example.invalid/ph_011",
+      "condition": "new",
+      "price": 6490,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_012",
+      "title": "[PLACEHOLDER] Cordless electric screwdriver 3.6V with 10 bits",
+      "brand": "VoltWorks",
+      "model": "ES-36",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:pozidriv",
+        "feature:usb_c"
+      ],
+      "specs": {
+        "voltage_v": 3.6,
+        "torque_nm": 4,
+        "bits": 10
+      },
+      "retailer": "Placeholder Retailer A",
+      "url": "https://example.invalid/ph_012",
+      "condition": "new",
+      "price": 9990,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_013",
+      "title": "[PLACEHOLDER] Electric screwdriver 4V with torque settings and case",
+      "brand": "VoltWorks",
+      "model": "ES-40T",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:torx",
+        "bits:hex",
+        "bits:pozidriv",
+        "feature:torque_adjustable",
+        "feature:case_included",
+        "feature:usb_c",
+        "gift:presentable"
+      ],
+      "specs": {
+        "voltage_v": 4,
+        "torque_nm": 6,
+        "bits": 32
+      },
+      "retailer": "Placeholder Retailer D",
+      "url": "https://example.invalid/ph_013",
+      "condition": "new",
+      "price": 15990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_014",
+      "title": "[PLACEHOLDER] Compact electric screwdriver 3.6V",
+      "brand": "HandyPro",
+      "model": "CE-36",
+      "gtin": null,
+      "category": "screwdriver",
+      "capabilities": [
+        "power:electric",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat"
+      ],
+      "specs": {
+        "voltage_v": 3.6,
+        "torque_nm": 3
+      },
+      "retailer": "Placeholder Retailer E",
+      "url": "https://example.invalid/ph_014",
+      "condition": "new",
+      "price": 7490,
+      "shipping": null,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder. Shipping unknown.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_015",
+      "title": "[PLACEHOLDER] Cordless drill-driver 12V, 2 batteries",
+      "brand": "VoltWorks",
+      "model": "CD-12",
+      "gtin": null,
+      "category": "drill",
+      "capabilities": [
+        "power:cordless_drill",
+        "power:electric",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:drilling_wall",
+        "use:general_household",
+        "feature:torque_adjustable",
+        "feature:case_included"
+      ],
+      "specs": {
+        "voltage_v": 12,
+        "torque_nm": 30
+      },
+      "retailer": "Placeholder Retailer B",
+      "url": "https://example.invalid/ph_015",
+      "condition": "new",
+      "price": 24990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_016",
+      "title": "[PLACEHOLDER] Cordless drill 18V brushless",
+      "brand": "VoltWorks",
+      "model": "CD-18B",
+      "gtin": null,
+      "category": "drill",
+      "capabilities": [
+        "power:cordless_drill",
+        "power:electric",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:drilling_wall",
+        "use:general_household",
+        "feature:torque_adjustable"
+      ],
+      "specs": {
+        "voltage_v": 18,
+        "torque_nm": 50
+      },
+      "retailer": "Placeholder Retailer C",
+      "url": "https://example.invalid/ph_016",
+      "condition": "new",
+      "price": 34990,
+      "shipping": 1490,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_017",
+      "title": "[PLACEHOLDER] Household tool set 40 pieces",
+      "brand": "GenericTools",
+      "model": "HT-40",
+      "gtin": null,
+      "category": "tool_set",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:general_household",
+        "use:furniture_assembly",
+        "bits:phillips",
+        "bits:flat",
+        "bits:hex",
+        "feature:case_included"
+      ],
+      "specs": {
+        "pieces": 40
+      },
+      "retailer": "Placeholder Retailer A",
+      "url": "https://example.invalid/ph_017",
+      "condition": "new",
+      "price": 12990,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_018",
+      "title": "[PLACEHOLDER] Home tool kit 82 pieces in case",
+      "brand": "HandyPro",
+      "model": "HT-82",
+      "gtin": null,
+      "category": "tool_set",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:general_household",
+        "use:furniture_assembly",
+        "bits:phillips",
+        "bits:flat",
+        "bits:torx",
+        "bits:hex",
+        "bits:pozidriv",
+        "feature:case_included",
+        "gift:presentable"
+      ],
+      "specs": {
+        "pieces": 82
+      },
+      "retailer": "Placeholder Retailer D",
+      "url": "https://example.invalid/ph_018",
+      "condition": "new",
+      "price": 19990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_019",
+      "title": "[PLACEHOLDER] Basic starter tool set 24 pieces",
+      "brand": "GenericTools",
+      "model": "HT-24",
+      "gtin": null,
+      "category": "tool_set",
+      "capabilities": [
+        "power:manual",
+        "size:standard",
+        "use:general_household",
+        "use:furniture_assembly",
+        "bits:phillips",
+        "bits:flat"
+      ],
+      "specs": {
+        "pieces": 24
+      },
+      "retailer": "Placeholder Retailer E",
+      "url": "https://example.invalid/ph_019",
+      "condition": "new",
+      "price": 7990,
+      "shipping": 790,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_020",
+      "title": "[PLACEHOLDER] Cordless drill 12V + 60-piece bit and tool bundle",
+      "brand": "VoltWorks",
+      "model": "CD-12-KIT60",
+      "gtin": null,
+      "category": "bundle",
+      "capabilities": [
+        "power:cordless_drill",
+        "power:electric",
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:drilling_wall",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:torx",
+        "bits:hex",
+        "bits:pozidriv",
+        "feature:torque_adjustable",
+        "feature:case_included"
+      ],
+      "specs": {
+        "voltage_v": 12,
+        "pieces": 60
+      },
+      "retailer": "Placeholder Retailer B",
+      "url": "https://example.invalid/ph_020",
+      "condition": "new",
+      "price": 32990,
+      "shipping": 0,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    },
+    {
+      "id": "ph_021",
+      "title": "[PLACEHOLDER] Electric screwdriver + 40-piece household tool bundle",
+      "brand": "HandyPro",
+      "model": "ES-HT40",
+      "gtin": null,
+      "category": "bundle",
+      "capabilities": [
+        "power:electric",
+        "power:manual",
+        "size:standard",
+        "use:furniture_assembly",
+        "use:general_household",
+        "bits:phillips",
+        "bits:flat",
+        "bits:hex",
+        "bits:pozidriv",
+        "feature:case_included"
+      ],
+      "specs": {
+        "voltage_v": 3.6,
+        "pieces": 40
+      },
+      "retailer": "Placeholder Retailer C",
+      "url": "https://example.invalid/ph_021",
+      "condition": "new",
+      "price": 18990,
+      "shipping": 990,
+      "inStock": true,
+      "observedAt": "2026-12-05T02:00:00+01:00",
+      "notes": "Placeholder offer generated overnight. Not a real product or price.",
+      "source": "placeholder"
+    }
+  ]
+}

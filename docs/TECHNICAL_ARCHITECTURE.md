@@ -573,7 +573,7 @@ Work packages in dependency order. Each one ends in something you can see workin
 
 | WP | Deliverable | Acceptance check | Depends on |
 |---|---|---|---|
-| **WP1** Scaffold | pnpm workspace, Next.js app, Drizzle schema + migration, `packages/shared` with Zod schemas and money helpers, seed + reset scripts | `pnpm dev` serves `/`; `pnpm seed` creates the DB; money tests pass | — |
+| **WP1** Scaffold ✅ | pnpm workspace, Next.js app, Drizzle schema + migration, `packages/shared` with Zod schemas and money helpers, seed + reset scripts | `pnpm dev` serves `/`; `pnpm seed` creates the DB; money tests pass | — |
 | **WP2** Fixtures | `offers.json` with 20–30 real offers (§5.3) + `FixtureProvider` | Seed loads all offers; search by capability returns sensible sets | WP1 |
 | **WP3** LLM adapter + intent | Adapter (both providers), `interpret-intent` prompt, cache, eval script | `eval:intent` shows six materially different interpretations | WP1 |
 | **WP4** Capture API + extension | `POST /api/captures` with idempotency; MV3 popup with extraction | Saving from the supported retailer creates exactly one mission; reload shows it | WP1 |
