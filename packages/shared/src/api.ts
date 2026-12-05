@@ -95,6 +95,9 @@ export interface OfferView {
 export interface CandidateView extends OfferView {
   exact: boolean;
   fit: Fit;
+  /** Fails a hard requirement (only exact matches are shown in that state). */
+  unsuitable: boolean;
+  failedRequirements: string[];
   unverifiedRequirements: string[];
   softFit: number | null;
   tradeoffs: string[];

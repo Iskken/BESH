@@ -12,7 +12,7 @@ were skipped on purpose.
 | WP2 Fixtures | ⏭ skipped (human, morning) | Placeholder catalog in `data/fixtures/offers.placeholder.json` stands in |
 | WP3 LLM adapter + intent | ✅ done (fake-verified only) | `LlmAdapter` with Anthropic (forced tool call), OpenAI (strict JSON-schema output) and `FakeLlmAdapter`; one validation retry then fallback; SQLite response cache (`llm_cache`); `interpret-intent` prompt v1; code rules from §4.3; `pnpm --filter web eval:intent`. **Real providers have never been called** (no keys overnight). |
 | WP4 Capture API + extension | ✅ done | `POST /api/captures` (Zod-validated, idempotent on `idempotencyKey`, CORS for `chrome-extension://`, responds 201 then runs the pipeline via `after()`). MV3 extension in `apps/extension`: popup with JSON-LD → og → document-title extraction, editable title/price when metadata is missing, draft comment kept in `chrome.storage.local` until the API confirms, idempotency key = sha256(canonicalUrl + comment + minute). Smoke-tested in real headless Chromium against a local JSON-LD test page: one mission created, intent stored. **Not yet tried on a real Hungarian retailer page.** |
-| WP5 Match + recommend | not started | |
+| WP5 Match + recommend | ✅ done | `FixtureProvider` (SQL-loaded catalog, latest observation per offer), exact match (GTIN / brand+model / same URL), hard filter with a conflict table, `rank-candidates` + `explain-recommendation` prompts with code post-checks (no foreign offer IDs; no prices, savings or URLs in explanation text), decision table rows 1–7 in `decision.ts`, revision guard before every write, API: `GET /api/missions`, `GET/PATCH /api/missions/:id`, `POST …/actions`, `POST …/feedback`. With the fake LLM the six spec comments give: buy, buy, wait (cool-off), clarify, substitute, substitute. |
 | WP6 Wishlist UI | not started | |
 | WP7 Cross-mission | not started | |
 | WP8 Notifications | not started | |
@@ -75,6 +75,29 @@ fake adapter automatically.
 21. `canonicalizeUrl` lives in `@lurk/shared` so the extension and the API agree (drops hash, `utm_*`, `gclid`,
     `fbclid`, trailing slash).
 22. No extension icons yet (Chrome shows its default letter icon).
+23. **A clarifying question blocks evaluation only** when `mode = unclear`, or for a gift without a deadline
+    (spec §6 says clarification is not a mandatory gate). Otherwise the question is ignored by the decision table.
+24. **Answering a question** appends `(Answer to "<question>": <answer>)` to the stored comment and re-interprets.
+    The prompt is told to use such answers and not ask again.
+25. **Exact matches go through the hard filter too.** If the exact product fails a hard requirement (e.g. the
+    Xiaomi precision kit for wardrobe assembly) it is still listed under *Exact matches* but marked unsuitable
+    and can never be `buy`. This follows the guardrail "precision kit is never recommended for furniture".
+26. **`flexible_need` counts as opting into alternatives** for decision row 5 ("Any screwdriver set would be
+    useful" literally opts in).
+27. **Row 6 (`buy`) needs a complete total** (known shipping) and `inStock === true`; unknown shipping or
+    stock never qualifies. Row 5 likewise needs a complete total for the ≥20% test.
+28. **Ranking covers alternatives only** (max 15, cheapest first); exact matches are ordered by total.
+    Unranked or tied offers sort by total. The fake ranker scores soft-requirement hits (+ a price bonus
+    when price concern is some/strong).
+29. **Search categories**: from the exact match's category, else a title keyword guess; screwdriver needs also
+    search tool sets and bundles (and drills only when power is wanted).
+30. **Edits**: a changed comment re-interprets the intent; edited requirements are stored as-is (changed ones
+    become `user_corrected`) and the intent is *not* re-interpreted, so corrections can't be overwritten.
+    A PATCH with both a comment and requirements applies only the comment.
+31. **Feedback semantics**: `reject_offer` excludes that offer and re-runs; `not_interested` → `skip`;
+    `accept_offer` is only recorded (the user then closes the mission as bought). I added an
+    `opt_in_alternatives` feedback action (decision row 5 needs a way to opt in).
+32. **`recheck` re-runs at the same revision**; `resume` bumps it.
 9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
 
 ## What is mocked / placeholder right now

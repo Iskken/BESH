@@ -32,6 +32,7 @@ Rules:
 - clarifyingQuestion: at most one, and only if the answer would change the recommendation (e.g. a gift deadline). Otherwise null.
 - assumptions: short sentences shown to the user explaining what you assumed.
 - If there is no comment, do not invent a motivation.
+- The comment may end with (Answer to "…": …) lines: the user's answers to your earlier question. Use them and don't ask again.
 
 Capability vocabulary:
 ${CAPABILITIES.join("\n")}
@@ -103,6 +104,12 @@ export function fakeInterpretIntent(input: InterpretIntentInput): Intent {
   if (furniture && !electronics) {
     req("size", "standard", false, "inferred", 0.75);
     assumptions.push("Assumed a standard-size tool, since precision bits are too small for furniture screws.");
+  }
+
+  // The user already answered our question (appended to the comment by the feedback API).
+  if (c.includes("(answer to")) {
+    clarifyingQuestion = null;
+    unknowns.splice(0, unknowns.length);
   }
 
   const priceConcern: Intent["priceConcern"] = priceStrong ? "strong" : priceSome ? "some" : "unknown";
