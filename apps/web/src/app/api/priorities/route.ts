@@ -6,7 +6,6 @@ import { loadContext } from "@/server/agent/context";
 import { prioritize, setPriorityByUser, BUCKETS } from "@/server/agent/priority";
 import { toBoard } from "@/server/agent/board";
 import { getDb, schema } from "@/server/db";
-import { nowIso } from "@/server/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,11 +38,12 @@ export const POST = handle(async (req: Request) => {
     const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, a.missionId)).limit(1);
     if (!m || m.userId !== userId) throw new HttpError(404, "not_found", "Item not found");
   }
-  if (a.action === "resort") fallbackUsed = (await prioritize(await loadContext(userId))).fallbackUsed;
+  if (a.action === "resort") fallbackUsed = (await prioritize(await loadContext(userId), "all")).fallbackUsed;
   if (a.action === "move") await setPriorityByUser(a.missionId, a.bucket, "Moved by you.");
   if (a.action === "release") {
     const db = await getDb();
-    await db.update(schema.itemPriorities).set({ setBy: "agent", updatedAt: nowIso() }).where(eq(schema.itemPriorities.missionId, a.missionId));
+    // Hand just this item back: drop its bucket and let the agent sort it against the others.
+    await db.delete(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, a.missionId));
     fallbackUsed = (await prioritize(await loadContext(userId))).fallbackUsed;
   }
   return json({ ...(await board(userId)), fallbackUsed }, { req });

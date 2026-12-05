@@ -22,7 +22,7 @@ if (msg) {
   for (const m of r.moved) console.log(`  moved: ${m}`);
   if (r.fallbackUsed) console.log("  (fallback used)");
 } else {
-  const p = await prioritize(await loadContext(userId));
+  const p = await prioritize(await loadContext(userId), "all");
   console.log(`\nPriorities${p.fallbackUsed ? " (rule fallback)" : ""}:`);
   const ctx = await loadContext(userId);
   for (const i of ctx.items) console.log(`  ${(i.priority?.bucket ?? "-").padEnd(9)} ${i.title}\n            ${i.priority?.reason ?? ""}${i.priority?.deadline ? ` · by ${i.priority.deadline}` : ""}`);

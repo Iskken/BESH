@@ -120,7 +120,7 @@ async function handle(chatId: string, text: string, messageId: number, firstName
   if (cmd === "/list") return send1(await listText(user.id));
   if (cmd === "/memory") return send1(await memoryText(user.id));
   if (cmd === "/sort") {
-    const r = await prioritize(await loadContext(user.id));
+    const r = await prioritize(await loadContext(user.id), "all");
     return send1(`${r.fallbackUsed ? "Sorted with simple rules (AI unavailable).\n\n" : ""}${await listText(user.id)}`);
   }
   if (cmd === "/check") {
