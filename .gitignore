@@ -10,3 +10,6 @@ lurk.db-*
 *.db
 apps/extension/dist/
 .DS_Store
+.vercel
+.env*
+!.env.example

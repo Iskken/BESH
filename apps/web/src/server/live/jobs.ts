@@ -22,6 +22,12 @@ const FETCH_RESERVE_MS = 12_000;
 const DISCOVER_RESERVE_MS = 30_000;
 const CONCURRENCY = 4;
 const ACTIVE = ["active", "needs_input"] as const;
+/**
+ * Vercel Hobby runs the cron once a day, so the daily run takes every row due before the NEXT run
+ * (~24 h, minus Vercel's up-to-59-min jitter). Without this, a page checked mid-day (Recheck now, a new
+ * capture) would be due a few hours after 05:07 and wait almost two days.
+ */
+export const DAILY_LOOKAHEAD_MS = 22 * 60 * 60 * 1000;
 
 export interface RecheckSummary {
   checked: number;
@@ -49,12 +55,13 @@ export interface DailySummary {
  * Claim due rows atomically (UPDATE … WHERE … RETURNING with SKIP LOCKED) so an overlapping run
  * (cron + Recheck now) never checks the same row twice. Paused and done missions are never checked.
  */
-async function claimDue(limit: number, missionId?: string) {
+async function claimDue(limit: number, missionId?: string, dueBy?: string) {
   const db = await getDb();
   const now = nowIso();
+  const due = dueBy ?? now;
   const lease = new Date(Date.now() + LEASE_MS).toISOString();
   const t = schema.trackedOffers;
-  const due = db
+  const dueRows = db
     .select({ id: t.id })
     .from(t)
     .innerJoin(schema.missions, eq(schema.missions.id, t.missionId))
@@ -63,13 +70,13 @@ async function claimDue(limit: number, missionId?: string) {
         inArray(schema.missions.state, [...ACTIVE]),
         or(isNull(t.claimedUntil), lt(t.claimedUntil, now)),
         // Recheck now: every tracked row of that mission. Cron: rows whose time has come.
-        missionId ? eq(t.missionId, missionId) : sql`${t.nextCheckAt} <= ${now}`,
+        missionId ? eq(t.missionId, missionId) : sql`${t.nextCheckAt} <= ${due}`,
       ),
     )
     .orderBy(asc(t.nextCheckAt))
     .limit(limit)
     .for("update", { skipLocked: true });
-  return db.update(t).set({ claimedUntil: lease }).where(inArray(t.id, due)).returning();
+  return db.update(t).set({ claimedUntil: lease }).where(inArray(t.id, dueRows)).returning();
 }
 
 async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Promise<void> {
@@ -86,10 +93,10 @@ async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Pr
  * Affected missions are re-run through the normal pipeline (revision guard, decision table,
  * notification dedupe, 10 % price-drop rule).
  */
-export async function recheckDue(limit: number, deadlineMs: number, missionId?: string): Promise<RecheckSummary> {
+export async function recheckDue(limit: number, deadlineMs: number, missionId?: string, opts: { lookaheadMs?: number } = {}): Promise<RecheckSummary> {
   const sum: RecheckSummary = { checked: 0, changed: 0, failed: 0, skippedForDeadline: 0, missions: [] };
   const db = await getDb();
-  const rows = await claimDue(limit, missionId);
+  const rows = await claimDue(limit, missionId, opts.lookaheadMs ? new Date(Date.now() + opts.lookaheadMs).toISOString() : undefined);
   if (!rows.length) return sum;
   const offers = new Map(
     (await db.select().from(schema.offers).where(inArray(schema.offers.id, [...new Set(rows.map((r) => r.offerId))]))).map((o) => [o.id, o]),
@@ -201,7 +208,7 @@ export async function rediscover(limit: number, deadlineMs: number, missionId?: 
 
 /** Cron entry point: rechecks first (cheap, no SerpApi), then discovery with the time left. */
 export async function runDaily(deadlineMs: number): Promise<DailySummary> {
-  const r = await recheckDue(500, deadlineMs);
+  const r = await recheckDue(500, deadlineMs, undefined, { lookaheadMs: DAILY_LOOKAHEAD_MS });
   // rediscover itself skips (and counts) every mission it has no time left for.
   const d = await rediscover(20, deadlineMs);
   return { checked: r.checked, changed: r.changed, failed: r.failed, newStores: d.newStores, skippedForDeadline: r.skippedForDeadline + d.skippedForDeadline };

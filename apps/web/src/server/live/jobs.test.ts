@@ -177,6 +177,15 @@ describe("rediscover and runDaily", () => {
     expect(await rediscover(10, soon())).toMatchObject({ searched: 1, newStores: 0 });
   });
 
+  it("runDaily takes rows due before the next daily run (a page checked mid-day isn't skipped for 2 days)", async () => {
+    await setup();
+    const db = await getDb();
+    const in10h = new Date(Date.now() + 10 * 3_600_000).toISOString();
+    await db.update(schema.trackedOffers).set({ nextCheckAt: in10h });
+    expect(await recheckDue(50, soon())).toMatchObject({ checked: 0 }); // not due yet for a strict run
+    expect(await runDaily(Date.now() + 120_000)).toMatchObject({ checked: 2 });
+  });
+
   it("runDaily: rechecks first; rediscover only runs with time left; summary counts", async () => {
     await setup();
     const db = await getDb();
