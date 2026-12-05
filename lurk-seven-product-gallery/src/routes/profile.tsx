@@ -10,6 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { API, signOut, useStore } from "@/lib/store";
 import { formatDay, upcoming } from "@/lib/wishlist";
+
+/** The packaged extension for this site's API: the production build talks to the deployed app. */
+const EXTENSION = API.startsWith("http://localhost")
+  ? { file: "Lurk-Extension-0.1.10.zip", version: "0.1.10" }
+  : { file: "Lurk-Extension-0.1.10.1.zip", version: "0.1.10.1" };
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
@@ -42,7 +47,17 @@ const PREFERENCES = [
 const inline =
   "h-10 rounded-xl bg-secondary/70 px-3 text-right text-[15px] text-foreground placeholder:text-muted-foreground";
 
-function Group({ id, title, hint, children }: { id?: string; title: string; hint?: string; children: ReactNode }) {
+function Group({
+  id,
+  title,
+  hint,
+  children,
+}: {
+  id?: string;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <section id={id} className="scroll-mt-28">
       <h2 className={cn(eyebrow, "px-4")}>{title}</h2>
@@ -54,7 +69,15 @@ function Group({ id, title, hint, children }: { id?: string; title: string; hint
   );
 }
 
-function Row({ label, htmlFor, children }: { label: ReactNode; htmlFor?: string; children: ReactNode }) {
+function Row({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: ReactNode;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
       {htmlFor ? (
@@ -207,7 +230,9 @@ function ProfilePage() {
                   onClick={() => togglePreference(pref)}
                   className={cn(
                     "cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200",
-                    on ? "bg-brand-soft text-brand" : "bg-secondary text-muted-foreground hover:text-foreground",
+                    on
+                      ? "bg-brand-soft text-brand"
+                      : "bg-secondary text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {pref}
@@ -276,25 +301,34 @@ function ProfilePage() {
           )}
         </Group>
 
-        <Group title="What Lurk has learned" hint="From your Telegram chats and the offers you pick. The agent updates this; you can ask it to forget things.">
+        <Group
+          title="What Lurk has learned"
+          hint="From your Telegram chats and the offers you pick. The agent updates this; you can ask it to forget things."
+        >
           {(profile.learned ?? []).length > 0 || (profile.memory ?? []).length > 0 ? (
             <>
               {(profile.learned ?? []).map((l) => (
                 <Row key={l.text} label={l.text}>
-                  <span className="text-[13px] tabular-nums text-muted-foreground">{Math.round(l.strength * 100)}%</span>
+                  <span className="text-[13px] tabular-nums text-muted-foreground">
+                    {Math.round(l.strength * 100)}%
+                  </span>
                 </Row>
               ))}
               {(profile.memory ?? []).map((m) => (
                 <Row key={m.content} label={m.content}>
                   <span className="text-[13px] text-muted-foreground">
                     {m.kind}
-                    {m.remindAt ? ` · ${new Date(m.remindAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
+                    {m.remindAt
+                      ? ` · ${new Date(m.remindAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
+                      : ""}
                   </span>
                 </Row>
               ))}
             </>
           ) : (
-            <p className="p-4 text-[15px] text-muted-foreground">Nothing yet. Chat with Lurk on Telegram or in Assistant.</p>
+            <p className="p-4 text-[15px] text-muted-foreground">
+              Nothing yet. Chat with Lurk on Telegram or in Assistant.
+            </p>
           )}
         </Group>
 
@@ -335,10 +369,16 @@ function ProfilePage() {
           <Row
             label={
               <span className="flex items-center gap-3">
-                <Puzzle className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <Puzzle
+                  className="size-5 shrink-0 text-muted-foreground"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span>
                   Browser extension
-                  <span className="block text-[13px] text-muted-foreground">Saves straight to this wishlist</span>
+                  <span className="block text-[13px] text-muted-foreground">
+                    Saves straight to this wishlist
+                  </span>
                 </span>
               </span>
             }
@@ -350,11 +390,17 @@ function ProfilePage() {
           <Row
             label={
               <span className="flex items-center gap-3">
-                <Send className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <Send
+                  className="size-5 shrink-0 text-muted-foreground"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span>
                   Telegram
                   <span className="block text-[13px] text-muted-foreground">
-                    {profile.telegramUsername ? `Signed in as ${profile.telegramUsername}` : `Chat with @${botUsername}`}
+                    {profile.telegramUsername
+                      ? `Signed in as ${profile.telegramUsername}`
+                      : `Chat with @${botUsername}`}
                   </span>
                 </span>
               </span>
@@ -378,36 +424,47 @@ function ProfilePage() {
         >
           <div className="space-y-4">
             <Button asChild size="lg" variant="brand" className="w-full">
-              <a href="/Lurk-Extension-0.1.10.zip" download="Lurk-Extension-0.1.10.zip">
+              <a href={`/${EXTENSION.file}`} download={EXTENSION.file}>
                 <Download className="size-4" aria-hidden="true" />
-                Download Lurk Extension v0.1.10 (.zip)
+                Download Lurk Extension v{EXTENSION.version} (.zip)
               </a>
             </Button>
 
             <ol className="space-y-2.5 rounded-2xl bg-secondary/60 p-4 text-sm text-foreground/90">
               <li>
                 <span className="font-semibold">1.</span> Unzip{" "}
-                <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">Lurk-Extension-0.1.10.zip</code>{" "}
+                <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">
+                  {EXTENSION.file}
+                </code>{" "}
                 to a folder.
               </li>
               <li className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <span className="font-semibold">2.</span> Open{" "}
-                  <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">chrome://extensions</code>{" "}
+                  <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">
+                    chrome://extensions
+                  </code>{" "}
                   and turn on <strong>Developer mode</strong>.
                 </span>
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => void copyText("chrome", "chrome://extensions", "chrome://extensions")}
+                  onClick={() =>
+                    void copyText("chrome", "chrome://extensions", "chrome://extensions")
+                  }
                 >
-                  {copiedKey === "chrome" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  {copiedKey === "chrome" ? (
+                    <Check className="size-3.5" />
+                  ) : (
+                    <Copy className="size-3.5" />
+                  )}
                   Copy URL
                 </Button>
               </li>
               <li>
-                <span className="font-semibold">3.</span> Click <strong>Load unpacked</strong> and pick the unzipped folder.
+                <span className="font-semibold">3.</span> Click <strong>Load unpacked</strong> and
+                pick the unzipped folder.
               </li>
             </ol>
 
@@ -434,11 +491,14 @@ function ProfilePage() {
             <p className="rounded-2xl bg-secondary/60 p-4 text-sm">
               {profile.telegramUsername ? (
                 <>
-                  You're signed in as <b>{profile.telegramUsername}</b>. Your Lurk account is that Telegram account: chat with the bot there and
-                  everything shows up here.
+                  You're signed in as <b>{profile.telegramUsername}</b>. Your Lurk account is that
+                  Telegram account: chat with the bot there and everything shows up here.
                 </>
               ) : (
-                <>Your Lurk account is your Telegram account. Set a username in Telegram (Settings → Username) to sign in on other devices.</>
+                <>
+                  Your Lurk account is your Telegram account. Set a username in Telegram (Settings →
+                  Username) to sign in on other devices.
+                </>
               )}
             </p>
             <Button asChild size="lg" variant="brand" className="w-full">
@@ -464,7 +524,10 @@ function ProfilePage() {
           </div>
         </GlassSheet>
 
-        <Group title="Account" hint="You sign in with your Telegram account. Your name is saved to Lurk.">
+        <Group
+          title="Account"
+          hint="You sign in with your Telegram account. Your name is saved to Lurk."
+        >
           <Row label="Name" htmlFor="name">
             <input
               id="name"
