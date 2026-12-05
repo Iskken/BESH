@@ -97,7 +97,7 @@ export function AlternativesLoading({
 
 const PROBLEM_TEXT: Record<string, string> = {
   ai_unavailable:
-    "My AI wasn't available (its usage limit was reached), so I couldn't plan the search or pick alternatives.",
+    "My AI couldn't plan this search, so I looked for the product by its name only and couldn't pick alternatives.",
   search_errors: "The search service kept failing for some queries.",
   budget: "This month's search budget is used up.",
 };
@@ -125,7 +125,8 @@ export function SearchOutcomeNote({
 
   // A finished search with nothing on the page, even one from before outcomes were recorded, offers a retry.
   const nothingShown = !failed && !hasResults && search.state === "ready";
-  if (!failed && !nothingShown && (!o || (hasResults && !problems.length))) return null;
+  // When the search found something, the results speak for themselves: no note.
+  if (!failed && !nothingShown) return null;
 
   let title: string;
   let body: string[];
@@ -138,7 +139,7 @@ export function SearchOutcomeNote({
             ? "It stopped before it could save anything."
             : "Something went wrong while searching.",
         ];
-  } else if (!hasResults) {
+  } else {
     title = "I couldn't find this at another store yet.";
     body = [
       !o
@@ -148,9 +149,6 @@ export function SearchOutcomeNote({
           : "The search came back without store pages I could read.",
       ...problems,
     ];
-  } else {
-    title = "Some of the search was limited.";
-    body = problems;
   }
 
   return (

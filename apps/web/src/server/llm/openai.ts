@@ -30,12 +30,24 @@ export class OpenAiAdapter implements LlmAdapter {
     this.client = new OpenAI({ apiKey, baseURL: opts.baseURL, timeout: 45_000, maxRetries: 0 });
   }
 
+  /**
+   * OpenAI reasoning models (gpt-5*, o-series) spend completion tokens on thinking before the answer: with a
+   * prompt's small answer budget they used it all and returned no content. Ask for low effort, and give
+   * the thinking its own room on top of the answer budget.
+   */
+  private reasoning(): { reasoning_effort?: "low"; extraTokens: number } {
+    const isReasoning = this.provider === "openai" && /^(gpt-5|o\d)/.test(this.model);
+    return isReasoning ? { reasoning_effort: "low", extraTokens: 4000 } : { extraTokens: 0 };
+  }
+
   async generateStructured<T>(args: GenerateArgs<T>): Promise<T> {
     const schema = toOpenAiStrictSchema(args.schema);
+    const { extraTokens, ...reasoning } = this.reasoning();
     return withValidationRetry(args.schema, args.user, async (user) => {
       const started = Date.now();
       const res = await this.createWithFallback({
-        max_completion_tokens: args.maxTokens ?? 2048,
+        max_completion_tokens: (args.maxTokens ?? 2048) + extraTokens,
+        ...reasoning,
         messages: [
           { role: "system", content: args.system },
           { role: "user", content: user },
