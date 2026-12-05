@@ -31,3 +31,6 @@ dist-ssr
 *.sln
 *.sw?
 package-lock.json
+
+# Vercel build output and project link
+.vercel

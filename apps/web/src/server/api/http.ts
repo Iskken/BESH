@@ -3,7 +3,9 @@ import type { z } from "zod";
 /** CORS for the extension (chrome-extension://…) and the local UI. */
 export function corsHeaders(req?: Request): Record<string, string> {
   const origin = req?.headers.get("origin") ?? "";
-  const allowed = origin.startsWith("chrome-extension://") || origin.startsWith("http://localhost:");
+  // The extension, local dev, and the deployed website(s) listed in LURK_WEB_ORIGINS (comma-separated).
+  const sites = (process.env.LURK_WEB_ORIGINS ?? "").split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
+  const allowed = origin.startsWith("chrome-extension://") || origin.startsWith("http://localhost:") || sites.includes(origin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "http://localhost:3000",
     "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
