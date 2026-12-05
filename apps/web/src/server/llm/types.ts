@@ -15,7 +15,7 @@ export interface GenerateArgs<T> {
 
 /** Provider-agnostic adapter (architecture §7.1). */
 export interface LlmAdapter {
-  readonly provider: "anthropic" | "openai" | "fake";
+  readonly provider: "anthropic" | "openai" | "gemini" | "fake";
   readonly model: string;
   generateStructured<T>(args: GenerateArgs<T>): Promise<T>;
 }

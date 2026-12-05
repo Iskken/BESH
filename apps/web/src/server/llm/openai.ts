@@ -4,16 +4,24 @@ import { toOpenAiStrictSchema } from "./json-schema";
 import { withValidationRetry } from "./validate";
 import { logEvent } from "../log";
 
-/** OpenAI: structured outputs with a strict JSON Schema response format. */
+/** Gemini's OpenAI-compatible endpoint (https://ai.google.dev/gemini-api/docs/openai). */
+export const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
+
+/**
+ * OpenAI: structured outputs with a strict JSON Schema response format.
+ * Also serves Gemini through its OpenAI-compatible endpoint (provider "gemini").
+ */
 export class OpenAiAdapter implements LlmAdapter {
-  readonly provider = "openai" as const;
+  readonly provider: "openai" | "gemini";
   private client: OpenAI;
 
   constructor(
     apiKey: string,
     readonly model: string,
+    opts: { provider?: "openai" | "gemini"; baseURL?: string } = {},
   ) {
-    this.client = new OpenAI({ apiKey });
+    this.provider = opts.provider ?? "openai";
+    this.client = new OpenAI({ apiKey, baseURL: opts.baseURL });
   }
 
   async generateStructured<T>(args: GenerateArgs<T>): Promise<T> {
@@ -41,7 +49,7 @@ export class OpenAiAdapter implements LlmAdapter {
         outputTokens: res.usage?.completion_tokens,
       });
       const content = res.choices[0]?.message?.content;
-      if (!content) throw new Error("OpenAI response had no content");
+      if (!content) throw new Error(`${this.provider} response had no content`);
       return JSON.parse(content);
     });
   }

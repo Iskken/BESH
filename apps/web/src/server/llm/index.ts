@@ -1,6 +1,6 @@
 import type { LlmAdapter } from "./types";
 import { AnthropicAdapter } from "./anthropic";
-import { OpenAiAdapter } from "./openai";
+import { GEMINI_OPENAI_BASE_URL, OpenAiAdapter } from "./openai";
 import { FakeLlmAdapter, type FakeHandler } from "./fake";
 import { ALL_PROMPTS } from "./prompts";
 import { logEvent } from "../log";
@@ -12,10 +12,12 @@ type Env = Record<string, string | undefined>;
 export const DEFAULT_MODELS = {
   anthropic: "claude-sonnet-5-5",
   openai: "gpt-5-mini",
+  // Google's rolling alias for the current Flash model; pin a specific id with LLM_MODEL.
+  gemini: "gemini-flash-latest",
 } as const;
 
 export interface ProviderChoice {
-  provider: "anthropic" | "openai" | "fake";
+  provider: "anthropic" | "openai" | "gemini" | "fake";
   reason: string;
 }
 
@@ -28,6 +30,7 @@ export function chooseProvider(env: Env = process.env): ProviderChoice {
   const requested = (env.LLM_PROVIDER ?? "").trim().toLowerCase();
   const hasAnthropic = !!env.ANTHROPIC_API_KEY?.trim();
   const hasOpenAi = !!env.OPENAI_API_KEY?.trim();
+  const hasGemini = !!env.GEMINI_API_KEY?.trim();
   if (requested === "fake") return { provider: "fake", reason: "LLM_PROVIDER=fake" };
   if (requested === "anthropic") {
     return hasAnthropic
@@ -39,8 +42,14 @@ export function chooseProvider(env: Env = process.env): ProviderChoice {
       ? { provider: "openai", reason: "LLM_PROVIDER=openai" }
       : { provider: "fake", reason: "LLM_PROVIDER=openai but OPENAI_API_KEY is not set" };
   }
+  if (requested === "gemini") {
+    return hasGemini
+      ? { provider: "gemini", reason: "LLM_PROVIDER=gemini" }
+      : { provider: "fake", reason: "LLM_PROVIDER=gemini but GEMINI_API_KEY is not set" };
+  }
   if (hasAnthropic) return { provider: "anthropic", reason: "ANTHROPIC_API_KEY is set" };
   if (hasOpenAi) return { provider: "openai", reason: "OPENAI_API_KEY is set" };
+  if (hasGemini) return { provider: "gemini", reason: "GEMINI_API_KEY is set" };
   return { provider: "fake", reason: "no LLM API key is set" };
 }
 
@@ -60,6 +69,9 @@ export function createLlm(env: Env = process.env): LlmAdapter {
   }
   if (choice.provider === "openai") {
     return new OpenAiAdapter(env.OPENAI_API_KEY!, model || DEFAULT_MODELS.openai);
+  }
+  if (choice.provider === "gemini") {
+    return new OpenAiAdapter(env.GEMINI_API_KEY!, model || DEFAULT_MODELS.gemini, { provider: "gemini", baseURL: GEMINI_OPENAI_BASE_URL });
   }
   logEvent("llm.provider", { provider: "fake", reason: choice.reason });
   return fakeAdapter();
