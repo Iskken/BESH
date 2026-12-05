@@ -124,7 +124,7 @@ export function classifyCandidates(
   return { exact, alternatives };
 }
 
-/** Category for search: from an exact match, else from title keywords; null = all categories. */
+/** Category for search: from an exact match, else from title keywords; null = unknown (no alternatives searched). */
 export function guessCategory(title: string): string | null {
   const t = title.toLowerCase();
   if (/bundle|\bkit\b.*\bdrill|drill.*\+|szett.*fúr/.test(t)) return "bundle";
@@ -134,7 +134,7 @@ export function guessCategory(title: string): string | null {
   return null;
 }
 
-/** Which categories can satisfy a need that started from `category`. */
+/** Which categories can satisfy a need that started from `category`. null = unknown category: search nothing. */
 export function relatedCategories(category: string | null, capabilityTags: string[]): string[] | null {
   if (!category) return null;
   const wantsPower = capabilityTags.some((c) => c === "power:electric" || c === "power:cordless_drill" || c === "use:drilling_wall");
@@ -145,6 +145,8 @@ export function relatedCategories(category: string | null, capabilityTags: strin
       return ["drill", "bundle"];
     case "tool_set":
       return ["tool_set", "screwdriver", "bundle"];
+    case "bundle":
+      return ["bundle", "drill", "tool_set"];
     default:
       return null;
   }

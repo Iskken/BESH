@@ -95,7 +95,9 @@ async function research(
   const exactProbe = classifyCandidates(identity, everything, []).exact;
   const category = exactProbe[0]?.offer.category ?? guessCategory(capture.title);
   const searched = relatedCategories(category, tags);
-  const found = await provider.search({ categories: searched ?? undefined, capabilities: tags, text });
+  // Fail closed: with no known category we can't tell what would be a fair substitute,
+  // so we offer no alternatives rather than the whole catalog (headphones → screwdrivers).
+  const found = searched ? await provider.search({ categories: searched, capabilities: tags, text }) : [];
   const byId = new Map<string, OfferWithLatestObservation>();
   for (const o of [...exactProbe.map((c) => c.offer), ...found]) byId.set(o.id, o);
   const { exact, alternatives } = classifyCandidates(identity, [...byId.values()], hard, rejected);

@@ -62,5 +62,9 @@ describe("category helpers", () => {
   it("adds drills only for powered needs", () => {
     expect(relatedCategories("screwdriver", [])).not.toContain("drill");
     expect(relatedCategories("screwdriver", ["power:electric"])).toContain("drill");
+    // Unknown category fails closed instead of meaning "everything".
+    expect(relatedCategories(null, ["power:electric"])).toBeNull();
+    expect(relatedCategories("headphones", [])).toBeNull();
+    expect(relatedCategories("bundle", [])).toContain("bundle");
   });
 });
