@@ -30,6 +30,24 @@ export async function requireUser(): Promise<string> {
   return id;
 }
 
+/**
+ * For API routes the extension and website call that are also used by the localhost dev pages: the signed-in
+ * user; only in local development (no session) the dev user from currentUserId(). In production: 401.
+ */
+export async function apiUser(): Promise<string> {
+  const id = await sessionUser();
+  if (id) return id;
+  if (process.env.NODE_ENV !== "production") return currentUserId();
+  throw new HttpError(401, "not_signed_in", "Not signed in.");
+}
+
+/** A mission of another user is answered exactly like a missing one (404). */
+export async function requireOwnMission(missionId: string, userId: string): Promise<void> {
+  const db = await getDb();
+  const [m] = await db.select({ userId: schema.missions.userId }).from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
+  if (!m || m.userId !== userId) throw new HttpError(404, "not_found", "Mission not found");
+}
+
 /** For localhost dev pages and scripts. */
 export async function currentUserId(): Promise<string> {
   const fromSession = await sessionUser();

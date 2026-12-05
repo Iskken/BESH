@@ -12,6 +12,7 @@ import { logTelegramMessage } from "./telegram-log";
 import { findLink, readSharedLink, saveSharedProduct, textBesidesLink, type SharedProduct } from "./share";
 import { learnFromActions } from "./memory";
 import { money } from "./render";
+import { linkTelegramChat, takeTelegramLink } from "../accounts";
 
 /**
  * The Lurk agent on Telegram. One handler for both ways of receiving messages: the webhook on Vercel
@@ -122,6 +123,18 @@ async function saveShare(userId: string, product: SharedProduct, reason: string 
 }
 
 async function handle(chatId: string, text: string, messageId: number, firstName: string, username = "") {
+  // "Connect Telegram" from the website's profile page arrives as /start <one-time code>: link this chat to that
+  // account (before an unknown chat would get an account of its own).
+  const connectCode = text.trim().match(/^\/start\s+([A-Za-z0-9_-]{16,64})$/)?.[1];
+  if (connectCode) {
+    const userId = await takeTelegramLink(connectCode);
+    if (!userId) return send(chatId, "This connect link has expired. Open your Lurk profile and press “Connect Telegram” again.");
+    const r = await linkTelegramChat(userId, chatId, username || null, firstName || null);
+    return send(
+      chatId,
+      `Connected ✅ This chat is now linked to your Lurk wishlist${r.merged ? ", and I moved the wishlist you had here into it" : ""}. I'll send price alerts and reminders here, and you can sign in on any device with ${username ? `@${username}` : "your Telegram @username"}.\n\n${HELP}`,
+    );
+  }
   const user = await resolveUser(chatId, username, firstName);
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
   // Commands (/list, /memory, …) are answered here without the agent; log them too, so the website's
