@@ -1,0 +1,21 @@
+import { build } from "esbuild";
+import fs from "node:fs";
+import path from "node:path";
+
+const out = path.resolve(import.meta.dirname, "dist");
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+
+await build({
+  entryPoints: [path.resolve(import.meta.dirname, "src/popup.ts")],
+  bundle: true,
+  format: "iife",
+  target: "chrome120",
+  outfile: path.join(out, "popup.js"),
+  logLevel: "info",
+});
+
+for (const f of ["manifest.json", "src/popup.html", "src/popup.css"]) {
+  fs.copyFileSync(path.resolve(import.meta.dirname, f), path.join(out, path.basename(f)));
+}
+console.log(`Extension built → ${out} (load it unpacked from chrome://extensions)`);

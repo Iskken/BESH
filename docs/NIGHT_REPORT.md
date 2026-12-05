@@ -11,7 +11,7 @@ were skipped on purpose.
 | WP1 Scaffold | ✅ done | pnpm workspace, Next.js 16 app, Drizzle schema + migration, `@lurk/shared` (Zod schemas, money helpers, capability vocabulary), seed + reset scripts, auto-seed on first DB open |
 | WP2 Fixtures | ⏭ skipped (human, morning) | Placeholder catalog in `data/fixtures/offers.placeholder.json` stands in |
 | WP3 LLM adapter + intent | ✅ done (fake-verified only) | `LlmAdapter` with Anthropic (forced tool call), OpenAI (strict JSON-schema output) and `FakeLlmAdapter`; one validation retry then fallback; SQLite response cache (`llm_cache`); `interpret-intent` prompt v1; code rules from §4.3; `pnpm --filter web eval:intent`. **Real providers have never been called** (no keys overnight). |
-| WP4 Capture API + extension | not started | |
+| WP4 Capture API + extension | ✅ done | `POST /api/captures` (Zod-validated, idempotent on `idempotencyKey`, CORS for `chrome-extension://`, responds 201 then runs the pipeline via `after()`). MV3 extension in `apps/extension`: popup with JSON-LD → og → document-title extraction, editable title/price when metadata is missing, draft comment kept in `chrome.storage.local` until the API confirms, idempotency key = sha256(canonicalUrl + comment + minute). Smoke-tested in real headless Chromium against a local JSON-LD test page: one mission created, intent stored. **Not yet tried on a real Hungarian retailer page.** |
 | WP5 Match + recommend | not started | |
 | WP6 Wishlist UI | not started | |
 | WP7 Cross-mission | not started | |
@@ -26,8 +26,13 @@ pnpm seed          # creates apps/web/lurk.db and loads offers (placeholder if n
 pnpm dev           # http://localhost:3000
 pnpm reset         # delete the DB and re-seed
 pnpm lint && pnpm typecheck && pnpm test
+pnpm --filter extension build   # → apps/extension/dist
 pnpm --filter web eval:intent   # real provider if a key is set, else prints a warning and shows the fake
 ```
+
+Load the extension: Chrome → `chrome://extensions` → Developer mode → *Load unpacked* → pick
+`apps/extension/dist`. The app must be running on `http://localhost:3000` (the API URL is hardcoded in
+`apps/extension/src/popup.ts`).
 
 LLM config lives in `apps/web/.env.local` (copy `apps/web/.env.example`). With no key the app uses the
 fake adapter automatically.
@@ -60,6 +65,16 @@ fake adapter automatically.
     one provider's answers for another. The fake provider is never cached.
 15. OpenAI strict schemas: range keywords (`minimum`, `maximum`, …) are stripped before sending; Zod re-validates.
 16. Scripts (`seed`, `reset`, `eval:intent`) load `apps/web/.env.local` themselves via `process.loadEnvFile`.
+17. **Price parsing** in the extension: `"12.990"` / `"12,990"` (exactly 3 digits after one separator) is read as
+    thousands (HU style); 1–2 digits as decimals; amounts are rounded to whole units.
+18. **Non-HUF captured prices are stored as unknown** (with a warning) rather than converted — money is HUF only.
+19. **`model` comes from JSON-LD `mpn`, else `model`**; retailer `sku` is not used as a model (it never matches
+    other shops and would just add noise).
+20. **`?tabId=` test hook in the popup**: lets an automated test open `popup.html` as a tab and point it at
+    another tab (headless Chrome can't click the toolbar icon). No effect on normal use.
+21. `canonicalizeUrl` lives in `@lurk/shared` so the extension and the API agree (drops hash, `utm_*`, `gclid`,
+    `fbclid`, trailing slash).
+22. No extension icons yet (Chrome shows its default letter icon).
 9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
 
 ## What is mocked / placeholder right now
@@ -74,5 +89,7 @@ fake adapter automatically.
   `pnpm --filter web eval:intent` and check all six rows look right (§7.4 table).
 
 ## Do first in the morning
+
+- Pick the supported retailer (architecture §9 console check) and try the extension on one real product page.
 
 1. WP2: collect real offers into `data/fixtures/offers.json` (format in architecture §5.3), then `pnpm reset`.
