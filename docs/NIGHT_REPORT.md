@@ -14,7 +14,7 @@ were skipped on purpose.
 | WP4 Capture API + extension | ✅ done | `POST /api/captures` (Zod-validated, idempotent on `idempotencyKey`, CORS for `chrome-extension://`, responds 201 then runs the pipeline via `after()`). MV3 extension in `apps/extension`: popup with JSON-LD → og → document-title extraction, editable title/price when metadata is missing, draft comment kept in `chrome.storage.local` until the API confirms, idempotency key = sha256(canonicalUrl + comment + minute). Smoke-tested in real headless Chromium against a local JSON-LD test page: one mission created, intent stored. **Not yet tried on a real Hungarian retailer page.** |
 | WP5 Match + recommend | ✅ done | `FixtureProvider` (SQL-loaded catalog, latest observation per offer), exact match (GTIN / brand+model / same URL), hard filter with a conflict table, `rank-candidates` + `explain-recommendation` prompts with code post-checks (no foreign offer IDs; no prices, savings or URLs in explanation text), decision table rows 1–7 in `decision.ts`, revision guard before every write, API: `GET /api/missions`, `GET/PATCH /api/missions/:id`, `POST …/actions`, `POST …/feedback`. With the fake LLM the six spec comments give: buy, buy, wait (cool-off), clarify, substitute, substitute. |
 | WP6 Wishlist UI | ✅ done | `/` wishlist (money headline: Planned / Recommended / On hold (deferred, not saved); mission cards with reason in quotes, state + recommendation chips, best known total), `/missions/:id` (original + comment with edit, compare-mode selector, "What I understood" split into *what you said* / *what I inferred* with inline make-required / optional / remove / confirm / add, recommendation + explanation + assumptions, Exact matches and Alternatives groups with retailer, link, total breakdown, observed time, fit, trade-offs, unknowns, accept/reject; pause / resume / recheck / close / not interested). States: researching (auto-refresh), needs input (answer form), no suitable offer, unknown costs, LLM fallback used, updating. Global red PLACEHOLDER banner + per-offer red badge. Verified in headless Chromium: adding "furniture assembly: must have" flips *Consider buying now* → *Keep watching*. |
-| WP7 Cross-mission | not started | |
+| WP7 Cross-mission | ✅ done | `cross-mission` prompt (+ deterministic fake), runs after every recommendation and on demand (`POST /api/insights`, "Re-analyse" link). Code verification: missions must exist and be active, offer must exist and cover every hard requirement (and need tag) of every listed mission, else `verified=false` and hidden. Consolidation money in code: "Alternative cost difference" until the user answers *yes*, then "Potential saving"; incomplete totals show the known subtotal and what's missing. Accepting merges the missions (decision row 4 → `consolidate`); the headline counts the bundle once. Tested on the §15 case (wardrobe screwdriver + household tool set + drill → bundle). |
 | WP8 Notifications | not started | |
 | WP9 Demo hardening | ⏭ skipped | |
 
@@ -104,6 +104,16 @@ fake adapter automatically.
 35. **Exact-mode missions hide alternatives** behind "Show me alternatives too" (→ `opt_in_alternatives`).
 36. "demo data · manual snapshot" badge on real fixture offers is controlled by `DEMO_BADGES` (default on);
     the red PLACEHOLDER badge can't be turned off.
+37. **Consolidation baseline = the prices the user saved** (captured items' shipping isn't known, so it's left out,
+    which can only understate the difference). The bundle side uses its delivered total.
+38. **Multi-capability offers** offered to the cross-mission step = categories `bundle` and `tool_set` only.
+39. **A mission's "needs" for overlap checks** = its hard capability requirements; if it has none, the `use:` tags
+    of its exact-match offer. A mission with neither can't be part of a verified overlap.
+40. `duplicate` insights without an offer are verified when all captures share one product identity
+    (GTIN → brand+model → canonical URL). `priority`/`conflict`/`shipping_combo` are text-only and shown as-is.
+41. Each analysis replaces *open, unanswered* insights; answered, accepted and dismissed ones are kept and never
+    re-proposed (same type + offer + mission set).
+42. `GET /api/insights` returns verified + open; the panel also shows accepted ones ("plan accepted").
 9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
 
 ## What is mocked / placeholder right now

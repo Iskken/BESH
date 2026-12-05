@@ -579,7 +579,7 @@ Work packages in dependency order. Each one ends in something you can see workin
 | **WP4** Capture API + extension ✅ | `POST /api/captures` with idempotency; MV3 popup with extraction | Saving from the supported retailer creates exactly one mission; reload shows it | WP1 |
 | **WP5** Match + recommend ✅ | Hard filter, exact match, ranking prompt, decision table, explanation, revision guard | Same product + different comments → different recommendations with real offer links | WP2, WP3 |
 | **WP6** Wishlist UI ✅ | Wishlist, mission detail, headline, feedback actions | Correcting an inferred requirement re-runs and changes the recommendation | WP5 |
-| **WP7** Cross-mission | Analyzer prompt, code verification, insights panel, confirm question, consolidation money | Two related missions → verified overlap insight; answering the question changes the label | WP5, WP6 |
+| **WP7** Cross-mission ✅ | Analyzer prompt, code verification, insights panel, confirm question, consolidation money | Two related missions → verified overlap insight; answering the question changes the label | WP5, WP6 |
 | **WP8** Notifications | In-app notifications, simulate-price admin, optional Telegram | Simulated drop → exactly one notification (and one Telegram message if enabled) | WP5 |
 | **WP9** Demo hardening | Pre-seeded demo missions, reset button, fallbacks verified, mock register filled, rehearsal | Full demo runs twice in a row from reset without touching code | all |
 
