@@ -4,38 +4,97 @@ import { createCapture } from "./captures";
 import { HttpError } from "./api/http";
 import { fetchProductPage } from "./live/fetch";
 import { hostOf } from "./live/store";
-import { SUPPORTED_STORES, supportedStore } from "./live/stores";
+import { supportedStore } from "./live/stores";
+import { cleanTitle, nameFromUrl } from "./live/product-name";
 
 /**
  * Test page (/test): paste a store URL, the server reads it like the extension would, saves it, and the
  * normal pipeline searches other stores. The view shows every tracked store and its full price log.
  */
 
-export async function trackFromUrl(url: string, comment: string | null): Promise<{ missionId: string; revision: number; created: boolean }> {
-  if (!supportedStore(url)) {
-    throw new HttpError(422, "store_not_supported", `${hostOf(url)} isn't supported yet. Paste a product page from: ${SUPPORTED_STORES.map((s) => s.host).join(", ")}.`);
-  }
-  const page = await fetchProductPage(url.trim());
-  if (!page.ok) throw new HttpError(422, page.reason, `Couldn't read that page (${page.reason.replace(/_/g, " ")}: ${page.detail}). Try a product page from another store.`);
-  if (page.notModified) throw new HttpError(422, "not_modified", "The store answered 'not modified'; try again.");
-  const p = page.product;
-  const r = await createCapture({
-    url: page.finalUrl,
-    title: p.title,
-    brand: p.brand ?? null,
-    model: p.model,
-    gtin: p.gtin,
-    imageUrl: p.imageUrl,
-    price: p.price,
-    currency: p.currency,
-    comment: comment?.trim() || null,
-    details: { ...p.details, sku: p.sku ?? p.details.sku ?? null, availability: p.availability ?? p.details.availability ?? null },
-    extraction: p.extraction,
-    // Same page + comment within a minute = the same save.
-    idempotencyKey: `test:${page.finalUrl}:${comment ?? ""}:${new Date().toISOString().slice(0, 16)}`.slice(0, 200),
-  });
-  return { missionId: r.missionId, revision: r.revision, created: r.created };
+export interface TrackResult {
+  missionId: string;
+  revision: number;
+  created: boolean;
+  /** "store_page": a supported store's page, read and tracked. "name_search": only its name is used. */
+  mode: "store_page" | "name_search";
+  name: string;
+  nameSource: "page" | "url" | "you";
+  note: string | null;
 }
+
+/**
+ * Start tracking from any product link. A supported store's page with a structured price is saved with
+ * that price and tracked. Anything else (Facebook Marketplace, Amazon, Alza, a page without a structured
+ * price) is only a starting point: we take the product's name (yours, the page's, or the URL's) and search
+ * the supported stores for it. Prices always come from the supported stores' own pages.
+ */
+export async function trackFromUrl(url: string, comment: string | null, given: { name?: string | null; price?: number | null } = {}): Promise<TrackResult> {
+  const supported = supportedStore(url);
+  // Only fetch pages we're allowed to: supported stores, and others politely (robots.txt, no logins).
+  const page = await fetchProductPage(url.trim());
+  const host = hostOf(url);
+  const userName = given.name?.trim() || null;
+
+  if (supported && page.ok && !page.notModified) {
+    const p = page.product;
+    const r = await createCapture({
+      url: page.finalUrl,
+      title: userName ?? p.title,
+      brand: p.brand ?? null,
+      model: p.model,
+      gtin: p.gtin,
+      imageUrl: p.imageUrl,
+      price: p.price,
+      currency: p.currency,
+      comment: comment?.trim() || null,
+      details: { ...p.details, sku: p.sku ?? p.details.sku ?? null, availability: p.availability ?? p.details.availability ?? null },
+      extraction: p.extraction,
+      idempotencyKey: key(page.finalUrl, comment),
+    });
+    return { ...r, mode: "store_page", name: userName ?? p.title, nameSource: userName ? "you" : "page", note: null };
+  }
+
+  const pageTitle = !page.ok ? ((page.titles ?? []).map((t) => cleanTitle(t, host)).find((t) => t) ?? null) : null;
+  const fromUrl = nameFromUrl(url);
+  const name = userName ?? pageTitle ?? fromUrl;
+  if (!name) {
+    throw new HttpError(422, "name_needed", `We can't read the product name from ${host}. Type the product name (e.g. "Garmin Venu 3") and we'll search the supported stores for it.`);
+  }
+  const why = supported
+    ? `${host} didn't show a readable price on that page`
+    : page.ok
+      ? `${host} isn't one of the supported stores`
+      : `${host} can't be read (${page.reason.replace(/_/g, " ")})`;
+  const price = given.price != null && given.price > 0 ? Math.round(given.price) : null;
+  const r = await createCapture(
+    {
+      url,
+      title: name,
+      brand: null,
+      model: null,
+      gtin: null,
+      imageUrl: null,
+      price,
+      currency: price != null ? "HUF" : null,
+      comment: comment?.trim() || null,
+      details: null,
+      extraction: { title: userName ? "manual" : "document", ...(price != null ? { price: "manual" } : {}) },
+      idempotencyKey: key(url, `${comment ?? ""}|${name}`),
+    },
+    { trackPage: false },
+  );
+  return {
+    ...r,
+    mode: "name_search",
+    name,
+    nameSource: userName ? "you" : pageTitle ? "page" : "url",
+    note: `${why}, so we search the supported stores for "${name}"${price != null ? " (price you entered)" : ""}.`,
+  };
+}
+
+/** Same page + comment within a minute = the same save. */
+const key = (url: string, extra: string | null) => `test:${url}:${extra ?? ""}:${new Date().toISOString().slice(0, 16)}`.slice(0, 200);
 
 export interface LabObservation {
   at: string;

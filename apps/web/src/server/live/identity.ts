@@ -54,6 +54,9 @@ const COLORS: Record<string, string> = {
   piros: "red", red: "red",
   rozsaszin: "pink", pink: "pink",
   bezs: "beige", beige: "beige",
+  lila: "purple", purple: "purple", orchid: "purple", orchidea: "purple", levendula: "purple", lavender: "purple",
+  narancs: "orange", orange: "orange", sarga: "yellow", yellow: "yellow", barna: "brown", brown: "brown",
+  korall: "coral", coral: "coral", menta: "mint", mint: "mint", zsalya: "sage", sage: "sage",
 };
 
 /** Edition materials (HU + EN). Silicone is the default band, so it doesn't mark a variant. */
@@ -113,6 +116,14 @@ export function productKey(p: ProductIdentity): ProductKey {
     if (STOP.has(t) || COLORS[t] || /^\d{2,3}mm$/.test(t) || (/^\d{2,3}$/.test(t) && titleTokens[i + 1] === "mm")) break;
     if (partNumbersOf(t).length) break;
     family.push(t);
+  }
+  // "AirPods Pro fülhallgató (3. generáció)" / "3rd Gen" / "(3. Gen)" = "AirPods Pro 3".
+  const gen = fold(p.title).match(/(\d{1,2})\s*\.?\s*(?:gen\b|gen\.|generacio|generation)|(\d{1,2})(?:st|nd|rd|th)\s+gen/);
+  const genNo = gen ? (gen[1] ?? gen[2]) : null;
+  if (genNo && family.length && !family.includes(genNo)) {
+    // Drop a trailing token that was really the start of the generation phrase.
+    while (family.length && /^(\d{1,2}(st|nd|rd|th)?|gen|generacio)$/.test(family[family.length - 1])) family.pop();
+    family.push(genNo);
   }
   const size = `${p.size ?? ""} ${p.title}`.match(/(\d{2})\s?mm\b/i);
   const colors = [...new Set(tokens(`${p.color ?? ""} ${p.title}`).map((t) => COLORS[t]).filter((c): c is string => !!c))].sort();

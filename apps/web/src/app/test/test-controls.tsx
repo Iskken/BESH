@@ -8,6 +8,8 @@ export function TrackForm({ stores }: { stores: { host: string; name: string; sa
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [comment, setComment] = useState("");
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const submit = (e: React.FormEvent) => {
@@ -15,8 +17,13 @@ export function TrackForm({ stores }: { stores: { host: string; name: string; sa
     start(async () => {
       setError(null);
       try {
-        const r = await api<{ missionId: string }>("/api/test/track", { url, comment: comment || null });
-        router.push(`/test?m=${r.missionId}`);
+        const r = await api<{ missionId: string; note: string | null }>("/api/test/track", {
+          url,
+          comment: comment || null,
+          name: name.trim() || null,
+          price: price ? Number(price) : null,
+        });
+        router.push(`/test?m=${r.missionId}${r.note ? `&note=${encodeURIComponent(r.note)}` : ""}`);
       } catch (err) {
         setError((err as Error).message);
       }
@@ -36,6 +43,21 @@ export function TrackForm({ stores }: { stores: { host: string; name: string; sa
         value={url}
         onChange={(e) => setUrl(e.target.value)}
       />
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <input
+          className="field-input w-full"
+          placeholder="Product name (optional; needed when we can't read it, e.g. Facebook Marketplace)"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <input
+          className="field-input w-full"
+          inputMode="numeric"
+          placeholder="Price you saw, Ft (optional)"
+          value={price}
+          onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+        />
+      </div>
       <input className="field-input w-full" placeholder="Why do you want it? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
       <div className="flex items-center gap-3">
         <button className="btn btn-primary" disabled={pending || !url}>

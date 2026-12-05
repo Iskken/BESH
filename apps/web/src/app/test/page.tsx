@@ -86,8 +86,8 @@ function StoreRow({ s }: { s: LabStore }) {
   );
 }
 
-export default async function TestPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
-  const { m } = await searchParams;
+export default async function TestPage({ searchParams }: { searchParams: Promise<{ m?: string; note?: string }> }) {
+  const { m, note } = await searchParams;
   const [recent, view] = await Promise.all([labMissions(), m ? labView(m) : Promise.resolve(null)]);
   const live = offerProviderName() === "live";
   const researching = view?.researchStatus === "researching";
@@ -98,7 +98,8 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
       <header>
         <h1 className="text-[30px] font-bold tracking-[-0.02em]">Live search test</h1>
         <p className="mt-1 max-w-[70ch] secondary">
-          Paste a product page from one of the supported Hungarian stores below. The server reads it, searches Google Shopping (SerpApi) for the same product at other stores, reads each
+          Paste any product link: a supported Hungarian store&apos;s page is read and tracked itself; any other page (Facebook Marketplace, Amazon, Alza…)
+          is only used for the product&apos;s name. Either way the server searches Google Shopping (SerpApi) for the product at the supported stores, reads each
           store&apos;s own page for the price, and keeps tracking them.
         </p>
         {!live && (
@@ -149,6 +150,12 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
             </div>
           </div>
 
+          {note && <p className="rounded-md border border-[var(--line)] px-3 py-2 text-[14px]">{note}</p>}
+          {!view.stores.some((s) => s.role === "original") && (
+            <p className="text-[13px] muted">
+              The link you pasted isn&apos;t tracked itself (not a supported store page with a readable price); it was only used to find the product.
+            </p>
+          )}
           {view.recommendation && (
             <p className="text-[14px]">
               <span className="muted">Recommendation:</span> <b>{view.recommendation.type}</b> — {view.recommendation.headline}

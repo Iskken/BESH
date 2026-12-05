@@ -21,7 +21,7 @@ export type FetchFailure = "blocked" | "not_found" | "no_product_data" | "curren
 export type PageResult =
   | { ok: true; notModified: false; product: ExtractedProduct; finalUrl: string; etag: string | null; lastModified: string | null }
   | { ok: true; notModified: true; finalUrl: string }
-  | { ok: false; reason: FetchFailure; detail: string; finalUrl: string };
+  | { ok: false; reason: FetchFailure; detail: string; finalUrl: string; /** Name candidates from a readable page without a usable price: structured name, h1, <title> (untrusted). */ titles?: string[] };
 
 export interface FetchDeps {
   fetch: typeof fetch;
@@ -155,7 +155,7 @@ async function readCapped(res: Response): Promise<string | null> {
 
 const CHALLENGE = /just a moment|checking your browser|cf-chl|captcha|are you a robot|access denied/i;
 
-const fail = (reason: FetchFailure, detail: string, finalUrl: string): PageResult => ({ ok: false, reason, detail, finalUrl });
+const fail = (reason: FetchFailure, detail: string, finalUrl: string, titles: string[] = []): PageResult => ({ ok: false, reason, detail, finalUrl, titles });
 
 /**
  * Fetch a store's product page (following redirects to the final store URL) and parse it.
@@ -209,12 +209,15 @@ export async function fetchProductPage(url: string, validators: { etag?: string 
     }
     if (html == null) return fail("error", "page larger than 2 MB", current);
 
-    const product = parseProduct(htmlToRawPage(html, current), canonicalizeUrl);
+    const raw = htmlToRawPage(html, current);
+    const product = parseProduct(raw, canonicalizeUrl);
+    const titles = [product.title, raw.h1, raw.documentTitle].filter((t): t is string => !!t?.trim());
     if (product.price == null) {
-      return fail(CHALLENGE.test(product.title) ? "blocked" : "no_product_data", CHALLENGE.test(product.title) ? "anti-bot challenge page" : "no structured price on the page", current);
+      if (CHALLENGE.test(product.title)) return fail("blocked", "anti-bot challenge page", current);
+      return fail("no_product_data", "no structured price on the page", current, titles);
     }
     const currency = product.currency?.toUpperCase() ?? (u.hostname.endsWith(".hu") ? "HUF" : null);
-    if (currency !== "HUF") return fail("currency_not_huf", `price in ${product.currency ?? "unknown currency"}`, current);
+    if (currency !== "HUF") return fail("currency_not_huf", `price in ${product.currency ?? "unknown currency"}`, current, titles);
     product.currency = "HUF";
     return { ok: true, notModified: false, product, finalUrl: current, etag: res.headers.get("etag"), lastModified: res.headers.get("last-modified") };
   }

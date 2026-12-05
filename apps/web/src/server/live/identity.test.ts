@@ -69,6 +69,21 @@ describe("matchProducts", () => {
   });
 });
 
+describe("colours and generations", () => {
+  it("an orchid watch isn't the same product as a blue one", () => {
+    const amazon = { title: "Garmin Vivoactive 5 42mm GPS Fitness Smart Watch Orchid", brand: null, model: null, gtin: null };
+    expect(matchProducts(amazon, { title: "Garmin Vívoactive 5 kék, szilikon szíjjal", brand: "Garmin", model: null, gtin: null })).toBeNull();
+    expect(matchProducts(amazon, { title: "Garmin Vívoactive 5 orchidea, szilikon szíjjal", brand: "Garmin", model: null, gtin: null })).toBe("model_variant");
+  });
+  it("'(3. generáció)', '3rd Gen' and '(3. Gen)' all mean model 3", () => {
+    const pro3 = { title: "Apple AirPods Pro 3", brand: "Apple", model: null, gtin: null };
+    for (const t of ["Apple AirPods Pro fülhallgató (3. generáció), MagSafe", "Apple AirPods Pro 3rd Gen. with MagSafe", "Apple AirPods Pro (3. Gen), USB-C, fehér"]) {
+      expect(productKey({ ...pro3, title: t }).family).toBe("airpods pro 3");
+    }
+    expect(matchProducts(pro3, { ...pro3, title: "Apple AirPods Pro (2. generáció)" })).toBeNull();
+  });
+});
+
 describe("titles that don't start with the brand", () => {
   const appleking = { title: "Eredeti Apple AirPods Pro 3 vezeték nélküli fülhallgató MagSafe tokkal USB-C fehér", brand: "Apple", model: null, gtin: null };
   it("skips marketing words before the brand", () => {

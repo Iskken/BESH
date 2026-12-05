@@ -8,12 +8,17 @@ export const runtime = "nodejs";
 /** The live search runs after the response (SerpApi + store pages, ~30 s). */
 export const maxDuration = 120;
 
-const Body = z.object({ url: z.string().url(), comment: z.string().max(1000).nullish() });
+const Body = z.object({
+  url: z.string().url(),
+  comment: z.string().max(1000).nullish(),
+  name: z.string().max(200).nullish(),
+  price: z.number().int().positive().nullish(),
+});
 
 /** POST /api/test/track — test page: read a store URL server-side, save it, start the live search. */
 export const POST = handle(async (req: Request) => {
-  const { url, comment } = await parseBody(req, Body);
-  const r = await trackFromUrl(url, comment ?? null);
+  const { url, comment, name, price } = await parseBody(req, Body);
+  const r = await trackFromUrl(url, comment ?? null, { name, price });
   if (r.created) after(() => runMission(r.missionId, r.revision));
-  return json({ missionId: r.missionId, created: r.created }, { status: r.created ? 201 : 200, req });
+  return json(r, { status: r.created ? 201 : 200, req });
 });
