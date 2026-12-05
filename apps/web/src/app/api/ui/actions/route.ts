@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { handle, json, parseBody, preflight, HttpError } from "@/server/api/http";
-import { currentUserId } from "@/server/user";
+import { requireUser } from "@/server/user";
 import { applyUiAction, uiState } from "@/server/ui/feed";
 
 export const runtime = "nodejs";
@@ -35,7 +35,7 @@ const Action = z.discriminatedUnion("action", [
 /** POST /api/ui/actions — the user's own edits from the UI (never the agent). Returns the fresh state. */
 export const POST = handle(async (req: Request) => {
   const a = await parseBody(req, Action);
-  const userId = await currentUserId();
+  const userId = await requireUser();
   try {
     await applyUiAction(userId, a);
   } catch (e) {

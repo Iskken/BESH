@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 import { DemoBadge } from "./DemoBadge";
+import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
 
 const NAV = [
@@ -24,7 +25,7 @@ interface Props {
 }
 
 export function AppShell({ children, tone = "default", width = "wide" }: Props) {
-  const { openAdd, items, error } = useStore();
+  const { openAdd, items, error, needsSignIn } = useStore();
   const simulated = items.some((i) => i.simulated);
   const badge = simulated ? (
     <DemoBadge label="Live data · some prices simulated" />
@@ -77,7 +78,7 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
             {error}
           </p>
         ) : null}
-        {children}
+        {needsSignIn ? <SignIn /> : children}
       </main>
 
       <nav

@@ -13,17 +13,31 @@ export type { AddMode } from "./store-context";
 
 
 /** Which Lurk user to act as: ?user=usr_… once (remembered in this browser), else the app's default user. */
-function userHeader(): Record<string, string> {
-  if (typeof window === "undefined") return {};
+/** The session token from "Sign in with Telegram", kept in this browser. No token = not signed in. */
+const SESSION_KEY = "lurk_session";
+export function getSession(): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const fromUrl = new URLSearchParams(window.location.search).get("user");
-    if (fromUrl) window.localStorage.setItem("lurk_user", fromUrl);
-    const id = window.localStorage.getItem("lurk_user");
-    return id ? { "X-Lurk-User": id } : {};
+    return window.localStorage.getItem(SESSION_KEY);
   } catch {
-    return {};
+    return null;
   }
 }
+export function setSession(token: string | null) {
+  try {
+    if (token) window.localStorage.setItem(SESSION_KEY, token);
+    else window.localStorage.removeItem(SESSION_KEY);
+    window.localStorage.removeItem("lurk_user"); // old, insecure way of picking a user
+  } catch {
+    // storage blocked: the user will be asked to sign in again
+  }
+}
+function userHeader(): Record<string, string> {
+  const token = getSession();
+  return token ? { "X-Lurk-Session": token } : {};
+}
+
+export class NotSignedIn extends Error {}
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const init: RequestInit =
@@ -32,6 +46,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
       : { method: "POST", headers: { "Content-Type": "application/json", ...userHeader() }, body: JSON.stringify(body), cache: "no-store" };
   const res = await fetch(`${API}${path}`, init);
   const json = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new NotSignedIn(json?.error?.message ?? "Not signed in");
   if (!res.ok) throw new Error(json?.error?.message ?? `Lurk app answered ${res.status}`);
   return json as T;
 }
@@ -43,6 +58,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addMode, setAddMode] = useState<AddMode>("link");
   const itemsRef = useRef(items);
@@ -59,10 +75,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
+      if (!getSession()) {
+        setNeedsSignIn(true);
+        setItems([]);
+        return;
+      }
       const s = await call<State>("/api/ui/state");
       if (Date.now() >= editingUntil.current) apply(s);
+      setNeedsSignIn(false);
       setError(null);
     } catch (e) {
+      if (e instanceof NotSignedIn) {
+        setSession(null);
+        setNeedsSignIn(true);
+        setItems([]);
+        setError(null);
+        return;
+      }
       setError(`Can't reach the Lurk app at ${API}. Is \`pnpm dev\` running? (${(e as Error).message})`);
     } finally {
       setLoaded(true);
@@ -232,6 +261,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profile,
       loaded,
       error,
+      needsSignIn,
+      onAuthChange: () => void refresh(),
       refresh,
       addItem,
       updateItem,
@@ -245,7 +276,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openAdd,
       closeAdd,
     }),
-    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, addMode, openAdd, closeAdd],
+    [items, profile, loaded, error, needsSignIn, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, addMode, openAdd, closeAdd],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -278,4 +309,24 @@ export async function loadConversation() {
 /** Clear the conversation on the website and in Telegram (memory and preferences stay). */
 export async function clearConversation() {
   return call<{ messages: number; telegramDeleted: number; telegramTooOld: number }>("/api/ui/chat/clear", {});
+}
+
+/** Sign in with Telegram, step 1: the bot sends a code to that Telegram account. */
+export async function startSignIn(username: string) {
+  return call<{ sentTo: string }>("/api/auth/start", { username });
+}
+
+/** Step 2: exchange the code for a session kept in this browser. */
+export async function finishSignIn(username: string, code: string) {
+  const r = await call<{ token: string; userId: string; name: string }>("/api/auth/verify", { username, code, client: "web" });
+  setSession(r.token);
+  return r;
+}
+
+export async function signOut() {
+  try {
+    await call("/api/auth/logout", {});
+  } finally {
+    setSession(null);
+  }
 }

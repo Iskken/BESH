@@ -19,7 +19,7 @@ export interface CaptureResult {
  * Insert capture + mission (state=active, research_status=researching).
  * Same idempotencyKey → return the existing mission, don't create a second one.
  */
-export async function createCapture(input: CaptureInput): Promise<CaptureResult> {
+export async function createCapture(input: CaptureInput, forUserId?: string): Promise<CaptureResult> {
   await ensureSeeded();
   const db = await getDb();
   const [existing] = await db.select().from(schema.captures).where(eq(schema.captures.idempotencyKey, input.idempotencyKey)).limit(1);
@@ -39,7 +39,7 @@ export async function createCapture(input: CaptureInput): Promise<CaptureResult>
   if (!input.brand && !input.model && !input.gtin) warnings.push("No brand, model or GTIN found; exact matching may be weak.");
 
   const now = nowIso();
-  const userId = await currentUserId();
+  const userId = forUserId ?? (await currentUserId());
   const captureId = newId("cap");
   const missionId = newId("mis");
   try {

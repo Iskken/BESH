@@ -1,22 +1,43 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { DEFAULT_USER_ID } from "./db/schema";
 import { getDb, schema } from "./db";
+import { HttpError } from "./api/http";
+import { SESSION_COOKIE, SESSION_HEADER, userForToken } from "./auth";
 
 /**
- * Who is using the app right now. No auth (out of scope): the web app keeps the chosen user in a
- * `lurk_user` cookie, the extension may send an `X-Lurk-User` header, scripts use LURK_USER.
- * Anything else is the default user.
+ * Who is using the app right now.
+ *  - Website and extension: ONLY a session token from "Sign in with Telegram" (header X-Lurk-Session or cookie
+ *    lurk_session). Their API routes call requireUser(), which never falls back to anyone else's account.
+ *  - Dev pages on localhost:3000 (/priorities, /agent): the lurk_user cookie from the header switcher, else
+ *    the default user. Scripts use LURK_USER.
  */
 export const USER_COOKIE = "lurk_user";
 
-export async function currentUserId(): Promise<string> {
+async function sessionUser(): Promise<string | null> {
   try {
     const { cookies, headers } = await import("next/headers");
-    const h = await headers();
-    const fromHeader = h.get("x-lurk-user")?.trim();
+    const token = (await headers()).get(SESSION_HEADER)?.trim() || (await cookies()).get(SESSION_COOKIE)?.value?.trim();
+    return await userForToken(token);
+  } catch {
+    return null; // outside a request
+  }
+}
+
+/** For website / extension API routes: the signed-in user, or 401. */
+export async function requireUser(): Promise<string> {
+  const id = await sessionUser();
+  if (!id) throw new HttpError(401, "not_signed_in", "Sign in with your Telegram @username first.");
+  return id;
+}
+
+/** For localhost dev pages and scripts. */
+export async function currentUserId(): Promise<string> {
+  const fromSession = await sessionUser();
+  if (fromSession) return fromSession;
+  try {
+    const { cookies } = await import("next/headers");
     const fromCookie = (await cookies()).get(USER_COOKIE)?.value?.trim();
-    const id = fromHeader || fromCookie;
-    if (id && (await userExists(id))) return id;
+    if (fromCookie && (await userExists(fromCookie))) return fromCookie;
   } catch {
     // Outside a request (scripts, tests).
   }

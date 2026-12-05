@@ -2,7 +2,7 @@
 // (price lows, goal nudges, due reminders) for every user. Run while demoing:  pnpm agent:bot
 //
 // Many users: each Telegram chat is linked to one Lurk user (users.telegram_chat_id).
-// An unlinked chat can pick a user with /iam <name> or start fresh with /new.
+// A Telegram chat we have not seen gets its own new account automatically (no /iam: that allowed taking over others).
 // TELEGRAM_CHAT_ID (optional) is treated as the default user's chat.
 // Uses long polling (getUpdates). If the bot has a webhook set, or another process is
 // polling the same bot, Telegram returns 409 and this script says so.
@@ -22,7 +22,6 @@ import { DEFAULT_USER_ID, listUsers, userByTelegramChat } from "../src/server/us
 import { learnFromActions } from "../src/server/agent/memory";
 import { money } from "../src/server/agent/render";
 import { chooseProvider } from "../src/server/llm";
-import { TG_USERNAME_MAP_KEY } from "../src/server/ui/feed";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const DEFAULT_CHAT = process.env.TELEGRAM_CHAT_ID?.trim() || null;
@@ -80,61 +79,31 @@ Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy
 /memory — what I remember and have learned about you
 /check — run price and reminder checks now
 /checkin — let the agent look over your list and decide whether to tell you something
-/whoami — which Lurk user this chat is linked to
+/whoami — which Lurk account this is and how to sign in on the website
 /clear — clear this chat here and on the website`;
 
-async function resolveUser(chatId: string, username?: string) {
-  const u = await userByTelegramChat(chatId);
-  if (u) return u;
-  const handle = username?.trim().replace(/^@+/, "").toLowerCase();
-  if (handle) {
-    const db = await getDb();
-    const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, TG_USERNAME_MAP_KEY)).limit(1);
-    if (row) {
-      try {
-        const map = JSON.parse(row.value) as Record<string, string>;
-        const targetId = map[handle];
-        const matched = targetId ? (await listUsers()).find((x) => x.id === targetId) : undefined;
-        if (matched) {
-          await linkChat(chatId, matched.id);
-          return matched;
-        }
-      } catch {
-        // ignore malformed map
-      }
-    }
-  }
-  if (chatId === DEFAULT_CHAT) return (await listUsers()).find((x) => x.id === DEFAULT_USER_ID) ?? null;
-  return null;
-}
-
-async function linkChat(chatId: string, userId: string) {
+/**
+ * Each Telegram account is its own Lurk account: a chat we haven't seen gets a new account automatically.
+ * We keep the account's Telegram @username up to date, because that's what people type to sign in on the
+ * website and in the extension (the sign-in code is then sent to this chat).
+ */
+async function resolveUser(chatId: string, username: string, firstName: string) {
   const db = await getDb();
-  await db.update(schema.users).set({ telegramChatId: null }).where(eq(schema.users.telegramChatId, chatId));
-  await db.update(schema.users).set({ telegramChatId: chatId }).where(eq(schema.users.id, userId));
-}
-
-/** Unlinked chat: choose an existing (unlinked) user, or create a new one. */
-async function onboard(chatId: string, text: string, firstName: string) {
-  const [cmd, ...rest] = text.trim().split(/\s+/);
-  const users = await listUsers();
-  const free = users.filter((u) => !u.telegramChatId);
-  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (cmd.toLowerCase() === "/iam" && rest.length) {
-    const want = norm(rest.join(" "));
-    const u = users.find((x) => norm(x.name) === want || x.id === `usr_${want}`);
-    if (!u) return send(chatId, `No user called "${rest.join(" ")}". Free users: ${free.map((x) => x.name).join(", ") || "none"}.`);
-    if (u.telegramChatId && u.telegramChatId !== chatId) return send(chatId, `${u.name} is already linked to another Telegram chat.`);
-    await linkChat(chatId, u.id);
-    return send(chatId, `Linked. You're ${u.name}${u.persona ? ` (${u.persona})` : ""}.\n\n${HELP}`);
-  }
-  if (cmd.toLowerCase() === "/new") {
-    const db = await getDb();
+  let u: Awaited<ReturnType<typeof listUsers>>[number] | null = await userByTelegramChat(chatId);
+  if (!u && chatId === DEFAULT_CHAT) u = (await listUsers()).find((x) => x.id === DEFAULT_USER_ID) ?? null;
+  const handle = username.trim().replace(/^@+/, "").toLowerCase() || null;
+  if (!u) {
     const id = newId("usr");
-    await db.insert(schema.users).values({ id, name: firstName || "New user", persona: null, about: null, telegramChatId: chatId, createdAt: nowIso() });
-    return send(chatId, `Welcome, ${firstName || "there"}! Your wishlist is empty for now.\n\n${HELP}`);
+    await db.insert(schema.users).values({ id, name: firstName || (handle ? `@${handle}` : "New user"), persona: null, about: null, telegramChatId: chatId, createdAt: nowIso() });
+    u = (await userByTelegramChat(chatId))!;
+    await send(chatId, `Welcome${firstName ? `, ${firstName}` : ""}! This Telegram account now has its own Lurk wishlist.\n\n${HELP}${handle ? "" : "\n\nTip: set a username in Telegram (Settings → Username) so you can sign in on the website and in the extension."}`);
   }
-  return send(chatId, `Hi! This chat isn't linked to a Lurk user yet.\nPick one: ${free.map((u) => `/iam ${u.name}`).join("  ") || "(none free)"}\nOr start fresh: /new`);
+  if (handle && u.telegramUsername !== handle) {
+    // A username moves with the Telegram account: free it from any other account first.
+    await db.update(schema.users).set({ telegramUsername: null }).where(eq(schema.users.telegramUsername, handle));
+    await db.update(schema.users).set({ telegramUsername: handle }).where(eq(schema.users.id, u.id));
+  }
+  return u;
 }
 
 async function logChat(userId: string, role: "user" | "agent", text: string, telegramMessageId?: number) {
@@ -155,8 +124,7 @@ async function saveShare(userId: string, product: SharedProduct, reason: string 
 }
 
 async function handle(chatId: string, text: string, messageId: number, firstName: string, username = "") {
-  const user = await resolveUser(chatId, username);
-  if (!user) return onboard(chatId, text, firstName);
+  const user = await resolveUser(chatId, username, firstName);
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
   // Commands (/list, /memory, …) are answered here without the agent; log them too, so the website's
   // Assistant page shows the same conversation as Telegram.
@@ -167,8 +135,7 @@ async function handle(chatId: string, text: string, messageId: number, firstName
     if (isCommand) await logChat(user.id, "agent", t);
   };
   if (cmd === "/start" || cmd === "/help") return send1(`Hi ${user.name}!\n\n${HELP}`);
-  if (cmd === "/whoami") return send1(`This chat is ${user.name}${user.persona ? ` (${user.persona})` : ""}. Switch with /iam <name>.`);
-  if (cmd === "/iam") return onboard(chatId, text, firstName);
+  if (cmd === "/whoami") return send1(`This chat is the Lurk account "${user.name}"${username ? ` (@${username})` : ""}. Sign in on the website or in the extension with ${username ? `@${username}` : "your Telegram @username"}.`);
   if (cmd === "/clear") {
     const r = await clearConversation(user.id);
     const note = r.telegramTooOld ? ` ${r.telegramTooOld} message${r.telegramTooOld === 1 ? " was" : "s were"} older than 48 hours, and Telegram doesn't let bots delete those.` : "";
@@ -244,6 +211,23 @@ async function runTick() {
 }
 
 console.log(`Lurk agent bot · database ${dbLabel()} · AI ${chooseProvider().provider} (${chooseProvider().reason}) · checks every ${TICK_MS / 1000}s`);
+// Learn the @username of linked accounts that don't have one yet (needed for website/extension sign-in).
+for (const u of await listUsers()) {
+  if (!u.telegramChatId || u.telegramUsername) continue;
+  try {
+    const c = await tg("getChat", { chat_id: u.telegramChatId });
+    const handle = typeof c?.username === "string" ? c.username.toLowerCase() : null;
+    if (handle) {
+      const db = await getDb();
+      await db.update(schema.users).set({ telegramUsername: null }).where(eq(schema.users.telegramUsername, handle));
+      await db.update(schema.users).set({ telegramUsername: handle }).where(eq(schema.users.id, u.id));
+      console.log(`Linked @${handle} to ${u.name}.`);
+    }
+  } catch {
+    // chat unreachable: they'll get their username recorded the next time they write
+  }
+}
+
 // Sort anything that has no priority yet, then start.
 for (const u of await listUsers()) {
   const ctx = await loadContext(u.id);

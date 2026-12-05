@@ -8,7 +8,7 @@ import { GlassSheet } from "@/components/lurk/GlassSheet";
 import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { API, useStore } from "@/lib/store";
+import { API, signOut, useStore } from "@/lib/store";
 import { formatDay, upcoming } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +70,7 @@ function Row({ label, htmlFor, children }: { label: ReactNode; htmlFor?: string;
 }
 
 function ProfilePage() {
-  const { profile, updateProfile, items, refresh } = useStore();
+  const { profile, updateProfile, items, refresh, onAuthChange } = useStore();
   const [retailer, setRetailer] = useState("");
   const [extOpen, setExtOpen] = useState(false);
   const [tgOpen, setTgOpen] = useState(false);
@@ -354,11 +354,7 @@ function ProfilePage() {
                 <span>
                   Telegram
                   <span className="block text-[13px] text-muted-foreground">
-                    {profile.telegramUsername
-                      ? `Synced with ${profile.telegramUsername}`
-                      : profile.telegramConnected
-                        ? `Connected · @${botUsername}`
-                        : `Chat with @${botUsername}`}
+                    {profile.telegramUsername ? `Signed in as ${profile.telegramUsername}` : `Chat with @${botUsername}`}
                   </span>
                 </span>
               </span>
@@ -369,7 +365,7 @@ function ProfilePage() {
               size="sm"
               onClick={openTelegramSheet}
             >
-              {profile.telegramConnected ? "Manage" : "Connect"}
+              {profile.telegramConnected ? "Account" : "Open"}
             </Button>
           </Row>
         </Group>
@@ -435,70 +431,40 @@ function ProfilePage() {
           description={`Link your Lurk wishlist to @${botUsername} for price alerts and chat.`}
         >
           <div className="space-y-4">
+            <p className="rounded-2xl bg-secondary/60 p-4 text-sm">
+              {profile.telegramUsername ? (
+                <>
+                  You're signed in as <b>{profile.telegramUsername}</b>. Your Lurk account is that Telegram account: chat with the bot there and
+                  everything shows up here.
+                </>
+              ) : (
+                <>Your Lurk account is your Telegram account. Set a username in Telegram (Settings → Username) to sign in on other devices.</>
+              )}
+            </p>
             <Button asChild size="lg" variant="brand" className="w-full">
               <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
                 Open @{botUsername} in Telegram
                 <ExternalLink className="size-4" aria-hidden="true" />
               </a>
             </Button>
-
-            <div className="space-y-2 rounded-2xl bg-secondary/60 p-4 text-sm">
-              <p className="text-foreground/90">
-                Send <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">/start</code> to the bot,
-                then paste this command to link your wishlist:
-              </p>
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2">
-                <code className="truncate font-mono text-xs font-semibold">{iamCommand}</code>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void copyText("iam", iamCommand, iamCommand)}
-                >
-                  {copiedKey === "iam" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                  Copy
-                </Button>
-              </div>
-            </div>
-
-            <form onSubmit={saveTelegramUsername} className="space-y-3 border-t pt-4">
-              <label htmlFor="tg-username" className="block text-xs font-medium text-muted-foreground">
-                Your Telegram username (syncs this profile automatically)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="tg-username"
-                  value={tgHandleDraft}
-                  onChange={(e) => setTgHandleDraft(e.target.value)}
-                  placeholder="@Dizbalanser"
-                  className={field}
-                />
-                <Button type="submit" variant="secondary">
-                  Save
-                </Button>
-              </div>
-              {profile.telegramConnected ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => {
-                    setTgHandleDraft("");
-                    updateProfile({ telegramUsername: null, telegramChatId: null });
-                    void refresh();
-                    toast("Telegram disconnected.");
-                    setTgOpen(false);
-                  }}
-                >
-                  Disconnect Telegram
-                </Button>
-              ) : null}
-            </form>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-full text-destructive hover:text-destructive"
+              onClick={() => {
+                void signOut().then(() => {
+                  setTgOpen(false);
+                  onAuthChange();
+                });
+              }}
+            >
+              Sign out of this browser
+            </Button>
           </div>
         </GlassSheet>
 
-        <Group title="Account" hint="Your name is saved to Lurk. Sign-in isn't part of this version.">
+        <Group title="Account" hint="You sign in with your Telegram account. Your name is saved to Lurk.">
           <Row label="Name" htmlFor="name">
             <input
               id="name"

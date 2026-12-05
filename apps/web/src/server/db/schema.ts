@@ -14,6 +14,8 @@ export const users = pgTable("users", {
   about: text("about"),
   /** Telegram chat this user talks to the bot from (unique when set). */
   telegramChatId: text("telegram_chat_id").unique(),
+  /** Telegram @username (lower-case, no @), learned from the bot; used to sign in on the website/extension. */
+  telegramUsername: text("telegram_username").unique(),
   /** Archived users are hidden from the app, the bot and the agent's checks; their data is kept. */
   archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
@@ -282,3 +284,26 @@ export const telegramMessages = pgTable(
   },
   (t) => [index("tg_chat_idx").on(t.chatId)],
 );
+
+/** Website / extension sign-in: one row per signed-in browser or extension (token is the secret). */
+export const sessions = pgTable("sessions", {
+  token: text("token").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id),
+  client: text("client").notNull(),
+  createdAt: text("created_at").notNull(),
+  lastSeenAt: text("last_seen_at").notNull(),
+});
+
+/** One-time sign-in codes sent to the user's Telegram chat. */
+export const loginCodes = pgTable("login_codes", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id),
+  code: text("code").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  expiresAt: text("expires_at").notNull(),
+  usedAt: text("used_at"),
+});
