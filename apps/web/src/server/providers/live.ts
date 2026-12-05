@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
@@ -149,9 +149,8 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
 
     // 3. Verify each store page. Only parsed pages become offers.
     const alternatives: { offerId: string; price: number }[] = [];
-    const existing = new Set(
-      (await db.select({ offerId: schema.trackedOffers.offerId }).from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId))).map((r) => r.offerId),
-    );
+    const trackedRows = await db.select().from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId));
+    const existing = new Set(trackedRows.map((r) => r.offerId));
     await pool(listings.slice(0, MAX_STORES), FETCH_CONCURRENCY, async (l) => {
       if (timeLeft() < 12_000) {
         sum.stoppedForDeadline = true;
@@ -180,20 +179,28 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
         sum.exact++;
       } else if (sameFamily(me, p)) {
         alternatives.push({ offerId, price: reading.price });
-      } else if (existing.has(offerId)) {
-        // Identity rules tightened since it was tracked: it's no longer the same product.
-        await trackOffer(missionId, offerId, "alternative", null);
       }
     });
-    // At most the top 3 alternatives (closest price to what was saved first).
-    const target = capture.price ?? 0;
-    alternatives.sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target));
-    for (const a of alternatives.slice(0, MAX_ALTERNATIVES)) {
-      if ((await trackOffer(missionId, a.offerId, "alternative", null)) === "created" && !existing.has(a.offerId)) sum.newStores++;
-      sum.alternatives++;
+    // Re-check every tracked "same product" against the current identity rules, from the stored page
+    // fields (a store may not be listed again on this run): e.g. a leather-band edition is demoted.
+    const exactRows = trackedRows.filter((t) => t.role === "exact" && t.matchConfidence !== "user_confirmed");
+    if (exactRows.length) {
+      const rows = await db.select().from(schema.offers).where(inArray(schema.offers.id, exactRows.map((t) => t.offerId)));
+      for (const o of rows) {
+        const sku = (o.variant as { sku?: string | null } | null)?.sku ?? null;
+        if (!matchProducts(me, { title: o.title, brand: o.brand, model: o.model, gtin: o.gtin, sku })) await trackOffer(missionId, o.id, "alternative", null);
+      }
     }
-    // Was tracked as the same product, now only related (e.g. the leather-band edition): demote it.
-    for (const a of alternatives.slice(MAX_ALTERNATIVES)) if (existing.has(a.offerId)) await trackOffer(missionId, a.offerId, "alternative", null);
+    // At most 3 alternatives per mission (closest price to what was saved first).
+    const tracked = await db.select().from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId));
+    const room = Math.max(0, MAX_ALTERNATIVES - tracked.filter((t) => t.role === "alternative").length);
+    const target = capture.price ?? 0;
+    const fresh = alternatives.filter((a) => !tracked.some((t) => t.offerId === a.offerId));
+    fresh.sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target));
+    for (const a of fresh.slice(0, room)) {
+      if ((await trackOffer(missionId, a.offerId, "alternative", null)) === "created") sum.newStores++;
+    }
+    sum.alternatives = (await db.select().from(schema.trackedOffers).where(and(eq(schema.trackedOffers.missionId, missionId), eq(schema.trackedOffers.role, "alternative")))).length;
   } catch (e) {
     if (e instanceof SerpBudgetExceeded) sum.budgetExceeded = true;
     else throw e;

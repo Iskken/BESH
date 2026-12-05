@@ -153,6 +153,24 @@ describe("LiveProvider.discover (recorded responses, fake network)", () => {
     expect((await db.select().from(schema.priceObservations)).length).toBe(obsBefore);
   });
 
+  it("demotes a tracked 'same product' that the identity rules no longer accept, and keeps ≤ 3 alternatives", async () => {
+    fakeWorld();
+    const r = await saveFromAlza();
+    await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+    const db = await getDb();
+    const konzol = (await trackedCandidates(r.missionId)).find((o) => o.retailer === "konzolstudio.hu")!;
+    // Pretend an earlier, looser rule tracked a leather-band edition as the same product.
+    await db.update(schema.offers).set({ title: "Garmin Venu 3 fekete, bőr szíjjal", gtin: null }).where(eq(schema.offers.id, konzol.id));
+    await db.update(schema.trackedOffers).set({ matchConfidence: "model_variant" }).where(eq(schema.trackedOffers.offerId, konzol.id));
+    // This time the store isn't listed again (empty search, cache cleared), so only stored fields are re-checked.
+    await db.delete(schema.serpCache);
+    setSerpTransport(async () => ({ shopping_results: [] }));
+    await discover(r.missionId, { deadlineMs: Date.now() + 60_000, minAgeMs: 0 });
+    const after = await db.select().from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, r.missionId));
+    expect(after.find((t) => t.offerId === konzol.id)).toMatchObject({ role: "alternative", matchConfidence: null });
+    expect(after.filter((t) => t.role === "alternative" && t.offerId !== konzol.id).length).toBeLessThanOrEqual(3);
+  });
+
   it("overlapping runs search a mission once", async () => {
     fakeWorld();
     const r = await saveFromAlza();
