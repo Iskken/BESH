@@ -1,3 +1,4 @@
+import "./env";
 import fs from "node:fs";
 import { closeDb } from "../src/server/db";
 import { seedDatabase } from "../src/server/seed";

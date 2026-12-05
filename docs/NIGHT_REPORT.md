@@ -10,7 +10,7 @@ were skipped on purpose.
 |---|---|---|
 | WP1 Scaffold | ✅ done | pnpm workspace, Next.js 16 app, Drizzle schema + migration, `@lurk/shared` (Zod schemas, money helpers, capability vocabulary), seed + reset scripts, auto-seed on first DB open |
 | WP2 Fixtures | ⏭ skipped (human, morning) | Placeholder catalog in `data/fixtures/offers.placeholder.json` stands in |
-| WP3 LLM adapter + intent | not started | |
+| WP3 LLM adapter + intent | ✅ done (fake-verified only) | `LlmAdapter` with Anthropic (forced tool call), OpenAI (strict JSON-schema output) and `FakeLlmAdapter`; one validation retry then fallback; SQLite response cache (`llm_cache`); `interpret-intent` prompt v1; code rules from §4.3; `pnpm --filter web eval:intent`. **Real providers have never been called** (no keys overnight). |
 | WP4 Capture API + extension | not started | |
 | WP5 Match + recommend | not started | |
 | WP6 Wishlist UI | not started | |
@@ -26,7 +26,11 @@ pnpm seed          # creates apps/web/lurk.db and loads offers (placeholder if n
 pnpm dev           # http://localhost:3000
 pnpm reset         # delete the DB and re-seed
 pnpm lint && pnpm typecheck && pnpm test
+pnpm --filter web eval:intent   # real provider if a key is set, else prints a warning and shows the fake
 ```
+
+LLM config lives in `apps/web/.env.local` (copy `apps/web/.env.example`). With no key the app uses the
+fake adapter automatically.
 
 ## Decisions I made on my own
 
@@ -45,6 +49,17 @@ pnpm lint && pnpm typecheck && pnpm test
    `screwdriver | drill | tool_set | bundle`. Precision kits are `screwdriver` + `size:precision`.
 8. **Placeholder retailers are named "Placeholder Retailer A–E"**, not real shop names, so nobody
    mistakes fake prices for a real shop's. The demo product title uses the spec's Xiaomi example.
+10. **Provider selection**: `LLM_PROVIDER` wins if its key is set; a requested provider without a key
+    falls back to `fake` (logged). With no `LLM_PROVIDER`, whichever key exists is used, else `fake`.
+11. **Default models** if `LLM_MODEL` is empty: `claude-sonnet-5-5` (Anthropic), `gpt-5-mini` (OpenAI).
+    The OpenAI default is a guess — set `LLM_MODEL` explicitly.
+12. **`GenerateArgs` has an extra optional `input` field** carrying the prompt's structured input. Real adapters
+    ignore it; the fake adapter uses it so it never has to parse prompt text.
+13. **No comment → the model is not called** at all; the neutral no-comment intent is used (spec §7.1).
+14. **Cache key** = sha256(prompt name, version, provider:model, input). Including the model avoids replaying
+    one provider's answers for another. The fake provider is never cached.
+15. OpenAI strict schemas: range keywords (`minimum`, `maximum`, …) are stripped before sending; Zod re-validates.
+16. Scripts (`seed`, `reset`, `eval:intent`) load `apps/web/.env.local` themselves via `process.loadEnvFile`.
 9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
 
 ## What is mocked / placeholder right now
@@ -55,7 +70,8 @@ pnpm lint && pnpm typecheck && pnpm test
 
 ## Known bugs / TODOs
 
-- (none yet)
+- The real Anthropic/OpenAI adapters are untested against live APIs. First thing with a key: run
+  `pnpm --filter web eval:intent` and check all six rows look right (§7.4 table).
 
 ## Do first in the morning
 
