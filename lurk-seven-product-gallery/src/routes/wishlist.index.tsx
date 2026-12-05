@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/lurk/AppShell";
@@ -45,10 +45,19 @@ function Wishlist() {
   const [editing, setEditing] = useState<WishlistItem | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
 
+  const dragPreview = useRef<HTMLElement | null>(null);
+  useEffect(() => () => dragPreview.current?.remove(), []);
+
+  function finishDrag() {
+    dragPreview.current?.remove();
+    dragPreview.current = null;
+    setDragId(null);
+    setOverTab(null);
+  }
+
   const visible = filterItems(items, filter);
   const { value, savings } = totals(items);
   const reorderable = filter === "all";
-
   function remove(item: WishlistItem) {
     const index = items.findIndex((i) => i.id === item.id);
     removeItem(item.id);
@@ -107,7 +116,7 @@ function Wishlist() {
                   moveToSection(dragId, id);
                   if (moved) toast(`Moved ${moved.name} to ${FILTER_LABELS[id]}.`);
                 }
-                setDragId(null);
+                finishDrag();
               }}
               to="/wishlist"
               search={id === "all" ? {} : { filter: id }}
@@ -130,7 +139,7 @@ function Wishlist() {
       </nav>
 
       {visible.length > 0 ? (
-        <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <ul className="mt-6 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {visible.map((item) => {
             const index = items.findIndex((i) => i.id === item.id);
             return (
@@ -140,6 +149,25 @@ function Wishlist() {
                 onDragStart={(e) => {
                   setDragId(item.id);
                   e.dataTransfer.effectAllowed = "move";
+                  // Drag the product thumbnail, never the browser's link/URL preview.
+                  e.dataTransfer.clearData();
+                  e.dataTransfer.setData("text/plain", item.id);
+                  dragPreview.current?.remove();
+                  const image = e.currentTarget.querySelector("a > div");
+                  if (image instanceof HTMLElement) {
+                    const preview = image.cloneNode(true) as HTMLElement;
+                    preview.className = "overflow-hidden rounded-2xl bg-secondary";
+                    preview.setAttribute("aria-hidden", "true");
+                    Object.assign(preview.style, {
+                      position: "fixed", left: "-1000px", top: "0",
+                      width: "88px", height: "88px", pointerEvents: "none",
+                      border: "3px solid white", boxSizing: "border-box",
+                      boxShadow: "0 8px 20px rgb(0 0 0 / 0.18)",
+                    });
+                    document.body.appendChild(preview);
+                    dragPreview.current = preview;
+                    e.dataTransfer.setDragImage(preview, 44, 44);
+                  }
                 }}
                 onDragOver={(e) => {
                   if (reorderable && dragId && dragId !== item.id) e.preventDefault();
@@ -147,12 +175,12 @@ function Wishlist() {
                 onDrop={(e) => {
                   e.preventDefault();
                   if (reorderable && dragId && dragId !== item.id) moveItem(dragId, index);
-                  setDragId(null);
+                  finishDrag();
                 }}
-                onDragEnd={() => setDragId(null)}
+                onDragEnd={finishDrag}
                 className={cn(
-                  "transition-opacity duration-200",
-                  dragId === item.id && "opacity-40",
+                  "min-w-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
+                  dragId === item.id && "scale-[0.97] opacity-40",
                 )}
               >
                 <ProductCard

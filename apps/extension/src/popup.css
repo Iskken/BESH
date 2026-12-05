@@ -41,6 +41,7 @@
 html { accent-color: var(--cobalt); caret-color: var(--cobalt); }
 body {
   width: 360px;
+  min-height: 380px;
   margin: 0;
   padding: 14px 16px 16px;
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
@@ -118,3 +119,16 @@ a.open:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: 2s !important; }
 }
+
+/* Reserve the product area; the comment field is present from the first paint. */
+#product-slot { min-height: 100px; }
+.product-placeholder .thumb { width:52px; height:52px; }
+.placeholder-copy { flex:1; }
+.placeholder-line { height:14px; margin:6px 0; border-radius:5px; background:var(--sunken); }
+.placeholder-line.short { width:60%; height:11px; }
+
+/* Match the Lurk website's purple brand, logo and soft surfaces. */
+:root { --canvas:#ffffff;--surface:#faf9fc;--sunken:#f2eef9;--ink:#24212b;--ink-2:#62596f;--ink-3:#81798e;--line:#e7e1f4;--line-strong:#dfd7ed;--cobalt:#7850e8;--cobalt-hover:#6841d1;--on-cobalt:#ffffff; }
+.brand { display:inline-flex;align-items:center;gap:8px; }
+button.primary { display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:14px; }
+textarea,input { border-radius:14px; }

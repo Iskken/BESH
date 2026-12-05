@@ -33,6 +33,13 @@ async function withOffers(missionId: string) {
 }
 
 describe("gallery UI feed", () => {
+  it("persists region and budget currency across subsequent profile edits", async () => {
+    await applyUiAction(U, { action: "profile", patch: { country: "Germany", currency: "EUR", monthlyBudget: 500 } });
+    expect((await uiState(U)).profile).toMatchObject({ country: "Germany", currency: "EUR", monthlyBudget: 500 });
+    await applyUiAction(U, { action: "profile", patch: { retailers: ["IKEA"] } });
+    expect((await uiState(U)).profile).toMatchObject({ country: "Germany", currency: "EUR", monthlyBudget: 500, retailers: ["IKEA"] });
+  });
+
   it("maps a wishlist item with offers, a substitute and a saving, in forints", async () => {
     const id = await addUiItem(U, { name: "Soundcore Liberty 4 NC", url: "https://mediamarkt.test/buds", price: 32990, note: "tram rides" });
     await withOffers(id);

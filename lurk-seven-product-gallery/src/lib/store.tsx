@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { StoreContext, type AddMode, type Store } from "./store-context";
+import { StoreContext, type Store } from "./store-context";
 
 import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
 
@@ -9,7 +9,6 @@ import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
 export const API = (import.meta.env["VITE_LURK_API"] as string | undefined) ?? "http://localhost:3000";
 const POLL_MS = 5000;
 
-export type { AddMode } from "./store-context";
 
 
 /** Which Lurk user to act as: ?user=usr_… once (remembered in this browser), else the app's default user. */
@@ -44,7 +43,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [addMode, setAddMode] = useState<AddMode>("link");
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const removed = useRef(new Set<string>());
@@ -203,17 +201,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    (patch: Partial<Profile>) => {
-      setProfile((prev) => ({ ...prev, ...patch }));
-      // Country and currency are fixed (Hungary, HUF); learned data is read-only.
-      const { country: _c, currency: _cur, learned: _l, memory: _m, ...rest } = patch;
-      if (Object.keys(rest).length) sendLater(`profile:${Object.keys(rest).join(",")}`, { action: "profile", patch: rest });
+    async (patch: Partial<Profile>) => {
+      const { learned: _l, memory: _m, ...rest } = patch;
+      if (!Object.keys(rest).length) return;
+      editingUntil.current = Number.POSITIVE_INFINITY;
+      try {
+        const state = await call<State>("/api/ui/actions", { action: "profile", patch: rest });
+        apply(state);
+        setError(null);
+      } catch (e) {
+        setError((e as Error).message);
+        throw e;
+      } finally {
+        editingUntil.current = Date.now();
+      }
     },
-    [sendLater],
+    [apply],
   );
 
-  const openAdd = useCallback((mode: AddMode = "link") => {
-    setAddMode(mode);
+  const openAdd = useCallback(() => {
     setAddOpen(true);
   }, []);
   const closeAdd = useCallback(() => setAddOpen(false), []);
@@ -233,11 +239,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       moveToSection,
       updateProfile,
       addOpen,
-      addMode,
       openAdd,
       closeAdd,
     }),
-    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, addMode, openAdd, closeAdd],
+    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, openAdd, closeAdd],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

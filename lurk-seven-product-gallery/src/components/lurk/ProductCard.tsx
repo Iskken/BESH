@@ -43,10 +43,10 @@ export function ProductCard({
   onMoveTo,
 }: Props) {
   return (
-    <article className="group relative rounded-[1.75rem] bg-surface p-2.5 shadow-soft transition-transform duration-300 ease-fluid hover:-translate-y-0.5">
-      <Link to="/wishlist/$id" params={{ id: item.id }} className="block rounded-[1.25rem]">
+    <article className="group relative h-full min-w-0 rounded-[1.75rem] bg-surface p-2.5 shadow-soft transition-transform duration-300 ease-fluid hover:-translate-y-0.5">
+      <Link to="/wishlist/$id" params={{ id: item.id }} draggable={false} className="flex h-full flex-col rounded-[1.25rem]">
         <ProductImage src={item.image} alt={item.name} className="rounded-[1.25rem]" />
-        <div className="px-2 pb-2 pt-3.5">
+        <div className="flex flex-1 flex-col px-2 pb-2 pt-3.5">
           <div className="flex items-center gap-1.5">
             {item.priority ? (
               <Star className="size-3.5 shrink-0 fill-brand text-brand" aria-label="Priority" />
@@ -58,7 +58,7 @@ export function ProductCard({
           {item.note ? (
             <p className="mt-1.5 line-clamp-1 text-[13px] text-muted-foreground">“{item.note}”</p>
           ) : null}
-          <StatusLine item={item} className="mt-2.5 flex" />
+          <StatusLine item={item} className="mt-auto flex pt-2.5" />
         </div>
       </Link>
 

@@ -52,7 +52,7 @@ export interface UiProfile {
 }
 
 type Meta = { targetPrice?: number; occasion?: string };
-type ProfileExtra = Pick<UiProfile, "email" | "monthlyBudget" | "preferences" | "retailers" | "notifications">;
+type ProfileExtra = Pick<UiProfile, "email" | "country" | "currency" | "monthlyBudget" | "preferences" | "retailers" | "notifications">;
 
 const ft = (n: number) => format(huf(n));
 const isChat = (url: string) => url.startsWith("lurk://");
@@ -174,8 +174,8 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
     name: user?.name ?? "You",
     email: extra.email ?? "",
     monthlyBudget: extra.monthlyBudget ?? null,
-    country: "Hungary",
-    currency: "HUF",
+    country: extra.country ?? "Hungary",
+    currency: extra.currency ?? "HUF",
     preferences: extra.preferences ?? [],
     retailers: extra.retailers ?? learnedRetailers,
     notifications: extra.notifications ?? { deals: true, deadlines: true, weekly: false },
