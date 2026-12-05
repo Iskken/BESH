@@ -91,7 +91,9 @@ export function PriorityBoard({ initial, aiLabel }: { initial: Board; aiLabel: s
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
+      {/* Five columns don't fit the page width: give each a readable width and scroll sideways if needed. */}
+      <div className="-mx-5 overflow-x-auto px-5 pb-2 xl:relative xl:left-1/2 xl:mx-0 xl:w-screen xl:max-w-[1500px] xl:-translate-x-1/2 xl:px-8">
+      <div className="grid w-max grid-flow-col auto-cols-[260px] gap-4 xl:w-full xl:auto-cols-fr">
         {COLUMNS.map((col) => {
           const cards = byBucket.get(col.id)!;
           const known = cards.filter((c) => c.savedTotal != null);
@@ -116,20 +118,23 @@ export function PriorityBoard({ initial, aiLabel }: { initial: Board; aiLabel: s
               style={{ borderColor: over === col.id ? col.tone : "var(--line)", background: over === col.id ? "var(--sunken)" : "transparent" }}
             >
               <header className="flex flex-col gap-0.5 px-1 pt-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-[16px] font-bold">
-                    <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: col.tone }} />
-                    {col.label}
-                    <span className="text-[13px] font-medium muted">{cards.length}</span>
-                  </h2>
-                  {cards.length > 0 && (
-                    <span className="num text-[13px] font-semibold" title="Cheapest known total of the identical product, per item">
-                      {ft(sum)}
-                      {unknown > 0 && <span className="font-normal muted"> + {unknown} unknown</span>}
-                    </span>
-                  )}
-                </div>
+                <h2 className="flex items-center gap-2 whitespace-nowrap text-[16px] font-bold">
+                  <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: col.tone }} />
+                  {col.label}
+                  <span className="text-[13px] font-medium muted">{cards.length}</span>
+                </h2>
                 <p className="text-[12.5px] muted">{col.hint}</p>
+                {cards.length > 0 && (
+                  <p className="num text-[12.5px]" title="Cheapest known total of the identical product, per item">
+                    {known.length > 0 ? <span className="font-semibold">{ft(sum)}</span> : null}
+                    {unknown > 0 && (
+                      <span className="muted">
+                        {known.length > 0 ? " + " : ""}
+                        {unknown} with unknown price
+                      </span>
+                    )}
+                  </p>
+                )}
               </header>
               {cards.length === 0 && <p className="rounded-[10px] border border-dashed border-[var(--line-strong)] px-3 py-6 text-center text-[13px] muted">Nothing here. Drop a card to move it.</p>}
               <ul className="flex flex-col gap-2.5">
@@ -140,6 +145,7 @@ export function PriorityBoard({ initial, aiLabel }: { initial: Board; aiLabel: s
             </section>
           );
         })}
+      </div>
       </div>
       <p className="text-[12.5px] muted">
         Column totals add up the cheapest known price of each item (the same product, shipping included). They are separate items, never alternatives added together. Price history is simulated mock data.
@@ -175,15 +181,16 @@ function Card({
       className="panel flex cursor-grab flex-col gap-2 p-3.5 active:cursor-grabbing"
       style={{ opacity: dragging || busy ? 0.55 : 1 }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <Link href={`/missions/${c.missionId}`} className="min-w-0 text-[14.5px] font-semibold leading-snug hover:underline" style={{ overflowWrap: "anywhere" }}>
-          {c.title}
-        </Link>
+      <Link href={`/missions/${c.missionId}`} className="line-clamp-3 text-[14.5px] font-semibold leading-snug hover:underline" title={c.title}>
+        {c.title}
+      </Link>
+      <div className="flex items-center gap-2">
+        <span className="text-[12px] muted">Section</span>
         <select
           aria-label={`Move ${c.title}`}
           value={c.bucket}
           onChange={(e) => onMove(c.missionId, e.target.value as Bucket)}
-          className="shrink-0 rounded-[7px] border border-[var(--line)] bg-transparent px-1 py-0.5 text-[12px] secondary"
+          className="rounded-[7px] border border-[var(--line)] bg-transparent px-1 py-0.5 text-[12px] secondary"
         >
           {COLUMNS.map((col) => (
             <option key={col.id} value={col.id}>
@@ -218,14 +225,14 @@ function Card({
         <span className="muted">saved {day(c.savedAt)}</span>
       </div>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-[var(--line)] pt-2 text-[13px]">
-        <span className="num">
+      <div className="flex flex-col gap-0.5 border-t border-[var(--line)] pt-2 text-[13px]">
+        <span className="num min-w-0" style={{ overflowWrap: "anywhere" }}>
           {c.fromChat ? (
             <span className="muted">Added in chat · no product picked yet</span>
           ) : (
             <>
               {c.savedTotal != null ? ft(c.savedTotal) : c.savedPrice != null ? `${ft(c.savedPrice)} + shipping?` : "Price unknown"}
-              {c.savedRetailer && <span className="muted"> at {c.savedRetailer}</span>}
+              {c.savedRetailer && <span className="block text-[12px] muted">at {c.savedRetailer}</span>}
             </>
           )}
         </span>

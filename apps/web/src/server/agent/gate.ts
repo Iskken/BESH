@@ -5,7 +5,8 @@ import type { ChatOutput } from "../llm/prompts/agent-chat";
  * The model proposes writes; only writes that pass these checks reach the database. Pure function.
  *
  *  - every write must quote the user: `evidence` must appear in the user's recent messages
- *  - the agent can never add, remove or edit wishlist items (there is no such write at all)
+ *  - the agent can't add wishlist items (only product links, handled in code); removing / editing needs
+ *    the user's own words (evidence) and existing ids
  *  - goals need at least one concrete detail that the user actually said
  *  - reminders are the agent's judgement (no quote needed) but need a valid future time (within a year),
  *    at most one new reminder per turn
@@ -85,5 +86,14 @@ export function gateWrites(o: ChatOutput, g: GateContext): { allowed: ChatOutput
   const forget = o.forget.filter((id) => g.memoryIds.has(id) || (rejected.push({ what: `forget ${id}`, why: "unknown memory" }), false));
   const completeReminders = o.completeReminders.filter((id) => g.memoryIds.has(id) || (rejected.push({ what: `complete ${id}`, why: "unknown memory" }), false));
 
-  return { allowed: { ...o, remember, preferences, priorities, forget, completeReminders }, rejected };
+  const removeItems = o.removeItems.flatMap((r) => keep(`remove ${r.missionId}`, g.missionIds.has(r.missionId) && quoted(r.evidence), "unknown item or evidence is not the user's words", r));
+  const editItems = o.editItems.flatMap((e) =>
+    keep(
+      `edit ${e.missionId}`,
+      g.missionIds.has(e.missionId) && quoted(e.evidence) && (e.deadline == null || /^\d{4}-\d{2}-\d{2}$/.test(e.deadline)),
+      "unknown item, bad date, or evidence is not the user's words",
+      e,
+    ),
+  );
+  return { allowed: { ...o, remember, preferences, priorities, forget, completeReminders, removeItems, editItems }, rejected };
 }

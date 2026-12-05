@@ -205,8 +205,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(
     (patch: Partial<Profile>) => {
       setProfile((prev) => ({ ...prev, ...patch }));
-      // Country and currency are fixed (Hungary, HUF); learned data is read-only.
-      const { country: _c, currency: _cur, learned: _l, memory: _m, ...rest } = patch;
+      // Country and currency are fixed (Hungary, HUF); learned data and connection flags are read-only.
+      const {
+        country: _c,
+        currency: _cur,
+        learned: _l,
+        memory: _m,
+        telegramConnected: _tc,
+        telegramBotUsername: _tb,
+        ...rest
+      } = patch;
       if (Object.keys(rest).length) sendLater(`profile:${Object.keys(rest).join(",")}`, { action: "profile", patch: rest });
     },
     [sendLater],

@@ -14,6 +14,7 @@ import { prioritize } from "../src/server/agent/priority";
 import { checkIn, tick, tickAll } from "../src/server/agent/proactive";
 import { clearConversation } from "../src/server/agent/clear";
 import { logTelegramMessage } from "../src/server/agent/telegram-log";
+import { findLink, readSharedLink, saveSharedProduct, textBesidesLink, type SharedProduct } from "../src/server/agent/share";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../src/server/db";
 import { newId, nowIso } from "../src/server/ids";
@@ -21,6 +22,7 @@ import { DEFAULT_USER_ID, listUsers, userByTelegramChat } from "../src/server/us
 import { learnFromActions } from "../src/server/agent/memory";
 import { money } from "../src/server/agent/render";
 import { chooseProvider } from "../src/server/llm";
+import { TG_USERNAME_MAP_KEY } from "../src/server/ui/feed";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const DEFAULT_CHAT = process.env.TELEGRAM_CHAT_ID?.trim() || null;
@@ -71,7 +73,7 @@ async function memoryText(userId: string): Promise<string> {
   return [`What I remember:\n${mem.join("\n") || "(nothing yet)"}`, `What I've learned you like:\n${prefs.join("\n") || "(nothing yet)"}`].join("\n\n");
 }
 
-const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. Save products with the Lurk browser extension; I can't add or remove them here.
+const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. To save a product, send me its link (or share it to me from any shopping app). You can also ask me to remove, rename or change items.
 Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy refurbished", "move the lamp to for later".
 /list — your wishlist by priority
 /sort — re-sort the wishlist by urgency
@@ -81,9 +83,27 @@ Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy
 /whoami — which Lurk user this chat is linked to
 /clear — clear this chat here and on the website`;
 
-async function resolveUser(chatId: string) {
+async function resolveUser(chatId: string, username?: string) {
   const u = await userByTelegramChat(chatId);
   if (u) return u;
+  const handle = username?.trim().replace(/^@+/, "").toLowerCase();
+  if (handle) {
+    const db = await getDb();
+    const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, TG_USERNAME_MAP_KEY)).limit(1);
+    if (row) {
+      try {
+        const map = JSON.parse(row.value) as Record<string, string>;
+        const targetId = map[handle];
+        const matched = targetId ? (await listUsers()).find((x) => x.id === targetId) : undefined;
+        if (matched) {
+          await linkChat(chatId, matched.id);
+          return matched;
+        }
+      } catch {
+        // ignore malformed map
+      }
+    }
+  }
   if (chatId === DEFAULT_CHAT) return (await listUsers()).find((x) => x.id === DEFAULT_USER_ID) ?? null;
   return null;
 }
@@ -122,8 +142,20 @@ async function logChat(userId: string, role: "user" | "agent", text: string, tel
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel: "telegram", role, text, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
 }
 
-async function handle(chatId: string, text: string, messageId: number, firstName: string) {
-  const user = await resolveUser(chatId);
+/** Save a shared product, let the agent sort it, and confirm with its section. */
+async function saveShare(userId: string, product: SharedProduct, reason: string | null, reply: (t: string) => Promise<unknown>) {
+  const missionId = await saveSharedProduct(userId, product, reason);
+  await prioritize(await loadContext(userId));
+  const ctx = await loadContext(userId);
+  const p = ctx.items.find((i) => i.missionId === missionId)?.priority;
+  const label = p ? BUCKET_LABEL[p.bucket] : "⚪ Unsorted";
+  const text = `🛒 Saved to your wishlist: ${product.title}\n${product.price != null ? money(product.price) : "Price not found on the page"} · ${label}${p?.reason ? `\n${p.reason}` : ""}`;
+  await reply(text);
+  await logChat(userId, "agent", text);
+}
+
+async function handle(chatId: string, text: string, messageId: number, firstName: string, username = "") {
+  const user = await resolveUser(chatId, username);
   if (!user) return onboard(chatId, text, firstName);
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
   // Commands (/list, /memory, …) are answered here without the agent; log them too, so the website's
@@ -161,9 +193,38 @@ async function handle(chatId: string, text: string, messageId: number, firstName
     const r = await tick(user.id);
     return send1(`Checked. Price alerts: ${r.priceLows}, goal nudges: ${r.goalNudges}, reminders: ${r.reminders}.`);
   }
+  // Share to Lurk: a product link (sent or shared from any app) is saved like the extension does.
+  const link = findLink(text);
+  const pendingKey = `share_pending:${user.id}`;
+  const db = await getDb();
+  if (link) {
+    await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+    await logChat(user.id, "user", text, messageId);
+    const product = await readSharedLink(link);
+    const reason = textBesidesLink(text);
+    const priceText = !product.readOk ? "the shop didn't let me read the page, so I'll save the link as is" : product.price != null ? money(product.price) : "price not found on the page";
+    if (reason) return saveShare(user.id, product, reason, send1);
+    await db.insert(schema.settings).values({ key: pendingKey, value: JSON.stringify({ product, at: nowIso() }) }).onConflictDoUpdate({ target: schema.settings.key, set: { value: JSON.stringify({ product, at: nowIso() }) } });
+    const ask = `Got it: ${product.title} (${priceText}).\nWhy do you want it? A few words help me prioritise. (Or send "skip".)`;
+    await send(chatId, ask);
+    await logChat(user.id, "agent", ask);
+    return;
+  }
+  const [pending] = await db.select().from(schema.settings).where(eq(schema.settings.key, pendingKey)).limit(1);
+  if (pending) {
+    await db.delete(schema.settings).where(eq(schema.settings.key, pendingKey));
+    const p = JSON.parse(pending.value) as { product: SharedProduct; at: string };
+    if (Date.now() - Date.parse(p.at) < 30 * 60_000) {
+      await logChat(user.id, "user", text, messageId);
+      return saveShare(user.id, p.product, /^skip$/i.test(text.trim()) ? null : text, send1);
+    }
+  }
+
   await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
   const r = await chat(user.id, text, "telegram", messageId);
   const notes = [
+    ...r.removed.map((t) => `🗑 Removed: ${t}`),
+    ...r.edited.map((t) => `✏️ Updated: ${t}`),
     ...r.remembered.map((m) => `🧠 Remembered: ${m}`),
     ...r.learned.map((p) => `✨ Learned: ${p}`),
     ...r.moved.map((m) => `↕️ Moved: ${m}`),
@@ -206,7 +267,7 @@ for (;;) {
       const chatId = String(msg.chat.id);
       console.log(`> [${chatId}] ${msg.text}`);
       await logTelegramMessage(chatId, msg.message_id);
-      await handle(chatId, msg.text, msg.message_id, msg.from?.first_name ?? "").catch(async (e) => {
+      await handle(chatId, msg.text, msg.message_id, msg.from?.first_name ?? "", msg.from?.username ?? "").catch(async (e) => {
         console.error("handle failed:", e);
         await send(chatId, "Something went wrong on my side. Try again?").catch(() => {});
       });
