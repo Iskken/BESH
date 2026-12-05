@@ -1,6 +1,7 @@
 // Recovered from the v0.1.10 build (its source was never committed): the app code of this entry point,
 // in the bundle's order, with section comments naming the original files. Edit freely.
 import { CaptureInput, canonicalizeUrl } from "@lurk/shared";
+import { lurkFetch, sessionToken } from "./account.js";
 
 // src/capture.ts
 var API = __LURK_API__;
@@ -16,7 +17,8 @@ var RequestError = class extends Error {
   }
 };
 async function request(path, method = "GET", body) {
-  const response = await fetch(`${API}/api${path}`, {
+  // Every request carries this extension's account (created on first use, no registration).
+  const response = await lurkFetch(API, `/api${path}`, {
     method,
     ...body === void 0 ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
     signal: AbortSignal.timeout(12e3),
@@ -106,4 +108,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply(result);
   });
   return true;
+});
+
+// Create the account right after install, so the first save doesn't wait for it.
+chrome.runtime.onInstalled.addListener(() => {
+  void sessionToken(API).catch(() => undefined);
 });

@@ -1,6 +1,7 @@
 // Recovered from the v0.1.10 build (its source was never committed): the app code of this entry point,
 // in the bundle's order, with section comments naming the original files. Edit freely.
 import { canonicalizeUrl, format, huf } from "@lurk/shared";
+import { lurkFetch, openWishlist, restoreWithTelegram, sendTelegramCode } from "./account.js";
 
 // src/page-extract.ts
 function collectPageData() {
@@ -463,7 +464,7 @@ async function render(p) {
       idempotencyKey: await idempotencyKey(p.canonicalUrl, comment.value.trim())
     };
     try {
-      const res = await fetch(`${API}/api/captures`, {
+      const res = await lurkFetch(API, "/api/captures", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
@@ -472,7 +473,8 @@ async function render(p) {
       if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
       await chrome.storage.local.remove(draftKey(p));
       await chrome.storage.local.set({ [savedKey(p.canonicalUrl)]: data.missionId }).catch(() => void 0);
-      const link = el("a", { className: "open", href: `${API}/missions/${data.missionId}`, target: "_blank", textContent: "Open in lurk" });
+      const link = el("button", { className: "open link-btn", type: "button", textContent: "Open my wishlist" });
+      link.addEventListener("click", () => void openWishlist(API).catch((err) => (link.textContent = err.message)));
       status.replaceChildren(
         el(
           "div",
@@ -490,7 +492,7 @@ async function render(p) {
           "div",
           { className: "notice error" },
           el("p", { className: "strong", textContent: `Couldn't save: ${e.message}` }),
-          el("p", { className: "hint", textContent: "Your comment is kept. Is the Lurk app running on localhost:3000?" })
+          el("p", { className: "hint", textContent: "Your comment is kept. Check your connection and try again." })
         )
       );
       button.disabled = false;
@@ -498,10 +500,58 @@ async function render(p) {
     }
   });
 }
+// Account actions on every screen: open the website signed in, or switch to an account that has Telegram.
+function accountFooter() {
+  const open = el("button", { className: "link-btn", type: "button", textContent: "Open my wishlist" });
+  const restore = el("button", { className: "link-btn muted", type: "button", textContent: "Already use Lurk? Restore with Telegram" });
+  const box = el("footer", { className: "account" }, open, restore);
+  open.addEventListener("click", async () => {
+    open.disabled = true;
+    try {
+      await openWishlist(API);
+      window.close();
+    } catch (err) {
+      open.disabled = false;
+      open.textContent = `Couldn't open it: ${err.message}`;
+    }
+  });
+  restore.addEventListener("click", () => box.replaceChildren(restoreForm()));
+  return box;
+}
+
+function restoreForm() {
+  const username = el("input", { placeholder: "Your Telegram @username", autocomplete: "username" });
+  const code = el("input", { placeholder: "Code from @lurkagentbot", inputMode: "numeric", hidden: true });
+  const go = el("button", { className: "primary", type: "button", textContent: "Send me a code" });
+  const note = el("p", { className: "hint", textContent: "Works when your Telegram is connected to Lurk (Profile → Connect Telegram). This browser then uses that wishlist." });
+  let sent = false;
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    try {
+      if (!sent) {
+        const r = await sendTelegramCode(API, username.value);
+        sent = true;
+        code.hidden = false;
+        go.textContent = "Restore my wishlist";
+        note.textContent = `Code sent to ${r.sentTo} in Telegram.`;
+      } else {
+        await restoreWithTelegram(API, username.value, code.value);
+        note.textContent = "Done: this browser now uses your wishlist.";
+        go.hidden = true;
+      }
+    } catch (err) {
+      note.textContent = err.message;
+    }
+    go.disabled = false;
+  });
+  return el("section", { className: "restore" }, el("label", { textContent: "Restore your wishlist" }), username, code, go, note);
+}
+
 (async () => {
   try {
     const raw = await readActiveTab();
     await render(parseShopProduct(raw));
+    app.append(accountFooter());
   } catch (e) {
     app.replaceChildren(
       el(
@@ -510,7 +560,8 @@ async function render(p) {
         el("p", { className: "title", textContent: "This doesn't look like a product page" }),
         el("p", { className: "meta", textContent: "Open a product in your shop, then click Lurk again." }),
         el("p", { className: "hint", textContent: e.message })
-      )
+      ),
+      accountFooter()
     );
   }
 })();

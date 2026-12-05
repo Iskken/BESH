@@ -118,3 +118,11 @@ a.open:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: 2s !important; }
 }
+
+/* Account actions (no registration): open the website signed in, or restore with Telegram. */
+.link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.link-btn.muted { font-weight: 400; opacity: 0.7; }
+.link-btn:disabled { opacity: 0.5; cursor: default; }
+footer.account { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); font-size: 13px; }
+footer.account .restore { display: flex; flex-direction: column; gap: 8px; }
+footer.account .restore input { width: 100%; }

@@ -1146,7 +1146,8 @@ function start() {
       });
       if (!session.saved) session.retry = "save";
     } else {
-      const signIn = result.status === 401 || result.status === 403;
+      // Accounts are created automatically, so there's nothing to sign in to: a refused request is just retried.
+      const signIn = false;
       view.panelState({
         saved: editing && session.saved,
         error: true,
