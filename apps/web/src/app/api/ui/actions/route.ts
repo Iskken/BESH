@@ -26,6 +26,8 @@ const Action = z.discriminatedUnion("action", [
       preferences: z.array(z.string().max(60)).max(30).optional(),
       retailers: z.array(z.string().max(60)).max(30).optional(),
       notifications: z.object({ deals: z.boolean(), deadlines: z.boolean(), weekly: z.boolean() }).optional(),
+      telegramChatId: z.string().max(64).nullable().optional(),
+      telegramUsername: z.string().max(64).nullable().optional(),
     }),
   }),
 ]);

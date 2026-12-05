@@ -60,6 +60,10 @@ export interface Profile {
   learned?: { text: string; strength: number }[];
   /** What the agent remembers (read-only). */
   memory?: { kind: string; content: string; remindAt: string | null }[];
+  telegramConnected?: boolean;
+  telegramChatId?: string | null;
+  telegramUsername?: string | null;
+  telegramBotUsername?: string;
 }
 
 

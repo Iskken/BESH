@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Puzzle, Send, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Plus, Puzzle, Send, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/lurk/AppShell";
-import { eyebrow } from "@/components/lurk/ui";
+import { GlassSheet } from "@/components/lurk/GlassSheet";
+import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useStore } from "@/lib/store";
+import { API, useStore } from "@/lib/store";
 import { formatDay, upcoming } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 
@@ -69,14 +70,60 @@ function Row({ label, htmlFor, children }: { label: ReactNode; htmlFor?: string;
 }
 
 function ProfilePage() {
-  const { profile, updateProfile, items } = useStore();
+  const { profile, updateProfile, items, refresh } = useStore();
   const [retailer, setRetailer] = useState("");
+  const [extOpen, setExtOpen] = useState(false);
+  const [tgOpen, setTgOpen] = useState(false);
+  const [tgHandleDraft, setTgHandleDraft] = useState("");
+  const [checkingServer, setCheckingServer] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const occasions = upcoming(items).filter((i) => i.occasion);
 
-  const notConnected = (what: string) =>
-    toast(`${what} isn't available to connect yet.`, {
-      description: "This preview isn't linked to it.",
-    });
+  const botUsername = (profile.telegramBotUsername || "lurkagentbot").replace(/^@/, "");
+  const iamCommand = `/iam ${profile.name.trim() || "You"}`;
+
+  async function copyText(key: string, text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast(`Copied ${label}`);
+      setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      toast(text);
+    }
+  }
+
+  async function checkLocalApi() {
+    setCheckingServer(true);
+    try {
+      const res = await fetch(`${API}/api/ui/state`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast.success(`Connected to ${API}`, {
+        description: "The extension can save pages straight to your wishlist.",
+      });
+    } catch (e) {
+      toast.error(`Cannot reach ${API}`, {
+        description: (e as Error).message,
+      });
+    } finally {
+      setCheckingServer(false);
+    }
+  }
+
+  function openTelegramSheet() {
+    setTgHandleDraft(profile.telegramUsername ?? "");
+    setTgOpen(true);
+  }
+
+  function saveTelegramUsername(e: FormEvent) {
+    e.preventDefault();
+    const cleaned = tgHandleDraft.trim().replace(/^@+/, "");
+    const normalized = cleaned ? `@${cleaned}` : null;
+    updateProfile({ telegramUsername: normalized });
+    void refresh();
+    toast.success(normalized ? `Synced with ${normalized}` : "Telegram disconnected.");
+    setTgOpen(false);
+  }
 
   function addRetailer(e: FormEvent) {
     e.preventDefault();
@@ -296,7 +343,7 @@ function ProfilePage() {
               </span>
             }
           >
-            <Button variant="secondary" size="sm" onClick={() => notConnected("The browser extension")}>
+            <Button variant="secondary" size="sm" onClick={() => setExtOpen(true)}>
               Connect
             </Button>
           </Row>
@@ -306,16 +353,150 @@ function ProfilePage() {
                 <Send className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 <span>
                   Telegram
-                  <span className="block text-[13px] text-muted-foreground">Chat with @lurkagentbot</span>
+                  <span className="block text-[13px] text-muted-foreground">
+                    {profile.telegramUsername
+                      ? `Synced with ${profile.telegramUsername}`
+                      : profile.telegramConnected
+                        ? `Connected · @${botUsername}`
+                        : `Chat with @${botUsername}`}
+                  </span>
                 </span>
               </span>
             }
           >
-            <Button variant="secondary" size="sm" onClick={() => notConnected("Telegram")}>
-              Connect
+            <Button
+              variant={profile.telegramConnected ? "soft" : "secondary"}
+              size="sm"
+              onClick={openTelegramSheet}
+            >
+              {profile.telegramConnected ? "Manage" : "Connect"}
             </Button>
           </Row>
         </Group>
+
+        <GlassSheet
+          open={extOpen}
+          onOpenChange={setExtOpen}
+          title="Install Lurk Chrome Extension"
+          description="Download the packaged extension, load it in Chrome, and save any product page in one click."
+        >
+          <div className="space-y-4">
+            <Button asChild size="lg" variant="brand" className="w-full">
+              <a href="/Lurk-Extension-0.1.10.zip" download="Lurk-Extension-0.1.10.zip">
+                <Download className="size-4" aria-hidden="true" />
+                Download Lurk Extension v0.1.10 (.zip)
+              </a>
+            </Button>
+
+            <ol className="space-y-2.5 rounded-2xl bg-secondary/60 p-4 text-sm text-foreground/90">
+              <li>
+                <span className="font-semibold">1.</span> Unzip{" "}
+                <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">Lurk-Extension-0.1.10.zip</code>{" "}
+                to a folder.
+              </li>
+              <li className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <span className="font-semibold">2.</span> Open{" "}
+                  <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">chrome://extensions</code>{" "}
+                  and turn on <strong>Developer mode</strong>.
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void copyText("chrome", "chrome://extensions", "chrome://extensions")}
+                >
+                  {copiedKey === "chrome" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  Copy URL
+                </Button>
+              </li>
+              <li>
+                <span className="font-semibold">3.</span> Click <strong>Load unpacked</strong> and pick the unzipped folder.
+              </li>
+            </ol>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={checkingServer}
+              onClick={() => void checkLocalApi()}
+            >
+              {checkingServer ? "Checking server…" : "Check local server"}
+            </Button>
+          </div>
+        </GlassSheet>
+
+        <GlassSheet
+          open={tgOpen}
+          onOpenChange={setTgOpen}
+          title="Connect Telegram"
+          description={`Link your Lurk wishlist to @${botUsername} for price alerts and chat.`}
+        >
+          <div className="space-y-4">
+            <Button asChild size="lg" variant="brand" className="w-full">
+              <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
+                Open @{botUsername} in Telegram
+                <ExternalLink className="size-4" aria-hidden="true" />
+              </a>
+            </Button>
+
+            <div className="space-y-2 rounded-2xl bg-secondary/60 p-4 text-sm">
+              <p className="text-foreground/90">
+                Send <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs">/start</code> to the bot,
+                then paste this command to link your wishlist:
+              </p>
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2">
+                <code className="truncate font-mono text-xs font-semibold">{iamCommand}</code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void copyText("iam", iamCommand, iamCommand)}
+                >
+                  {copiedKey === "iam" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  Copy
+                </Button>
+              </div>
+            </div>
+
+            <form onSubmit={saveTelegramUsername} className="space-y-3 border-t pt-4">
+              <label htmlFor="tg-username" className="block text-xs font-medium text-muted-foreground">
+                Your Telegram username (syncs this profile automatically)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="tg-username"
+                  value={tgHandleDraft}
+                  onChange={(e) => setTgHandleDraft(e.target.value)}
+                  placeholder="@Dizbalanser"
+                  className={field}
+                />
+                <Button type="submit" variant="secondary">
+                  Save
+                </Button>
+              </div>
+              {profile.telegramConnected ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => {
+                    setTgHandleDraft("");
+                    updateProfile({ telegramUsername: null, telegramChatId: null });
+                    void refresh();
+                    toast("Telegram disconnected.");
+                    setTgOpen(false);
+                  }}
+                >
+                  Disconnect Telegram
+                </Button>
+              ) : null}
+            </form>
+          </div>
+        </GlassSheet>
 
         <Group title="Account" hint="Your name is saved to Lurk. Sign-in isn't part of this version.">
           <Row label="Name" htmlFor="name">

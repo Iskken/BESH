@@ -48,11 +48,25 @@ export interface UiProfile {
   notifications: { deals: boolean; deadlines: boolean; weekly: boolean };
   /** What the agent learned from chat and actions (read-only in the UI). */
   learned: { text: string; strength: number }[];
+  /** What the agent remembers (read-only in the UI). */
   memory: { kind: string; content: string; remindAt: string | null }[];
+  telegramConnected: boolean;
+  telegramChatId: string | null;
+  telegramUsername: string | null;
+  telegramBotUsername: string;
 }
 
 type Meta = { targetPrice?: number; occasion?: string };
-type ProfileExtra = Pick<UiProfile, "email" | "monthlyBudget" | "preferences" | "retailers" | "notifications">;
+type ProfileExtra = Pick<UiProfile, "email" | "monthlyBudget" | "preferences" | "retailers" | "notifications" | "telegramUsername">;
+
+export const TG_USERNAME_MAP_KEY = "ui_tg_username_map";
+
+export function normalizeTelegramUsername(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const cleaned = raw.trim().replace(/^@+/, "");
+  if (!cleaned) return null;
+  return `@${cleaned.slice(0, 32)}`;
+}
 
 const ft = (n: number) => format(huf(n));
 const isChat = (url: string) => url.startsWith("lurk://");
@@ -181,6 +195,10 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
     notifications: extra.notifications ?? { deals: true, deadlines: true, weekly: false },
     learned: ctx.preferences.sort((a, b) => b.strength - a.strength).map((p) => ({ text: `${p.direction === "likes" ? "Likes" : "Avoids"} ${p.key.replace(/_/g, " ")}: ${p.value}`, strength: p.strength })),
     memory: ctx.memory.map((m) => ({ kind: m.kind, content: m.content, remindAt: m.remindAt })),
+    telegramConnected: Boolean(user?.telegramChatId || extra.telegramUsername),
+    telegramChatId: user?.telegramChatId ?? null,
+    telegramUsername: extra.telegramUsername ?? null,
+    telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME?.trim() || "lurkagentbot").replace(/^@/, ""),
   };
   return { items, profile, userId };
 }
@@ -230,16 +248,39 @@ export type UiAction =
   | { action: "deadline"; id: string; deadline: string | null }
   | { action: "meta"; id: string; targetPrice?: number | null; occasion?: string | null }
   | { action: "order"; ids: string[] }
-  | { action: "profile"; patch: Partial<ProfileExtra> & { name?: string } };
+  | { action: "profile"; patch: Partial<ProfileExtra> & { name?: string; telegramChatId?: string | null; telegramUsername?: string | null } };
 
 export async function applyUiAction(userId: string, a: UiAction): Promise<void> {
   const db = await getDb();
   if (a.action === "order") return putSetting(`ui_order:${userId}`, a.ids.slice(0, 500));
   if (a.action === "profile") {
-    const { name, ...rest } = a.patch;
+    const { name, telegramChatId, telegramUsername, ...rest } = a.patch;
     if (name?.trim()) await db.update(schema.users).set({ name: name.trim().slice(0, 60) }).where(eq(schema.users.id, userId));
+    if (telegramChatId !== undefined) {
+      const cleaned = telegramChatId?.trim() || null;
+      if (cleaned) {
+        await db.update(schema.users).set({ telegramChatId: null }).where(eq(schema.users.telegramChatId, cleaned));
+      }
+      await db.update(schema.users).set({ telegramChatId: cleaned }).where(eq(schema.users.id, userId));
+    }
     const cur = await getSetting<Partial<ProfileExtra>>(`ui_profile:${userId}`, {});
-    return putSetting(`ui_profile:${userId}`, { ...cur, ...rest });
+    const nextExtra: Partial<ProfileExtra> = { ...cur, ...rest };
+    if (telegramUsername !== undefined) {
+      const normalized = normalizeTelegramUsername(telegramUsername);
+      nextExtra.telegramUsername = normalized;
+
+      const map = await getSetting<Record<string, string>>(TG_USERNAME_MAP_KEY, {});
+      for (const [handle, ownerId] of Object.entries(map)) {
+        if (ownerId === userId) delete map[handle];
+      }
+      if (normalized) {
+        map[normalized.slice(1).toLowerCase()] = userId;
+      } else if (telegramChatId === undefined) {
+        await db.update(schema.users).set({ telegramChatId: null }).where(eq(schema.users.id, userId));
+      }
+      await putSetting(TG_USERNAME_MAP_KEY, map);
+    }
+    return putSetting(`ui_profile:${userId}`, nextExtra);
   }
   const m = await assertOwn(userId, a.id);
   switch (a.action) {

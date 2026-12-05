@@ -22,6 +22,7 @@ import { DEFAULT_USER_ID, listUsers, userByTelegramChat } from "../src/server/us
 import { learnFromActions } from "../src/server/agent/memory";
 import { money } from "../src/server/agent/render";
 import { chooseProvider } from "../src/server/llm";
+import { TG_USERNAME_MAP_KEY } from "../src/server/ui/feed";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const DEFAULT_CHAT = process.env.TELEGRAM_CHAT_ID?.trim() || null;
@@ -82,9 +83,27 @@ Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy
 /whoami — which Lurk user this chat is linked to
 /clear — clear this chat here and on the website`;
 
-async function resolveUser(chatId: string) {
+async function resolveUser(chatId: string, username?: string) {
   const u = await userByTelegramChat(chatId);
   if (u) return u;
+  const handle = username?.trim().replace(/^@+/, "").toLowerCase();
+  if (handle) {
+    const db = await getDb();
+    const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, TG_USERNAME_MAP_KEY)).limit(1);
+    if (row) {
+      try {
+        const map = JSON.parse(row.value) as Record<string, string>;
+        const targetId = map[handle];
+        const matched = targetId ? (await listUsers()).find((x) => x.id === targetId) : undefined;
+        if (matched) {
+          await linkChat(chatId, matched.id);
+          return matched;
+        }
+      } catch {
+        // ignore malformed map
+      }
+    }
+  }
   if (chatId === DEFAULT_CHAT) return (await listUsers()).find((x) => x.id === DEFAULT_USER_ID) ?? null;
   return null;
 }
@@ -135,8 +154,8 @@ async function saveShare(userId: string, product: SharedProduct, reason: string 
   await logChat(userId, "agent", text);
 }
 
-async function handle(chatId: string, text: string, messageId: number, firstName: string) {
-  const user = await resolveUser(chatId);
+async function handle(chatId: string, text: string, messageId: number, firstName: string, username = "") {
+  const user = await resolveUser(chatId, username);
   if (!user) return onboard(chatId, text, firstName);
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
   // Commands (/list, /memory, …) are answered here without the agent; log them too, so the website's
@@ -248,7 +267,7 @@ for (;;) {
       const chatId = String(msg.chat.id);
       console.log(`> [${chatId}] ${msg.text}`);
       await logTelegramMessage(chatId, msg.message_id);
-      await handle(chatId, msg.text, msg.message_id, msg.from?.first_name ?? "").catch(async (e) => {
+      await handle(chatId, msg.text, msg.message_id, msg.from?.first_name ?? "", msg.from?.username ?? "").catch(async (e) => {
         console.error("handle failed:", e);
         await send(chatId, "Something went wrong on my side. Try again?").catch(() => {});
       });
