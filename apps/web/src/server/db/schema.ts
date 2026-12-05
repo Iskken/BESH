@@ -204,6 +204,8 @@ export const trackedOffers = pgTable(
     /** Conditional-request validators from the last successful fetch. */
     etag: text("etag"),
     lastModified: text("last_modified"),
+    /** Lease while a recheck is fetching this row, so overlapping runs (cron + Recheck now) skip it. */
+    claimedUntil: text("claimed_until"),
     createdAt: text("created_at").notNull(),
   },
   (t) => [uniqueIndex("tracked_mission_offer_idx").on(t.missionId, t.offerId), index("tracked_next_check_idx").on(t.nextCheckAt)],

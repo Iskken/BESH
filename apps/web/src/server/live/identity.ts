@@ -26,6 +26,8 @@ export interface ProductKey {
   family: string | null;
   sizeMm: number | null;
   colors: string[];
+  /** Case/band materials that mark an edition (leather band, titanium bezel, sapphire glass). */
+  materials: string[];
   partNumbers: string[];
   bundle: boolean;
 }
@@ -52,6 +54,12 @@ const COLORS: Record<string, string> = {
   piros: "red", red: "red",
   rozsaszin: "pink", pink: "pink",
   bezs: "beige", beige: "beige",
+};
+
+/** Edition materials (HU + EN). Silicone is the default band, so it doesn't mark a variant. */
+const MATERIALS: Record<string, string> = {
+  bor: "leather", leather: "leather", titan: "titanium", titanium: "titanium", zafir: "sapphire", sapphire: "sapphire",
+  fem: "metal", metal: "metal", milanoi: "metal", milanese: "metal", nylon: "nylon", textil: "nylon",
 };
 
 /** Words that end the model family in a title ("Garmin Venu 3 okosóra - fekete" → "venu 3"). */
@@ -99,12 +107,14 @@ export function productKey(p: ProductIdentity): ProductKey {
   }
   const size = `${p.size ?? ""} ${p.title}`.match(/(\d{2})\s?mm\b/i);
   const colors = [...new Set(tokens(`${p.color ?? ""} ${p.title}`).map((t) => COLORS[t]).filter((c): c is string => !!c))].sort();
+  const materials = [...new Set(titleTokens.map((t) => MATERIALS[t]).filter((m): m is string => !!m))].sort();
   return {
     gtin: normalizeGtin(p.gtin),
     brand: effectiveBrand,
     family: family.length ? family.join(" ") : null,
     sizeMm: size ? Number(size[1]) : null,
     colors,
+    materials,
     partNumbers: partNumbersOf(p.model, p.sku, p.title),
     bundle: BUNDLE.test(p.title),
   };
@@ -126,6 +136,8 @@ export function matchProducts(a: ProductIdentity, b: ProductIdentity): Exclude<M
   }
   if (!ka.family || ka.family !== kb.family) return null;
   if (ka.colors.length && kb.colors.length && !sameSet(ka.colors, kb.colors)) return null;
+  // A leather-band or titanium edition is a different variant from the standard one.
+  if (!sameSet(ka.materials, kb.materials)) return null;
   return "model_variant";
 }
 

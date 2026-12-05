@@ -147,9 +147,17 @@ describe("LiveProvider.discover (recorded responses, fake network)", () => {
     await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
     const db = await getDb();
     const obsBefore = (await db.select().from(schema.priceObservations)).length;
-    const again = await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+    const again = await discover(r.missionId, { deadlineMs: Date.now() + 60_000, minAgeMs: 0 });
+    expect(again.claimed).toBe(true);
     expect(again.newStores).toBe(0);
     expect((await db.select().from(schema.priceObservations)).length).toBe(obsBefore);
+  });
+
+  it("overlapping runs search a mission once", async () => {
+    fakeWorld();
+    const r = await saveFromAlza();
+    const [a, b] = await Promise.all([discover(r.missionId, { deadlineMs: Date.now() + 60_000 }), discover(r.missionId, { deadlineMs: Date.now() + 60_000 })]);
+    expect([a.claimed, b.claimed].sort()).toEqual([false, true]);
   });
 
   it("stops cleanly when the SerpApi budget is used up", async () => {

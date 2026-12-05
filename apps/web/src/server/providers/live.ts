@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
@@ -28,6 +28,8 @@ export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
 const ACCESSORY = /\b(szíj|szij|strap|tok|case|fólia|folia|üvegfólia|protector|védő|vedo|töltő|tolto|charger|kábel|kabel|cable|karkötő|karkoto|adapter)\b/i;
 
 export interface DiscoverSummary {
+  /** False when another run holds this mission, or it was searched too recently. */
+  claimed: boolean;
   searched: boolean;
   newStores: number;
   exact: number;
@@ -73,11 +75,21 @@ async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Pr
  * Find the saved product at other Hungarian stores and track what was verified.
  * Stops before `deadlineMs` (epoch ms) and when the SerpApi budget runs out.
  */
-export async function discover(missionId: string, opts: { deadlineMs: number }): Promise<DiscoverSummary> {
-  const sum: DiscoverSummary = { searched: false, newStores: 0, exact: 0, alternatives: 0, unverified: 0, serpCalls: 0, stoppedForDeadline: false, budgetExceeded: false };
+export async function discover(missionId: string, opts: { deadlineMs: number; minAgeMs?: number }): Promise<DiscoverSummary> {
+  const sum: DiscoverSummary = { claimed: false, searched: false, newStores: 0, exact: 0, alternatives: 0, unverified: 0, serpCalls: 0, stoppedForDeadline: false, budgetExceeded: false };
   const db = await getDb();
   const [mission] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
   if (!mission || mission.state === "paused" || mission.state === "done") return sum;
+  // Claim the mission atomically: overlapping runs (cron + Recheck now + capture) search it once.
+  const cutoffMs = Date.now() - (opts.minAgeMs ?? 2 * 60 * 1000);
+  const cutoff = cutoffMs > 0 ? new Date(cutoffMs).toISOString() : ""; // "" = only never-searched missions
+  const claimed = await db
+    .update(schema.missions)
+    .set({ liveSearchedAt: nowIso() })
+    .where(and(eq(schema.missions.id, missionId), or(isNull(schema.missions.liveSearchedAt), lt(schema.missions.liveSearchedAt, cutoff))))
+    .returning({ id: schema.missions.id });
+  if (!claimed.length) return sum;
+  sum.claimed = true;
   const [capture] = await db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).limit(1);
   if (!capture) return sum;
   const me = captureIdentity(capture);
@@ -168,6 +180,9 @@ export async function discover(missionId: string, opts: { deadlineMs: number }):
         sum.exact++;
       } else if (sameFamily(me, p)) {
         alternatives.push({ offerId, price: reading.price });
+      } else if (existing.has(offerId)) {
+        // Identity rules tightened since it was tracked: it's no longer the same product.
+        await trackOffer(missionId, offerId, "alternative", null);
       }
     });
     // At most the top 3 alternatives (closest price to what was saved first).
@@ -177,11 +192,12 @@ export async function discover(missionId: string, opts: { deadlineMs: number }):
       if ((await trackOffer(missionId, a.offerId, "alternative", null)) === "created" && !existing.has(a.offerId)) sum.newStores++;
       sum.alternatives++;
     }
+    // Was tracked as the same product, now only related (e.g. the leather-band edition): demote it.
+    for (const a of alternatives.slice(MAX_ALTERNATIVES)) if (existing.has(a.offerId)) await trackOffer(missionId, a.offerId, "alternative", null);
   } catch (e) {
     if (e instanceof SerpBudgetExceeded) sum.budgetExceeded = true;
     else throw e;
   } finally {
-    if (sum.searched) await db.update(schema.missions).set({ liveSearchedAt: nowIso() }).where(eq(schema.missions.id, missionId));
     logEvent("live.discover", { missionId, ...sum });
   }
   return sum;
@@ -209,7 +225,7 @@ export class LiveProvider implements OfferProvider {
     const db = await getDb();
     const [m] = await db.select({ at: schema.missions.liveSearchedAt }).from(schema.missions).where(eq(schema.missions.id, q.missionId)).limit(1);
     // Search right after a product is saved; later refreshes come from rediscover / Recheck now.
-    if (m && !m.at) await discover(q.missionId, { deadlineMs: Date.now() + 90_000 });
+    if (m && !m.at) await discover(q.missionId, { deadlineMs: Date.now() + 90_000, minAgeMs: Number.MAX_SAFE_INTEGER });
     return trackedCandidates(q.missionId);
   }
 

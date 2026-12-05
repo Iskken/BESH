@@ -55,6 +55,12 @@ describe("matchProducts", () => {
     expect(matchProducts(a, b)).toBeNull();
     expect(matchProducts(a, { ...b, title: "Garmin Forerunner 265S 42mm fekete" })).toBe("model_variant");
   });
+  it("the leather-band edition is a different variant (seen on notebook.hu)", () => {
+    const leather = { title: "GARMIN Venu 3 okosóra fekete, bőr és szilikon szíjjal (505360)", brand: "GARMIN", model: "505360", gtin: null };
+    expect(matchProducts(konzolVenu3, leather)).toBeNull();
+    expect(matchProducts(alzaVenu3, leather)).toBeNull();
+    expect(matchProducts(leather, { ...leather, title: "Garmin Venu 3 fekete, bőr szíjjal" })).toBe("model_variant");
+  });
   it("a bundle is not the bare watch", () => {
     expect(matchProducts(alzaVenu3, { ...alzaVenu3, title: `${alzaVenu3.title} + mellkasi pánt csomag` })).toBeNull();
   });
