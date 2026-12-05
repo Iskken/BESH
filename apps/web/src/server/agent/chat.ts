@@ -124,6 +124,7 @@ export async function chat(userId: string, message: string, channel: "telegram" 
   }
   const edited: string[] = [];
   for (const e of o.editItems) {
+    if (e.title != null) await applyUiAction(userId, { action: "rename", id: e.missionId, title: e.title });
     if (e.note != null) await applyUiAction(userId, { action: "note", id: e.missionId, note: e.note });
     if (e.deadline != null) await applyUiAction(userId, { action: "deadline", id: e.missionId, deadline: e.deadline });
     edited.push(ctx.items.find((i) => i.missionId === e.missionId)?.title ?? e.missionId);

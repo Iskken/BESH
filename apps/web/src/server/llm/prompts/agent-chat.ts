@@ -35,7 +35,7 @@ export const ChatOutput = z.object({
   /** Wishlist edits the user asked for in chat. */
   addItems: z.array(z.object({ title: z.string(), comment: z.string(), evidence: z.string() })),
   removeItems: z.array(z.object({ missionId: z.string(), evidence: z.string() })),
-  editItems: z.array(z.object({ missionId: z.string(), note: z.string().nullable(), deadline: z.string().nullable(), evidence: z.string() })),
+  editItems: z.array(z.object({ missionId: z.string(), title: z.string().nullable(), note: z.string().nullable(), deadline: z.string().nullable(), evidence: z.string() })),
 });
 export type ChatOutput = z.infer<typeof ChatOutput>;
 
@@ -85,7 +85,7 @@ Allowed writes:
 7. addItems: the user asks you to add something to their list ("add …", "put … on my list"). title: a short name in their words
    ("Running shoes, size 42"); comment: why they want it, in their words, or "". Never invent a brand or model. Not for links.
 8. removeItems: the user asks to remove / delete an item, or says they bought it or don't want it anymore. Use missionIds from the data.
-9. editItems: the user asks to change an item's note/reason (note) or its date (deadline, YYYY-MM-DD). Use null for fields not changed.
+9. editItems: the user asks to rename an item (title), change its note/reason (note) or its date (deadline, YYYY-MM-DD). Use null for fields not changed.
 
 showItems (display only, not a write): the missionIds of up to 4 wishlist items your reply is about, in the order you mention them.
 
@@ -97,7 +97,7 @@ Examples:
 - "I want new shoes" → no writes. Ask what kind (running, winter, formal…) and size or budget.
 - "add winter boots size 42 to my list" → addItems [{title: "Winter boots, size 42"}]. "add shoes" → fine too: {title: "Shoes"}.
 - "delete the lamp from my list" / "I bought the lamp" → removeItems [that item].
-- "the jacket is for my trip on Jan 10" → editItems [{missionId, note: "for my trip on Jan 10", deadline: "2027-01-10"}].
+- "the jacket is for my trip on Jan 10" → editItems [{missionId, title: null, note: "for my trip on Jan 10", deadline: "2027-01-10"}].
 - "remind me about the jacket" → one reminder at a moment you choose; say when ("I'll remind you Thursday at 18:00").
 - "I need a gift for mom's birthday on the 20th" → a fact (the date) and, your call, a reminder a few days before.
 - "remind me Friday evening to check the jacket" → one reminder, remindAt Friday 18:00.
@@ -116,7 +116,7 @@ ${GUARDRAILS}`;
 
 export const chatPrompt: PromptDef<ChatInput, ChatOutput> = {
   name: "agent-chat",
-  version: "7",
+  version: "8",
   schemaName: "agent_chat_turn",
   schema: ChatOutput,
   system: SYSTEM,

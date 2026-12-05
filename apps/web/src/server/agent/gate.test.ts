@@ -21,7 +21,7 @@ describe("chat write gate (allow-list)", () => {
         ...empty,
         addItems: [{ title: "Running shoes", comment: "", evidence: "add running shoes" }, { title: "Winter boots, size 42", comment: "", evidence: "add boots" }],
         removeItems: [{ missionId: "mis_1", evidence: "delete the lamp" }, { missionId: "mis_x", evidence: "delete the lamp" }],
-        editItems: [{ missionId: "mis_1", note: null, deadline: "Jan 10", evidence: "delete the lamp" }],
+        editItems: [{ missionId: "mis_1", title: null, note: null, deadline: "Jan 10", evidence: "delete the lamp" }],
       },
       ctx(["add running shoes and delete the lamp"]),
     );

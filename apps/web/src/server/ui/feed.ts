@@ -226,6 +226,7 @@ export type UiAction =
   | { action: "later"; id: string; on: boolean }
   | { action: "bucket"; id: string; bucket: Bucket }
   | { action: "note"; id: string; note: string }
+  | { action: "rename"; id: string; title: string }
   | { action: "deadline"; id: string; deadline: string | null }
   | { action: "meta"; id: string; targetPrice?: number | null; occasion?: string | null }
   | { action: "order"; ids: string[] }
@@ -254,6 +255,9 @@ export async function applyUiAction(userId: string, a: UiAction): Promise<void> 
       return setBucket(m.id, a.on ? "later" : "deals", a.on ? "Saved for later by you." : "Back on your active list.");
     case "bucket":
       return setBucket(m.id, a.bucket, `Moved to ${BUCKET_LABELS[a.bucket]} by you.`);
+    case "rename":
+      if (a.title.trim()) await db.update(schema.captures).set({ title: a.title.trim().slice(0, 200) }).where(eq(schema.captures.id, m.captureId));
+      return;
     case "note":
       await db.update(schema.captures).set({ rawComment: a.note.trim().slice(0, 1000) || null }).where(eq(schema.captures.id, m.captureId));
       return;
