@@ -110,11 +110,23 @@ async function onboard(chatId: string, text: string, firstName: string) {
   return send(chatId, `Hi! This chat isn't linked to a Lurk user yet.\nPick one: ${free.map((u) => `/iam ${u.name}`).join("  ") || "(none free)"}\nOr start fresh: /new`);
 }
 
+async function logChat(userId: string, role: "user" | "agent", text: string, telegramMessageId?: number) {
+  const db = await getDb();
+  await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel: "telegram", role, text, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
+}
+
 async function handle(chatId: string, text: string, messageId: number, firstName: string) {
   const user = await resolveUser(chatId);
   if (!user) return onboard(chatId, text, firstName);
-  const send1 = (t: string) => send(chatId, t);
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
+  // Commands (/list, /memory, …) are answered here without the agent; log them too, so the website's
+  // Assistant page shows the same conversation as Telegram.
+  const isCommand = cmd.startsWith("/");
+  if (isCommand) await logChat(user.id, "user", text, messageId);
+  const send1 = async (t: string) => {
+    await send(chatId, t);
+    if (isCommand) await logChat(user.id, "agent", t);
+  };
   if (cmd === "/start" || cmd === "/help") return send1(`Hi ${user.name}!\n\n${HELP}`);
   if (cmd === "/whoami") return send1(`This chat is ${user.name}${user.persona ? ` (${user.persona})` : ""}. Switch with /iam <name>.`);
   if (cmd === "/iam") return onboard(chatId, text, firstName);
