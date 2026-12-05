@@ -14,23 +14,27 @@ export const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com
 export class OpenAiAdapter implements LlmAdapter {
   readonly provider: "openai" | "gemini";
   private client: OpenAI;
+  /** Tried in order when a model is out of quota (HTTP 429). */
+  private fallbackModels: string[];
+  /** Models that returned 429, and until when to skip them. */
+  private exhausted = new Map<string, number>();
 
   constructor(
     apiKey: string,
     readonly model: string,
-    opts: { provider?: "openai" | "gemini"; baseURL?: string } = {},
+    opts: { provider?: "openai" | "gemini"; baseURL?: string; fallbackModels?: string[] } = {},
   ) {
     this.provider = opts.provider ?? "openai";
-    // Fail fast instead of hanging the agent: one retry, 45 s per request.
-    this.client = new OpenAI({ apiKey, baseURL: opts.baseURL, timeout: 45_000, maxRetries: 1 });
+    this.fallbackModels = opts.fallbackModels ?? [];
+    // Fail fast instead of hanging the agent: 45 s per request, no SDK retries (429s go to fallback models).
+    this.client = new OpenAI({ apiKey, baseURL: opts.baseURL, timeout: 45_000, maxRetries: 0 });
   }
 
   async generateStructured<T>(args: GenerateArgs<T>): Promise<T> {
     const schema = toOpenAiStrictSchema(args.schema);
     return withValidationRetry(args.schema, args.user, async (user) => {
       const started = Date.now();
-      const res = await this.client.chat.completions.create({
-        model: this.model,
+      const res = await this.createWithFallback({
         max_completion_tokens: args.maxTokens ?? 2048,
         messages: [
           { role: "system", content: args.system },
@@ -43,7 +47,7 @@ export class OpenAiAdapter implements LlmAdapter {
       });
       logEvent("llm.call", {
         provider: this.provider,
-        model: this.model,
+        model: res.model ?? this.model,
         schema: args.schemaName,
         latencyMs: Date.now() - started,
         inputTokens: res.usage?.prompt_tokens,
@@ -53,5 +57,24 @@ export class OpenAiAdapter implements LlmAdapter {
       if (!content) throw new Error(`${this.provider} response had no content`);
       return JSON.parse(content);
     });
+  }
+
+  /** Call the primary model; on 429 (quota/rate limit) try the fallback models in order. */
+  private async createWithFallback(body: Omit<OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, "model">) {
+    const now = Date.now();
+    const models = [this.model, ...this.fallbackModels].filter((m) => (this.exhausted.get(m) ?? 0) <= now);
+    if (!models.length) models.push(this.model);
+    let last: unknown;
+    for (const model of models) {
+      try {
+        return await this.client.chat.completions.create({ ...body, model });
+      } catch (e) {
+        last = e;
+        if ((e as { status?: number }).status !== 429) throw e;
+        this.exhausted.set(model, Date.now() + 10 * 60_000); // skip it for 10 minutes
+        logEvent("llm.quota", { provider: this.provider, model, next: models[models.indexOf(model) + 1] ?? null });
+      }
+    }
+    throw last;
   }
 }

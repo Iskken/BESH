@@ -71,7 +71,9 @@ export function createLlm(env: Env = process.env): LlmAdapter {
     return new OpenAiAdapter(env.OPENAI_API_KEY!, model || DEFAULT_MODELS.openai);
   }
   if (choice.provider === "gemini") {
-    return new OpenAiAdapter(env.GEMINI_API_KEY!, model || DEFAULT_MODELS.gemini, { provider: "gemini", baseURL: GEMINI_OPENAI_BASE_URL });
+    // Free-tier quotas are per model: fall back to other Flash models when one is exhausted.
+    const fallbackModels = (env.LLM_FALLBACK_MODELS ?? "gemini-2.5-flash,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+    return new OpenAiAdapter(env.GEMINI_API_KEY!, model || DEFAULT_MODELS.gemini, { provider: "gemini", baseURL: GEMINI_OPENAI_BASE_URL, fallbackModels });
   }
   logEvent("llm.provider", { provider: "fake", reason: choice.reason });
   return fakeAdapter();
