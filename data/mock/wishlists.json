@@ -1,0 +1,1461 @@
+{
+  "meta": {
+    "description": "Mock agent input: wishlist items with alternatives, prices and the user's intention comment.",
+    "mock": true,
+    "generatedBy": "data/mock/generate.mjs",
+    "currency": "HUF",
+    "notes": [
+      "All products, prices and users are mock data for the hackathon demo.",
+      "Prices are rough estimates in whole forints, not read from any shop. null means unknown, never 0.",
+      "shipping: 0 = free, null = not shown before checkout.",
+      "URLs are shop search links, not product pages.",
+      "kind 'same_product' = identical model elsewhere; 'substitute' = a different model that may meet the need."
+    ]
+  },
+  "users": [
+    {
+      "id": "usr_anna",
+      "name": "Anna",
+      "persona": "Careful saver",
+      "about": "University student in Budapest on a tight monthly budget. Saves things and waits for a deal.",
+      "wishlist": [
+        {
+          "id": "wish_001",
+          "savedAt": "2026-11-02T18:40:00+01:00",
+          "comment": "My old earbuds died. I take the tram every day so I really need noise cancelling, but I don't want to spend more than 30k.",
+          "product": {
+            "title": "Soundcore Liberty 4 NC vezeték nélküli fülhallgató, fekete",
+            "brand": "Anker Soundcore",
+            "model": "Liberty 4 NC",
+            "category": "headphones",
+            "retailer": "MediaMarkt",
+            "price": 32990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Anker%20Soundcore%20Liberty%204%20NC",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_002",
+              "kind": "same_product",
+              "note": "Same model, cheaper even with shipping.",
+              "product": {
+                "title": "Anker Soundcore Liberty 4 NC True Wireless, fekete",
+                "brand": "Anker Soundcore",
+                "model": "Liberty 4 NC",
+                "category": "headphones",
+                "retailer": "eMAG",
+                "price": 28490,
+                "shipping": 1290,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Anker%20Soundcore%20Liberty%204%20NC",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_003",
+              "kind": "same_product",
+              "note": "Same model, free pickup at AlzaBox.",
+              "product": {
+                "title": "Soundcore Liberty 4 NC",
+                "brand": "Anker Soundcore",
+                "model": "Liberty 4 NC",
+                "category": "headphones",
+                "retailer": "Alza",
+                "price": 29990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Anker%20Soundcore%20Liberty%204%20NC",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_004",
+              "kind": "substitute",
+              "note": "Has ANC, cheaper, weaker app support.",
+              "product": {
+                "title": "Xiaomi Redmi Buds 6 Pro",
+                "brand": "Xiaomi",
+                "model": "Redmi Buds 6 Pro",
+                "category": "headphones",
+                "retailer": "eMAG",
+                "price": 21990,
+                "shipping": 1290,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Xiaomi%20Redmi%20Buds%206%20Pro",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_005",
+              "kind": "substitute",
+              "note": "Has ANC, open-fit style.",
+              "product": {
+                "title": "JBL Tune Flex 2",
+                "brand": "JBL",
+                "model": "Tune Flex 2",
+                "category": "headphones",
+                "retailer": "MediaMarkt",
+                "price": 24990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=JBL%20Tune%20Flex%202",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_006",
+          "savedAt": "2026-10-20T21:15:00+02:00",
+          "comment": "For reading on the train instead of scrolling my phone. Waiting for Black Friday.",
+          "product": {
+            "title": "Amazon Kindle Paperwhite 16GB (2024) e-book olvasó",
+            "brand": "Amazon",
+            "model": "Kindle Paperwhite 16GB 2024",
+            "category": "ereader",
+            "retailer": "Alza",
+            "price": 64990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.alza.hu/search.htm?exps=Amazon%20Kindle%20Paperwhite%2016GB%202024",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_007",
+              "kind": "same_product",
+              "note": "Shipping cost not shown before checkout.",
+              "product": {
+                "title": "Kindle Paperwhite 2024 16GB, fekete",
+                "brand": "Amazon",
+                "model": "Kindle Paperwhite 16GB 2024",
+                "category": "ereader",
+                "retailer": "eMAG",
+                "price": 61990,
+                "shipping": null,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Amazon%20Kindle%20Paperwhite%2016GB%202024",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_008",
+              "kind": "substitute",
+              "note": "Smaller screen, not waterproof.",
+              "product": {
+                "title": "Amazon Kindle (2024) 16GB",
+                "brand": "Amazon",
+                "model": "Kindle 16GB 2024",
+                "category": "ereader",
+                "retailer": "Alza",
+                "price": 44990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Amazon%20Kindle%2016GB%202024",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_009",
+              "kind": "substitute",
+              "note": "Waterproof, reads more file formats.",
+              "product": {
+                "title": "PocketBook Verse Pro",
+                "brand": "PocketBook",
+                "model": "Verse Pro",
+                "category": "ereader",
+                "retailer": "MediaMarkt",
+                "price": 54990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=PocketBook%20Verse%20Pro",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_010",
+          "savedAt": "2026-11-18T09:05:00+01:00",
+          "comment": "Need a warm winter jacket, mine is falling apart. Size M.",
+          "product": {
+            "title": "Columbia Puffect II férfi kabát, M",
+            "brand": "Columbia",
+            "model": "Puffect II",
+            "category": "jacket",
+            "retailer": "Decathlon",
+            "price": 47990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.decathlon.hu/search?Ntt=Columbia%20Puffect%20II",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_011",
+              "kind": "substitute",
+              "note": "Decathlon's own brand, rated to -10 °C.",
+              "product": {
+                "title": "Quechua SH500 U-Warm téli túrakabát",
+                "brand": "Quechua",
+                "model": "SH500 U-Warm",
+                "category": "jacket",
+                "retailer": "Decathlon",
+                "price": 27990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.decathlon.hu/search?Ntt=Quechua%20SH500%20U-Warm",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_012",
+              "kind": "same_product",
+              "note": "Cheapest listing on Árukereső, size M out of stock.",
+              "product": {
+                "title": "Columbia Puffect II Jacket",
+                "brand": "Columbia",
+                "model": "Puffect II",
+                "category": "jacket",
+                "retailer": "Árukereső",
+                "price": 41500,
+                "shipping": 1990,
+                "inStock": false,
+                "condition": "new",
+                "url": "https://www.arukereso.hu/CategorySearch.php?st=Columbia%20Puffect%20II",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_013",
+          "savedAt": "2026-09-30T14:22:00+02:00",
+          "comment": "desk lamp for studying at night",
+          "product": {
+            "title": "Xiaomi Mi LED Desk Lamp 1S asztali lámpa",
+            "brand": "Xiaomi",
+            "model": "Mi LED Desk Lamp 1S",
+            "category": "lamp",
+            "retailer": "eMAG",
+            "price": 14990,
+            "shipping": 1290,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.emag.hu/search/Xiaomi%20Mi%20LED%20Desk%20Lamp%201S",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_014",
+              "kind": "same_product",
+              "note": "Same lamp, free shipping.",
+              "product": {
+                "title": "Xiaomi Mi LED Desk Lamp 1S",
+                "brand": "Xiaomi",
+                "model": "Mi LED Desk Lamp 1S",
+                "category": "lamp",
+                "retailer": "Alza",
+                "price": 13990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Xiaomi%20Mi%20LED%20Desk%20Lamp%201S",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_015",
+              "kind": "substitute",
+              "note": "Basic, no dimming. Bulb not included.",
+              "product": {
+                "title": "IKEA FORSÅ munkalámpa",
+                "brand": "IKEA",
+                "model": "FORSÅ",
+                "category": "lamp",
+                "retailer": "IKEA",
+                "price": 7990,
+                "shipping": null,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.ikea.com/hu/hu/search/?q=IKEA%20FORS%C3%85",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_016",
+          "savedAt": "2026-11-25T19:48:00+01:00",
+          "comment": "Starting to run in spring. Not urgent at all.",
+          "product": {
+            "title": "Nike Pegasus 41 női futócipő",
+            "brand": "Nike",
+            "model": "Pegasus 41",
+            "category": "shoes",
+            "retailer": "Árukereső",
+            "price": 49990,
+            "shipping": null,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.arukereso.hu/CategorySearch.php?st=Nike%20Pegasus%2041",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_017",
+              "kind": "substitute",
+              "note": "Good beginner shoe, half the price.",
+              "product": {
+                "title": "Kiprun KS900 Light női futócipő",
+                "brand": "Kiprun",
+                "model": "KS900 Light",
+                "category": "shoes",
+                "retailer": "Decathlon",
+                "price": 29990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.decathlon.hu/search?Ntt=Kiprun%20KS900%20Light",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_018",
+              "kind": "same_product",
+              "note": "Same model from a marketplace seller.",
+              "product": {
+                "title": "Nike Air Zoom Pegasus 41",
+                "brand": "Nike",
+                "model": "Pegasus 41",
+                "category": "shoes",
+                "retailer": "eMAG",
+                "price": 44990,
+                "shipping": 1290,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Nike%20Pegasus%2041",
+                "currency": "HUF"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "usr_bence",
+      "name": "Bence",
+      "persona": "Impulse buyer",
+      "about": "Software developer and gamer. Saves a lot when excited, buys fast, regrets sometimes.",
+      "wishlist": [
+        {
+          "id": "wish_019",
+          "savedAt": "2026-12-01T23:12:00+01:00",
+          "comment": "GTA 6 is out, I need a console NOW",
+          "product": {
+            "title": "Sony PlayStation 5 Slim Digital Edition 1TB",
+            "brand": "Sony",
+            "model": "PS5 Slim Digital",
+            "category": "console",
+            "retailer": "MediaMarkt",
+            "price": 169990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Sony%20PS5%20Slim%20Digital",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_020",
+              "kind": "same_product",
+              "note": "Same console.",
+              "product": {
+                "title": "PlayStation 5 Slim Digital 1TB",
+                "brand": "Sony",
+                "model": "PS5 Slim Digital",
+                "category": "console",
+                "retailer": "Alza",
+                "price": 164990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Sony%20PS5%20Slim%20Digital",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_021",
+              "kind": "same_product",
+              "note": "Refurbished, 12 months warranty.",
+              "product": {
+                "title": "Sony PS5 Slim Digital Edition",
+                "brand": "Sony",
+                "model": "PS5 Slim Digital",
+                "category": "console",
+                "retailer": "eMAG",
+                "price": 159990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "refurbished",
+                "url": "https://www.emag.hu/search/Sony%20PS5%20Slim%20Digital",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_022",
+              "kind": "substitute",
+              "note": "Much more expensive. Better graphics.",
+              "product": {
+                "title": "Sony PlayStation 5 Pro",
+                "brand": "Sony",
+                "model": "PS5 Pro",
+                "category": "console",
+                "retailer": "MediaMarkt",
+                "price": 299990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=Sony%20PS5%20Pro",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_023",
+          "savedAt": "2026-12-02T00:03:00+01:00",
+          "comment": "pro controller to go with the PS5",
+          "product": {
+            "title": "Sony DualSense Edge vezeték nélküli kontroller",
+            "brand": "Sony",
+            "model": "DualSense Edge",
+            "category": "gamepad",
+            "retailer": "MediaMarkt",
+            "price": 84990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Sony%20DualSense%20Edge",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_024",
+              "kind": "same_product",
+              "note": "Same controller.",
+              "product": {
+                "title": "DualSense Edge Wireless Controller",
+                "brand": "Sony",
+                "model": "DualSense Edge",
+                "category": "gamepad",
+                "retailer": "eMAG",
+                "price": 79990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Sony%20DualSense%20Edge",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_025",
+              "kind": "substitute",
+              "note": "The standard controller. A PS5 already comes with one.",
+              "product": {
+                "title": "Sony DualSense vezeték nélküli kontroller",
+                "brand": "Sony",
+                "model": "DualSense",
+                "category": "gamepad",
+                "retailer": "Alza",
+                "price": 26990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Sony%20DualSense",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_026",
+          "savedAt": "2026-11-10T13:30:00+01:00",
+          "comment": "My mouse double clicks. Want something light for FPS games.",
+          "product": {
+            "title": "Logitech G Pro X Superlight 2 vezeték nélküli egér, fekete",
+            "brand": "Logitech",
+            "model": "G Pro X Superlight 2",
+            "category": "mouse",
+            "retailer": "Alza",
+            "price": 59990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.alza.hu/search.htm?exps=Logitech%20G%20Pro%20X%20Superlight%202",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_027",
+              "kind": "same_product",
+              "note": "Same mouse.",
+              "product": {
+                "title": "Logitech G PRO X SUPERLIGHT 2",
+                "brand": "Logitech",
+                "model": "G Pro X Superlight 2",
+                "category": "mouse",
+                "retailer": "eMAG",
+                "price": 54990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Logitech%20G%20Pro%20X%20Superlight%202",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_028",
+              "kind": "substitute",
+              "note": "Light, wireless, cheaper.",
+              "product": {
+                "title": "Razer DeathAdder V3 HyperSpeed",
+                "brand": "Razer",
+                "model": "DeathAdder V3 HyperSpeed",
+                "category": "mouse",
+                "retailer": "Alza",
+                "price": 34990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Razer%20DeathAdder%20V3%20HyperSpeed",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_029",
+              "kind": "substitute",
+              "note": "Budget wireless, heavier.",
+              "product": {
+                "title": "Logitech G305 Lightspeed",
+                "brand": "Logitech",
+                "model": "G305",
+                "category": "mouse",
+                "retailer": "MediaMarkt",
+                "price": 13990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=Logitech%20G305",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_030",
+          "savedAt": "2026-11-28T22:41:00+01:00",
+          "comment": "27 inch 1440p monitor, 144Hz minimum",
+          "product": {
+            "title": "Samsung Odyssey G5 27\" QHD 165Hz gaming monitor",
+            "brand": "Samsung",
+            "model": "Odyssey G5 LS27CG510",
+            "category": "monitor",
+            "retailer": "eMAG",
+            "price": 89990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.emag.hu/search/Samsung%20Odyssey%20G5%20LS27CG510",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_031",
+              "kind": "same_product",
+              "note": "Same monitor, more expensive.",
+              "product": {
+                "title": "Samsung Odyssey G5 LS27CG510EUXEN",
+                "brand": "Samsung",
+                "model": "Odyssey G5 LS27CG510",
+                "category": "monitor",
+                "retailer": "MediaMarkt",
+                "price": 94990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=Samsung%20Odyssey%20G5%20LS27CG510",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_032",
+              "kind": "substitute",
+              "note": "IPS panel, same resolution and refresh rate.",
+              "product": {
+                "title": "LG 27GR75Q-B UltraGear 27\" QHD 165Hz",
+                "brand": "LG",
+                "model": "27GR75Q-B",
+                "category": "monitor",
+                "retailer": "Alza",
+                "price": 84990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=LG%2027GR75Q-B",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_033",
+              "kind": "substitute",
+              "note": "Price not listed right now.",
+              "product": {
+                "title": "AOC Q27G3XMN 27\" QHD 180Hz Mini-LED",
+                "brand": "AOC",
+                "model": "Q27G3XMN",
+                "category": "monitor",
+                "retailer": "Árukereső",
+                "price": null,
+                "shipping": null,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.arukereso.hu/CategorySearch.php?st=AOC%20Q27G3XMN",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_034",
+          "savedAt": "2026-11-15T20:00:00+01:00",
+          "comment": "looks cool",
+          "product": {
+            "title": "LEGO Technic 42171 Mercedes-AMG F1 W14 E Performance",
+            "brand": "LEGO",
+            "model": "42171",
+            "category": "toy",
+            "retailer": "Alza",
+            "price": 74990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.alza.hu/search.htm?exps=LEGO%2042171",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_035",
+              "kind": "same_product",
+              "note": "Same set.",
+              "product": {
+                "title": "LEGO Technic 42171 Mercedes-AMG F1 W14",
+                "brand": "LEGO",
+                "model": "42171",
+                "category": "toy",
+                "retailer": "eMAG",
+                "price": 69990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/LEGO%2042171",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_036",
+          "savedAt": "2026-12-03T01:20:00+01:00",
+          "comment": "maybe a switch too for traveling?",
+          "product": {
+            "title": "Nintendo Switch 2 konzol",
+            "brand": "Nintendo",
+            "model": "Switch 2",
+            "category": "console",
+            "retailer": "MediaMarkt",
+            "price": 179990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Nintendo%20Switch%202",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_037",
+              "kind": "same_product",
+              "note": "Same console.",
+              "product": {
+                "title": "Nintendo Switch 2",
+                "brand": "Nintendo",
+                "model": "Switch 2",
+                "category": "console",
+                "retailer": "Alza",
+                "price": 176990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Nintendo%20Switch%202",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_038",
+              "kind": "substitute",
+              "note": "Previous generation, cheaper.",
+              "product": {
+                "title": "Nintendo Switch OLED",
+                "brand": "Nintendo",
+                "model": "Switch OLED",
+                "category": "console",
+                "retailer": "eMAG",
+                "price": 119990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Nintendo%20Switch%20OLED",
+                "currency": "HUF"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "usr_dora",
+      "name": "Dóra",
+      "persona": "Big-purchase planner",
+      "about": "Moving into her first flat in February. Planning the appliances in one go with a fixed budget.",
+      "wishlist": [
+        {
+          "id": "wish_039",
+          "savedAt": "2026-11-05T10:10:00+01:00",
+          "comment": "Mosógép az új lakásba. Keskeny kell, max 45 cm mély, mert kicsi a fürdő.",
+          "product": {
+            "title": "Samsung WW80CGC04DAELE elöltöltős mosógép, 8 kg",
+            "brand": "Samsung",
+            "model": "WW80CGC04DAELE",
+            "category": "washing_machine",
+            "retailer": "Euronics",
+            "price": 154990,
+            "shipping": 9990,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.euronics.hu/search?q=Samsung%20WW80CGC04DAELE",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_040",
+              "kind": "same_product",
+              "note": "Same machine, free delivery. 55 cm deep.",
+              "product": {
+                "title": "Samsung WW80CGC04DAELE mosógép",
+                "brand": "Samsung",
+                "model": "WW80CGC04DAELE",
+                "category": "washing_machine",
+                "retailer": "eMAG",
+                "price": 149990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Samsung%20WW80CGC04DAELE",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_041",
+              "kind": "substitute",
+              "note": "Slim, 43.5 cm deep, fits the stated limit.",
+              "product": {
+                "title": "Whirlpool FFL 6238 W EE keskeny mosógép, 6 kg",
+                "brand": "Whirlpool",
+                "model": "FFL 6238 W EE",
+                "category": "washing_machine",
+                "retailer": "MediaMarkt",
+                "price": 119990,
+                "shipping": 7990,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=Whirlpool%20FFL%206238%20W%20EE",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_042",
+              "kind": "substitute",
+              "note": "59 cm deep: too deep for the bathroom.",
+              "product": {
+                "title": "Bosch WAN24063BY Serie 4 mosógép, 8 kg",
+                "brand": "Bosch",
+                "model": "WAN24063BY",
+                "category": "washing_machine",
+                "retailer": "Alza",
+                "price": 169990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Bosch%20WAN24063BY",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_043",
+          "savedAt": "2026-11-06T19:30:00+01:00",
+          "comment": "Need a vacuum. Cordless would be nice.",
+          "product": {
+            "title": "Dyson V15 Detect Absolute akkumulátoros porszívó",
+            "brand": "Dyson",
+            "model": "V15 Detect Absolute",
+            "category": "vacuum",
+            "retailer": "MediaMarkt",
+            "price": 279990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Dyson%20V15%20Detect%20Absolute",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_044",
+              "kind": "same_product",
+              "note": "Same vacuum.",
+              "product": {
+                "title": "Dyson V15 Detect Absolute",
+                "brand": "Dyson",
+                "model": "V15 Detect Absolute",
+                "category": "vacuum",
+                "retailer": "Alza",
+                "price": 264990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Dyson%20V15%20Detect%20Absolute",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_045",
+              "kind": "substitute",
+              "note": "Lighter, smaller bin.",
+              "product": {
+                "title": "Dyson V12 Detect Slim Absolute",
+                "brand": "Dyson",
+                "model": "V12 Detect Slim",
+                "category": "vacuum",
+                "retailer": "eMAG",
+                "price": 189990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Dyson%20V12%20Detect%20Slim",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_046",
+              "kind": "substitute",
+              "note": "Cordless, a third of the price.",
+              "product": {
+                "title": "Xiaomi Vacuum Cleaner G20 Max",
+                "brand": "Xiaomi",
+                "model": "G20 Max",
+                "category": "vacuum",
+                "retailer": "eMAG",
+                "price": 89990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Xiaomi%20G20%20Max",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_047",
+          "savedAt": "2026-11-12T08:45:00+01:00",
+          "comment": "Robot vacuum so I never have to vacuum. Or should I just get the Dyson?",
+          "product": {
+            "title": "Roborock Q8 Max+ robotporszívó ürítőállomással",
+            "brand": "Roborock",
+            "model": "Q8 Max+",
+            "category": "vacuum",
+            "retailer": "Alza",
+            "price": 159990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.alza.hu/search.htm?exps=Roborock%20Q8%20Max%2B",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_048",
+              "kind": "substitute",
+              "note": "Also mops, self-emptying.",
+              "product": {
+                "title": "Xiaomi Robot Vacuum X20+",
+                "brand": "Xiaomi",
+                "model": "Robot Vacuum X20+",
+                "category": "vacuum",
+                "retailer": "eMAG",
+                "price": 139990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Xiaomi%20Robot%20Vacuum%20X20%2B",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_049",
+              "kind": "same_product",
+              "note": "Same robot, more expensive.",
+              "product": {
+                "title": "Roborock Q8 Max+ fekete",
+                "brand": "Roborock",
+                "model": "Q8 Max+",
+                "category": "vacuum",
+                "retailer": "MediaMarkt",
+                "price": 169990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=Roborock%20Q8%20Max%2B",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_050",
+          "savedAt": "2026-11-20T17:00:00+01:00",
+          "comment": "I drink 3 coffees a day, a proper bean to cup machine will pay for itself.",
+          "product": {
+            "title": "De'Longhi Magnifica S ECAM22.110.B automata kávéfőző",
+            "brand": "De'Longhi",
+            "model": "ECAM22.110.B",
+            "category": "coffee_machine",
+            "retailer": "eMAG",
+            "price": 109990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.emag.hu/search/De'Longhi%20ECAM22.110.B",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_051",
+              "kind": "same_product",
+              "note": "Same machine.",
+              "product": {
+                "title": "DeLonghi ECAM 22.110.B Magnifica S",
+                "brand": "De'Longhi",
+                "model": "ECAM22.110.B",
+                "category": "coffee_machine",
+                "retailer": "MediaMarkt",
+                "price": 114990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=De'Longhi%20ECAM22.110.B",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_052",
+              "kind": "substitute",
+              "note": "Milk system included.",
+              "product": {
+                "title": "Philips Series 2200 EP2220/10 LatteGo",
+                "brand": "Philips",
+                "model": "EP2220/10",
+                "category": "coffee_machine",
+                "retailer": "Alza",
+                "price": 119990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Philips%20EP2220%2F10",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_053",
+              "kind": "same_product",
+              "note": "Open box, from a smaller shop.",
+              "product": {
+                "title": "De'Longhi Magnifica S ECAM22.110.B",
+                "brand": "De'Longhi",
+                "model": "ECAM22.110.B",
+                "category": "coffee_machine",
+                "retailer": "Árukereső",
+                "price": 94990,
+                "shipping": 2990,
+                "inStock": true,
+                "condition": "refurbished",
+                "url": "https://www.arukereso.hu/CategorySearch.php?st=De'Longhi%20ECAM22.110.B",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_054",
+          "savedAt": "2026-11-21T12:12:00+01:00",
+          "comment": "Air fryer, for two people",
+          "product": {
+            "title": "Philips Airfryer XXL HD9285/90 forrólevegős sütő",
+            "brand": "Philips",
+            "model": "HD9285/90",
+            "category": "air_fryer",
+            "retailer": "MediaMarkt",
+            "price": 69990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Philips%20HD9285%2F90",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_055",
+              "kind": "substitute",
+              "note": "Smaller, plenty for two people.",
+              "product": {
+                "title": "Philips Airfryer 3000 Series L HD9200/90",
+                "brand": "Philips",
+                "model": "HD9200/90",
+                "category": "air_fryer",
+                "retailer": "eMAG",
+                "price": 27990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Philips%20HD9200%2F90",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_056",
+              "kind": "substitute",
+              "note": "5 L basket.",
+              "product": {
+                "title": "Tefal Easy Fry Max EY245840",
+                "brand": "Tefal",
+                "model": "EY245840",
+                "category": "air_fryer",
+                "retailer": "Alza",
+                "price": 29990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Tefal%20EY245840",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_057",
+          "savedAt": "2026-11-22T16:30:00+01:00",
+          "comment": "Kanapé a nappaliba, szürke, kihúzható legyen vendégeknek.",
+          "product": {
+            "title": "IKEA FRIHETEN sarok kanapéágy tárolóval, Skiftebo sötétszürke",
+            "brand": "IKEA",
+            "model": "FRIHETEN",
+            "category": "sofa",
+            "retailer": "IKEA",
+            "price": 199990,
+            "shipping": 14990,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.ikea.com/hu/hu/search/?q=IKEA%20FRIHETEN",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_058",
+              "kind": "substitute",
+              "note": "Not a sofa bed.",
+              "product": {
+                "title": "IKEA HYLTARP 3 személyes kanapé",
+                "brand": "IKEA",
+                "model": "HYLTARP",
+                "category": "sofa",
+                "retailer": "IKEA",
+                "price": 249990,
+                "shipping": 14990,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.ikea.com/hu/hu/search/?q=IKEA%20HYLTARP",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_059",
+              "kind": "substitute",
+              "note": "Sofa bed, small and basic.",
+              "product": {
+                "title": "IKEA BALKARP kanapéágy, Vissle szürke",
+                "brand": "IKEA",
+                "model": "BALKARP",
+                "category": "sofa",
+                "retailer": "IKEA",
+                "price": 69990,
+                "shipping": 14990,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.ikea.com/hu/hu/search/?q=IKEA%20BALKARP",
+                "currency": "HUF"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "usr_gergo",
+      "name": "Gergő",
+      "persona": "Gift shopper",
+      "about": "Buying Christmas presents for the family. Deadline is 20 December.",
+      "wishlist": [
+        {
+          "id": "wish_060",
+          "savedAt": "2026-11-29T20:20:00+01:00",
+          "comment": "Karácsonyi ajándék apának, most kezdett futni. Dec 20-ig meg kell érkeznie.",
+          "product": {
+            "title": "Garmin Forerunner 265 futóóra, fekete",
+            "brand": "Garmin",
+            "model": "Forerunner 265",
+            "category": "smartwatch",
+            "retailer": "MediaMarkt",
+            "price": 154990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=Garmin%20Forerunner%20265",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_061",
+              "kind": "same_product",
+              "note": "Same watch, delivery in 5 to 7 days.",
+              "product": {
+                "title": "Garmin Forerunner 265 Black/Powder Gray",
+                "brand": "Garmin",
+                "model": "Forerunner 265",
+                "category": "smartwatch",
+                "retailer": "eMAG",
+                "price": 139990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Garmin%20Forerunner%20265",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_062",
+              "kind": "substitute",
+              "note": "Entry model, fine for a new runner.",
+              "product": {
+                "title": "Garmin Forerunner 165",
+                "brand": "Garmin",
+                "model": "Forerunner 165",
+                "category": "smartwatch",
+                "retailer": "Alza",
+                "price": 84990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Garmin%20Forerunner%20165",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_063",
+              "kind": "substitute",
+              "note": "Out of stock until January.",
+              "product": {
+                "title": "Coros Pace 3",
+                "brand": "Coros",
+                "model": "Pace 3",
+                "category": "smartwatch",
+                "retailer": "Árukereső",
+                "price": 89990,
+                "shipping": null,
+                "inStock": false,
+                "condition": "new",
+                "url": "https://www.arukereso.hu/CategorySearch.php?st=Coros%20Pace%203",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_064",
+          "savedAt": "2026-11-30T09:40:00+01:00",
+          "comment": "Gift for my brother, he keeps borrowing mine",
+          "product": {
+            "title": "Philips OneBlade Pro 360 QP6541/15 borotva",
+            "brand": "Philips",
+            "model": "QP6541/15",
+            "category": "shaver",
+            "retailer": "eMAG",
+            "price": 24990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.emag.hu/search/Philips%20QP6541%2F15",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_065",
+              "kind": "same_product",
+              "note": "Same shaver, a bit more expensive.",
+              "product": {
+                "title": "Philips OneBlade 360 Pro QP6541/15",
+                "brand": "Philips",
+                "model": "QP6541/15",
+                "category": "shaver",
+                "retailer": "Alza",
+                "price": 26990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Philips%20QP6541%2F15",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_066",
+              "kind": "substitute",
+              "note": "Non-Pro version, shorter battery life.",
+              "product": {
+                "title": "Philips OneBlade 360 QP2734/20",
+                "brand": "Philips",
+                "model": "QP2734/20",
+                "category": "shaver",
+                "retailer": "MediaMarkt",
+                "price": 15990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=Philips%20QP2734%2F20",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_067",
+          "savedAt": "2026-11-30T10:05:00+01:00",
+          "comment": "anyának, szereti a virágokat de mindig elhervadnak",
+          "product": {
+            "title": "LEGO Icons 10328 Rózsacsokor",
+            "brand": "LEGO",
+            "model": "10328",
+            "category": "toy",
+            "retailer": "Alza",
+            "price": 22990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.alza.hu/search.htm?exps=LEGO%2010328",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_068",
+              "kind": "same_product",
+              "note": "Same set.",
+              "product": {
+                "title": "LEGO Botanicals 10328 Bouquet of Roses",
+                "brand": "LEGO",
+                "model": "10328",
+                "category": "toy",
+                "retailer": "eMAG",
+                "price": 19990,
+                "shipping": 1290,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/LEGO%2010328",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_069",
+              "kind": "substitute",
+              "note": "Smaller set.",
+              "product": {
+                "title": "LEGO Botanicals 10368 Krizantém",
+                "brand": "LEGO",
+                "model": "10368",
+                "category": "toy",
+                "retailer": "MediaMarkt",
+                "price": 8990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.mediamarkt.hu/hu/search.html?query=LEGO%2010368",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_070",
+          "savedAt": "2026-12-01T18:15:00+01:00",
+          "comment": "Speaker for my sister's dorm room",
+          "product": {
+            "title": "JBL Flip 6 hordozható Bluetooth hangszóró, kék",
+            "brand": "JBL",
+            "model": "Flip 6",
+            "category": "speaker",
+            "retailer": "MediaMarkt",
+            "price": 39990,
+            "shipping": 0,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.mediamarkt.hu/hu/search.html?query=JBL%20Flip%206",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_071",
+              "kind": "same_product",
+              "note": "Same speaker.",
+              "product": {
+                "title": "JBL Flip 6 kék",
+                "brand": "JBL",
+                "model": "Flip 6",
+                "category": "speaker",
+                "retailer": "eMAG",
+                "price": 34990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/JBL%20Flip%206",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_072",
+              "kind": "substitute",
+              "note": "Newer model.",
+              "product": {
+                "title": "JBL Flip 7",
+                "brand": "JBL",
+                "model": "Flip 7",
+                "category": "speaker",
+                "retailer": "Alza",
+                "price": 49990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=JBL%20Flip%207",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_073",
+              "kind": "substitute",
+              "note": "Better sound for the price, less known brand.",
+              "product": {
+                "title": "Anker Soundcore Motion 300",
+                "brand": "Anker Soundcore",
+                "model": "Motion 300",
+                "category": "speaker",
+                "retailer": "Alza",
+                "price": 27990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Anker%20Soundcore%20Motion%20300",
+                "currency": "HUF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wish_074",
+          "savedAt": "2026-12-02T21:00:00+01:00",
+          "comment": "For grandpa, he does small repairs around the house, his hands hurt from manual screwdrivers",
+          "product": {
+            "title": "Bosch IXO 7 akkus csavarozó",
+            "brand": "Bosch",
+            "model": "IXO 7",
+            "category": "screwdriver",
+            "retailer": "Euronics",
+            "price": 21990,
+            "shipping": 1990,
+            "inStock": true,
+            "condition": "new",
+            "url": "https://www.euronics.hu/search?q=Bosch%20IXO%207",
+            "currency": "HUF"
+          },
+          "alternatives": [
+            {
+              "id": "alt_075",
+              "kind": "same_product",
+              "note": "Same screwdriver.",
+              "product": {
+                "title": "Bosch IXO 7 Basic 06039E0020",
+                "brand": "Bosch",
+                "model": "IXO 7",
+                "category": "screwdriver",
+                "retailer": "eMAG",
+                "price": 19490,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.emag.hu/search/Bosch%20IXO%207",
+                "currency": "HUF"
+              }
+            },
+            {
+              "id": "alt_076",
+              "kind": "substitute",
+              "note": "For electronics only, too weak for furniture.",
+              "product": {
+                "title": "Xiaomi Mi 16-in-1 Electric Precision Screwdriver",
+                "brand": "Xiaomi",
+                "model": "Mi 16-in-1",
+                "category": "screwdriver",
+                "retailer": "Alza",
+                "price": 14990,
+                "shipping": 0,
+                "inStock": true,
+                "condition": "new",
+                "url": "https://www.alza.hu/search.htm?exps=Xiaomi%20Mi%2016-in-1",
+                "currency": "HUF"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
