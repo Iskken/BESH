@@ -13,12 +13,12 @@ The product spec says *what* and *why*. This document says *how*, for the weeken
 | Topic | Decision |
 |---|---|
 | Stack | One **Next.js + TypeScript** app (API routes + UI) with **Postgres on Neon**, plus a **Chrome MV3 extension** written in TypeScript |
-| Runtime | Runs **locally on the demo laptop** (`localhost:3000`). No cloud deploy is needed for the demo. |
+| Runtime | Runs locally (`localhost:3000`) and on **Vercel (Hobby)** for the daily cron. |
 | LLM | **Provider-agnostic adapter**: Anthropic and OpenAI implementations, chosen with `LLM_PROVIDER` |
 | Market | **Hungarian retailers, prices in HUF**. The € figures in the product spec are illustrative only. |
 | Users | **One hardcoded demo user**. No auth. |
-| Offer research | **Fixture provider**: a curated catalog of real products with real URLs and prices collected manually, timestamped. Disclosed as a mock. |
-| Monitoring | **"Recheck now"** button plus an admin **"Simulate price change"** button. No background scheduler. |
+| Offer research | **LiveProvider** (WP10, `OFFER_PROVIDER=live`): SerpApi Google Shopping for Hungary, then each store's own product page is fetched and parsed. Prices come only from store pages. The **fixture provider** stays as a labelled fallback (`OFFER_PROVIDER=fixture`). |
+| Monitoring | **Daily Vercel Cron** (`/api/cron/daily`, Hobby plan: once a day) rechecks tracked store pages and re-runs discovery; **"Recheck now"** runs the same code for one mission on demand. Admin **"Simulate price change"** stays, labelled. |
 | Notifications | In-app baseline. **One real Telegram message** if the core loop works by Saturday ~18:00. |
 | Product space | Screwdrivers and household tools (product spec §7.2) |
 | `a2a-protocol/` | Not on the critical path for the demo. See §14. |
@@ -170,8 +170,12 @@ erDiagram
 | `captures` | `id`, `url`, `canonical_url`, `title`, `brand`, `model`, `gtin`, `image_url`, `price` (int, nullable), `currency`, `raw_comment` (nullable), `details` (JSON, nullable, added: description, category, SKU, colour, availability, rating, review count, photo URLs read from the page; untrusted retailer text, display only, never sent to the LLM), `extraction` (JSON: which fields came from JSON-LD / og / DOM / manual), `idempotency_key` (unique), `created_at` |
 | `missions` | `id`, `capture_id`, `state` (`active` \| `needs_input` \| `paused` \| `done`), `research_status` (`idle` \| `researching` \| `ready` \| `failed`), `revision` (int), `intent` (JSON, §4.3), `priority` (int, nullable), `resolution` (nullable: `bought` \| `skipped` \| `merged` \| `not_needed`), `paid_amount` (nullable), `created_at`, `updated_at` |
 | `requirements` | `id`, `mission_id`, `key`, `value`, `hard` (bool), `source` (`stated` \| `inferred` \| `user_corrected`), `confidence` (0–1) |
-| `offers` | `id`, `title`, `brand`, `model`, `gtin`, `category`, `capabilities` (JSON string array), `specs` (JSON), `retailer`, `url`, `condition`, `source` (`manual_snapshot` \| `simulated`) |
-| `price_observations` | `id`, `offer_id`, `price`, `shipping` (nullable), `in_stock` (nullable bool), `observed_at`, `source` (`manual_snapshot` \| `simulated`). **Append-only.** |
+| `offers` | `id`, `title`, `brand`, `model`, `gtin`, `category`, `capabilities` (JSON string array), `specs` (JSON), `retailer`, `url`, `condition`, `source` (`manual_snapshot` \| `simulated` \| `placeholder` \| `live` \| `captured`), `variant` (JSON, added: size/colour/edition from structured data), `canonical_url` (added, unique for live/captured) |
+| `price_observations` | `id`, `offer_id`, `price`, `shipping` (nullable), `in_stock` (nullable bool), `observed_at`, `source` (`manual_snapshot` \| `simulated` \| `placeholder` \| `live` \| `captured`). **Append-only.** |
+| `tracked_offers` (WP10) | `id`, `mission_id`, `offer_id` (unique per mission), `role` (`original` \| `exact` \| `alternative`), `match_confidence` (`gtin` \| `model_variant` \| `user_confirmed`, nullable for alternatives), `status` (`ok` \| `stale` \| `broken`), `last_checked_at`, `next_check_at`, `fail_count`, `last_error` |
+| `serp_cache` (WP10) | `key` (hash of engine + params), `response` (JSON), `fetched_at`. Rows < 24 h old are reused |
+| `serp_usage` (WP10) | `month` (YYYY-MM), `calls`. Calls stop at `SERPAPI_MONTHLY_BUDGET` |
+| `unverified_offers` (WP10) | store candidates whose page couldn't be read: `mission_id`, `store`, `url`, `serp_price`, `reason`. Shown as "price from Google Shopping, not confirmed on the store page" |
 | `recommendations` | `id`, `mission_id`, `mission_revision`, `type` (§4.4), `primary_offer_id` (nullable), `exact_offer_ids` (JSON), `alternative_offer_ids` (JSON), `rationale`, `assumptions` (JSON), `cool_off_until` (nullable), `created_at` |
 | `insights` | `id`, `type` (`overlap` \| `duplicate` \| `priority` \| `conflict` \| `shipping_combo`), `mission_ids` (JSON), `offer_id` (nullable), `rationale`, `assumption`, `confirm_question` (nullable), `verified` (bool), `status` (`open` \| `accepted` \| `dismissed`), `created_at` |
 | `feedback` | `id`, `mission_id`, `recommendation_id` (nullable), `insight_id` (nullable), `action`, `payload` (JSON), `created_at` |
@@ -236,7 +240,14 @@ export interface OfferProvider {
 }
 ```
 
-`FixtureProvider` loads `data/fixtures/offers.json` into the `offers` and `price_observations` tables at seed time and searches them with SQL (category match, then capability overlap, then text). A future `LiveProvider` would implement the same interface; nothing above it changes.
+`FixtureProvider` loads `data/fixtures/offers.json` into the `offers` and `price_observations` tables at seed time and searches them with SQL (category match, then capability overlap, then text).
+
+**`LiveProvider`** (`providers/live.ts`, WP10) implements the same interface and is chosen with `OFFER_PROVIDER=live|fixture`:
+1. **Search:** SerpApi `engine=google_shopping` with `gl=hu`, `hl=hu`, `google_domain=google.hu`, `location=Hungary`. Query by GTIN first; if too few results, by "brand model variant". The LLM may only turn a messy title into a query string (Zod-validated); it never sees prices or URLs. Shopping results carry no merchant URL, so for the best-matching products the **Immersive Product** endpoint (`more_stores=1`) returns `stores[].link`.
+2. **Verify:** each store link is resolved to its final URL and fetched politely (§6.8); the shared JSON-LD/OpenGraph parser reads price, stock, shipping and identifiers. Only a parsed page becomes an offer with `source: "live"`. Snippet prices are never presented as verified.
+3. **Identity (code):** exact = same normalized GTIN; likely = same brand + model + variant (size, colour, edition) from structured data, shown as "Likely the same product, confirm?"; everything else is an alternative. Variants (e.g. 42 mm vs 46 mm, bundles) are never exact without a GTIN match.
+4. **Budget:** SerpApi responses are cached in `serp_cache` for 24 h; calls are counted in `serp_usage` and stop at `SERPAPI_MONTHLY_BUDGET`.
+5. Never fetch arukereso.hu or argep.hu pages.
 
 ### 5.2 Controlled capability vocabulary
 
@@ -417,6 +428,19 @@ Label it exactly as above. Never present "on hold" as savings (product spec §12
 
 ---
 
+### 6.8 Live tracking (WP10)
+
+- **On capture:** the saved page becomes an offer (`source: "captured"`) with a first price observation and a `tracked_offers` row with role `original`. The mission pipeline then runs the live search, so other stores appear without waiting for the cron.
+- **What is tracked:** the original page, every exact or likely match, and at most the top 3 alternatives that passed the hard filter. Nothing for paused or done missions.
+- **Page fetcher** (`live/fetch.ts`): user agent `LurkBot/0.1`, 10 s timeout, 2 MB cap, robots.txt checked and cached per store, at most one request per store every ~3 s, conditional requests (`If-None-Match` / `If-Modified-Since`). Failures are typed: `blocked`, `not_found`, `no_product_data`, `currency_not_huf`, `timeout`. Page text is untrusted; only extracted fields ever reach an LLM, inside `<product_data>` tags.
+- **`recheckDue(limit, deadlineMs, missionId?)`** claims due rows atomically (`UPDATE … WHERE next_check_at <= now … RETURNING`), fetches each page and appends an observation only when price, stock or shipping changed or the last one is older than 24 h. `next_check_at = now + LIVE_RECHECK_HOURS (20) ± 30 min`. On failure: `fail_count++`, status `stale` after 1 failure and `broken` after 5, and **no price row is ever written**; the UI shows "last seen <time>". Affected missions are re-run through the normal pipeline (revision guard, decision table, notification dedupe, 10% rule).
+- **`rediscover(limit, deadlineMs, missionId?)`** re-runs the live search for active missions not searched in the last 20 h.
+- **`runDaily(deadlineMs)`**: `recheckDue` first, then `rediscover` with the time left; both stop cleanly before the deadline.
+- **Cron:** `apps/web/vercel.json` has exactly one cron, `/api/cron/daily` at `7 5 * * *` (05:07 UTC). Vercel Hobby allows at most one run per day and may fire any time within the hour. The route has `maxDuration = 300` (Hobby maximum) and uses 290 s as the deadline; it returns 401 unless `Authorization: Bearer $CRON_SECRET` matches (and when `CRON_SECRET` is unset).
+- **"Recheck now"** runs `recheckDue` + `rediscover` scoped to one mission, and should show results within ~30 s.
+
+---
+
 ## 7. LLM layer
 
 ### 7.1 Adapter
@@ -545,6 +569,11 @@ DATABASE_URL=                     # Neon pooled connection string (neon env pull
 DATABASE_URL_UNPOOLED=            # Neon direct connection (drizzle-kit, reset)
 TELEGRAM_BOT_TOKEN=               # optional
 TELEGRAM_CHAT_ID=                 # optional; get it after sending /start to the bot
+OFFER_PROVIDER=live               # live | fixture
+SERPAPI_API_KEY=
+SERPAPI_MONTHLY_BUDGET=200
+CRON_SECRET=                      # Vercel sends it as "Authorization: Bearer …"
+LIVE_RECHECK_HOURS=20
 DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 ```
 
@@ -559,26 +588,16 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 | Extension capture | Real (built, smoke-tested on a local JSON-LD page only) | Supported retailer not yet picked or tested | "Works on [retailer] today" |
 | Mission persistence | Real | Neon Postgres, single user | — |
 | Intent interpretation | Real adapter (Anthropic/OpenAI), **never run against a live API yet**; deterministic **fake** used when no key is set | Cached for repeated identical inputs | If the fake is used: "AI step is simulated" |
-| Live offer research | **Mocked** | Curated catalog. **Right now `offers.placeholder.json`: generated, NOT real** (solid red "Placeholder" tag on every offer + red banner on every page). Real `offers.json` (WP2) replaces it with no code change | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
+| Live offer research | **Real** (WP10) with `OFFER_PROVIDER=live`: SerpApi Google Shopping (gl=hu) + Immersive Product for store links, then each store page is fetched and parsed; only verified pages become `live` offers | SerpApi free plan (250 searches/month, capped by `SERPAPI_MONTHLY_BUDGET`); stores whose page can't be read are shown as unverified with "price from Google Shopping, not confirmed on the store page". `OFFER_PROVIDER=fixture` falls back to the catalog, labelled in the UI | — (fixture mode: "Offers are a manual snapshot") |
 | Ranking & explanation | Real adapter (LLM) with code post-checks; fake when no key | Explanation text can't contain prices/URLs/savings; fallbacks labelled "LLM fallback used" | — |
 | Coupon verification | Not built | — | — |
-| Cross-mission analysis | Real adapter (LLM) + code verification; fake when no key | Only over the catalog; only bundles/tool sets proposed | — |
-| Scheduled monitoring | **Mocked** | "Recheck now" runs the same code a scheduler would | "No scheduler running" |
-| Price drop | **Simulated** | `/admin` writes a `simulated` observation; badge "simulated price" and notification text say so | "This price change is simulated" |
+| Cross-mission analysis | Real adapter (LLM) + code verification; fake when no key | Only bundles/tool sets proposed | — |
+| Scheduled monitoring | **Real** (WP10): daily Vercel Cron `GET /api/cron/daily` + "Recheck now" | Checked once a day on the Vercel Hobby plan (fires any time within 05:00–05:59 UTC); "Recheck now" runs the same code on demand | "Prices are rechecked automatically once a day" |
+| Price drop | Real from live rechecks; `/admin` can still write a `simulated` observation | Simulated ones carry a "simulated price" badge and say so in notifications | "This price change is simulated" (admin only) |
 | Notifications | Real in-app (bell); Telegram built, **untested against the real Bot API** | Telegram chat ID from env, no linking flow; sent only if both env vars are set | "Telegram linking is hardcoded" |
 | Preference memory | Not built | Corrections apply per mission only | — |
 
----|---|---|---|
-| Extension capture | Real | One supported retailer | "Works on [retailer] today" |
-| Mission persistence | Real | Neon Postgres, single user | — |
-| Intent interpretation | Real (live LLM) | Cached for repeated identical inputs | — |
-| Live offer research | **Mocked** | Curated catalog of real offers collected manually on 5 Dec | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
-| Coupon verification | Not built | — | — |
-| Cross-mission analysis | Real (live LLM + code verification) | Only over the catalog | — |
-| Scheduled monitoring | **Mocked** | "Recheck now" runs the same code a scheduler would | "No scheduler running" |
-| Price drop | **Simulated** | Admin button writes a simulated observation | "This price change is simulated" |
-| Notifications | Real in-app; Telegram real if built | Telegram chat ID hardcoded, no linking flow | "Telegram linking is hardcoded" |
-| Preference memory | Not built | Corrections apply per mission only | — |
+**WP10 acceptance notes:** _to be filled in after the live run (steps 1–5)._
 
 ---
 
@@ -596,6 +615,7 @@ Work packages in dependency order. Each one ends in something you can see workin
 | **WP6** Wishlist UI ✅ | Wishlist, mission detail, headline, feedback actions | Correcting an inferred requirement re-runs and changes the recommendation | WP5 |
 | **WP7** Cross-mission ✅ | Analyzer prompt, code verification, insights panel, confirm question, consolidation money | Two related missions → verified overlap insight; answering the question changes the label | WP5, WP6 |
 | **WP8** Notifications ✅ | In-app notifications, simulate-price admin, optional Telegram | Simulated drop → exactly one notification (and one Telegram message if enabled) | WP5 |
+| **WP10** Live search + tracking | Shared JSON-LD parser, polite page fetcher, `LiveProvider` (SerpApi), product identity rules, `tracked_offers`, `recheckDue` / `rediscover` / `runDaily`, `/api/cron/daily` + `vercel.json`, tracking UI | A real Garmin page saved → original + ≥2 other stores with prices from their own pages, without a cron call; Recheck now and the cron add observations only on change; a broken store goes stale and keeps its last price; Vercel Cron Jobs tab lists the job | WP4, WP5 |
 | **WP9** Demo hardening | Pre-seeded demo missions, reset button, fallbacks verified, mock register filled, rehearsal | Full demo runs twice in a row from reset without touching code | all |
 
 **Suggested split for people:** one on WP2 (manual data collection) from the start of the morning; one on WP3 → WP5; one on WP4 → WP6; WP7 is the differentiator, so whoever finishes first takes it.
