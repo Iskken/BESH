@@ -1,4 +1,4 @@
-import { pgTable, text, integer, doublePrecision, boolean, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, doublePrecision, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import type { ProductDetails } from "@lurk/shared";
 
 /** Tables per architecture §4.2. Extra columns are marked "(added)". */
@@ -37,6 +37,8 @@ export const missions = pgTable("missions", {
   resolution: text("resolution", { enum: ["bought", "skipped", "merged", "not_needed"] }),
   paidAmount: integer("paid_amount"),
   /** User opted into seeing alternatives / substitutes (added, decision table row 5). */
+  /** (WP10) last time the live search ran for this mission; rediscover skips missions searched < 20 h ago. */
+  liveSearchedAt: text("live_searched_at"),
   alternativesOptIn: boolean("alternatives_opt_in").notNull().default(false),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
@@ -70,10 +72,14 @@ export const offers = pgTable("offers", {
   retailer: text("retailer").notNull(),
   url: text("url").notNull(),
   condition: text("condition").notNull(),
-  source: text("source", { enum: ["manual_snapshot", "simulated", "placeholder"] }).notNull(),
+  source: text("source", { enum: ["manual_snapshot", "simulated", "placeholder", "live", "captured"] }).notNull(),
   /** (added) image and free-text notes from the fixture. */
   imageUrl: text("image_url"),
   notes: text("notes"),
+  /** (WP10) canonical store URL for live/captured offers; one offer per store page. */
+  canonicalUrl: text("canonical_url"),
+  /** (WP10) variant facts from structured data (size, colour, part numbers), used for identity. */
+  variant: jsonb("variant").$type<Record<string, unknown>>(),
 });
 
 export const priceObservations = pgTable(
@@ -87,7 +93,7 @@ export const priceObservations = pgTable(
     shipping: integer("shipping"),
     inStock: boolean("in_stock"),
     observedAt: text("observed_at").notNull(),
-    source: text("source", { enum: ["manual_snapshot", "simulated", "placeholder"] }).notNull(),
+    source: text("source", { enum: ["manual_snapshot", "simulated", "placeholder", "live", "captured"] }).notNull(),
     /** (added) insertion order tiebreaker for "latest". */
     seq: integer("seq").notNull(),
   },
@@ -174,4 +180,64 @@ export const llmCache = pgTable("llm_cache", {
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
+});
+
+/** (WP10) What a mission keeps an eye on: its original page, exact/likely matches, top alternatives. */
+export const trackedOffers = pgTable(
+  "tracked_offers",
+  {
+    id: text("id").primaryKey(),
+    missionId: text("mission_id")
+      .notNull()
+      .references(() => missions.id),
+    offerId: text("offer_id")
+      .notNull()
+      .references(() => offers.id),
+    role: text("role", { enum: ["original", "exact", "alternative"] }).notNull(),
+    /** null for the original page and for alternatives. */
+    matchConfidence: text("match_confidence", { enum: ["gtin", "model_variant", "user_confirmed"] }),
+    status: text("status", { enum: ["ok", "stale", "broken"] }).notNull().default("ok"),
+    lastCheckedAt: text("last_checked_at"),
+    nextCheckAt: text("next_check_at").notNull(),
+    failCount: integer("fail_count").notNull().default(0),
+    lastError: text("last_error"),
+    /** Conditional-request validators from the last successful fetch. */
+    etag: text("etag"),
+    lastModified: text("last_modified"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("tracked_mission_offer_idx").on(t.missionId, t.offerId), index("tracked_next_check_idx").on(t.nextCheckAt)],
+);
+
+/** (WP10) Store candidates whose own page couldn't be read: shown as unconfirmed Google Shopping prices. */
+export const unverifiedOffers = pgTable(
+  "unverified_offers",
+  {
+    id: text("id").primaryKey(),
+    missionId: text("mission_id")
+      .notNull()
+      .references(() => missions.id),
+    store: text("store").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    /** Price from the Google Shopping listing, NOT confirmed on the store page. */
+    serpPrice: integer("serp_price"),
+    reason: text("reason").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("unverified_mission_url_idx").on(t.missionId, t.url)],
+);
+
+/** (WP10) SerpApi responses, reused for 24 h per query. */
+export const serpCache = pgTable("serp_cache", {
+  key: text("key").primaryKey(),
+  engine: text("engine").notNull(),
+  response: jsonb("response").notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+});
+
+/** (WP10) SerpApi calls per calendar month (YYYY-MM), capped by SERPAPI_MONTHLY_BUDGET. */
+export const serpUsage = pgTable("serp_usage", {
+  month: text("month").primaryKey(),
+  calls: integer("calls").notNull().default(0),
 });

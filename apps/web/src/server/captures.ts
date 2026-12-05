@@ -5,6 +5,7 @@ export { canonicalizeUrl };
 import { getDb, isUniqueViolation, schema } from "./db";
 import { ensureSeeded } from "./seed";
 import { newId, nowIso } from "./ids";
+import { readingOf, recordObservation, trackOffer, upsertPageOffer } from "./live/store";
 
 export interface CaptureResult {
   created: boolean;
@@ -15,7 +16,8 @@ export interface CaptureResult {
 }
 
 /**
- * Insert capture + mission (state=active, research_status=researching).
+ * Insert capture + mission (state=active, research_status=researching). The saved page itself becomes
+ * a tracked offer (source "captured", role "original") with a first price observation (WP10).
  * Same idempotencyKey → return the existing mission, don't create a second one.
  */
 export async function createCapture(input: CaptureInput): Promise<CaptureResult> {
@@ -83,6 +85,25 @@ export async function createCapture(input: CaptureInput): Promise<CaptureResult>
         createdAt: now,
         updatedAt: now,
       });
+    const offerId = await upsertPageOffer(
+      {
+        title: input.title.trim(),
+        brand: input.brand?.trim() || null,
+        model: input.model?.trim() || null,
+        gtin: input.gtin?.trim() || null,
+        sku: input.details?.sku ?? null,
+        size: null,
+        color: input.details?.color ?? null,
+        imageUrl: input.imageUrl?.trim() || null,
+        canonicalUrl: canonicalizeUrl(input.url),
+      },
+      "captured",
+      tx,
+    );
+    // Only a HUF price is a price we can track; anything else stays unknown until a recheck reads one.
+    const reading = price != null ? readingOf({ price, shipping: null, availability: input.details?.availability ?? null }) : null;
+    if (reading) await recordObservation(offerId, reading, "captured", tx);
+    await trackOffer(missionId, offerId, "original", null, tx);
   });
   }
 }

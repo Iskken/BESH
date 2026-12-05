@@ -43,6 +43,8 @@ export async function seedDatabase(): Promise<{ offers: number; placeholder: boo
   const { catalog, file, placeholder } = loadCatalog();
   await db.transaction(async (tx) => {
     await tx.delete(schema.notifications);
+    await tx.delete(schema.trackedOffers);
+    await tx.delete(schema.unverifiedOffers);
     await tx.delete(schema.feedback);
     await tx.delete(schema.insights);
     await tx.delete(schema.recommendations);
