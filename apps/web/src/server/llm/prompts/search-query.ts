@@ -24,6 +24,8 @@ export interface SearchQueryInput {
 }
 
 const WATCH = /watch|óra|ora\b|smartwatch|okosóra|fitness tracker|aktivitásmérő/i;
+/** Hungarian category nouns kept in the query when the title has one (they anchor Google Shopping HU). */
+const NOUNS = ["okosóra", "fülhallgató", "fejhallgató", "okostelefon", "mobiltelefon", "telefon", "laptop", "notebook", "tablet", "monitor", "televízió", "porszívó", "kávéfőző", "konzol", "hangszóró", "fényképezőgép", "nyomtató"];
 
 /** "Garmin Venu 3 okosóra - Fekete (010-02784-01)" → "Garmin Venu 3 okosóra". */
 export function deterministicQuery(i: SearchQueryInput): string {
@@ -35,7 +37,9 @@ export function deterministicQuery(i: SearchQueryInput): string {
   const family = k.family?.split(" ").map((t) => words.find((w) => fold(w) === t) ?? t).join(" ");
   const base = family ? `${brand} ${family}` : words.slice(0, 6).join(" ");
   // Google Shopping HU returns unrelated items for bare model names; a category noun anchors it.
-  const noun = WATCH.test(`${i.title} ${i.category ?? ""}`) ? " okosóra" : "";
+  const lower = i.title.toLowerCase();
+  const own = NOUNS.find((n) => lower.includes(n));
+  const noun = own ? ` ${own}` : WATCH.test(`${i.title} ${i.category ?? ""}`) ? " okosóra" : "";
   return `${base}${noun}`.replace(/\s+/g, " ").trim().slice(0, 80);
 }
 

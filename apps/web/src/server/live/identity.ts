@@ -67,7 +67,12 @@ const STOP = new Set([
   "okosora", "okosoras", "smartwatch", "smart", "watch", "ora", "sportora", "aktivitasmero", "gps",
   "with", "szijjal", "szij", "szilikon", "silicone", "leather", "bor", "kerettel", "bezel", "band",
   "es", "and", "edition", "ed", "mm", "multisport", "fitness", "tracker",
+  "vezetek", "nelkuli", "fulhallgato", "fejhallgato", "headset", "bluetooth", "true", "wireless",
+  "telefon", "okostelefon", "mobiltelefon", "laptop", "tablet", "with", "toltotokkal", "tokkal", "toltotok",
 ]);
+
+/** Marketing words some shops put before the brand ("Eredeti Apple AirPods…" = "Original Apple…"). */
+const MARKETING = new Set(["eredeti", "original", "genuine", "uj", "new", "gyari", "hivatalos", "official", "akcio", "akcios"]);
 
 const BUNDLE = /\b(bundle|szett|csomag|kit)\b|\+/i;
 const PART_NUMBER = /\b[a-z0-9]{2,}(?:-[a-z0-9]{2,}){1,3}\b/gi;
@@ -93,11 +98,15 @@ export function productKey(p: ProductIdentity): ProductKey {
   const brand = brandOf(p);
   const brandTokens = new Set(brand ? brand.split(" ") : []);
   const titleTokens = tokens(p.title);
-  // Skip a leading brand (or the first word when no brand is known: titles start with it on most shops).
+  // Skip marketing words, then the brand: it's usually first, but not always ("Eredeti Apple AirPods").
   let i = 0;
+  while (i < titleTokens.length && MARKETING.has(titleTokens[i])) i++;
+  const brandAt = titleTokens.slice(i, i + 4).findIndex((t) => brandTokens.has(t));
+  if (brandAt >= 0) i += brandAt;
   while (i < titleTokens.length && brandTokens.has(titleTokens[i])) i++;
-  const effectiveBrand = brand ?? (titleTokens.length > 1 ? titleTokens[0] : null);
-  if (!brand && i === 0 && effectiveBrand) i = 1;
+  // No brand known: titles start with it on most shops.
+  const effectiveBrand = brand ?? (titleTokens.length > i + 1 ? titleTokens[i] : null);
+  if (!brand && effectiveBrand) i += 1;
   const family: string[] = [];
   for (; i < titleTokens.length && family.length < 3; i++) {
     const t = titleTokens[i];

@@ -8,6 +8,7 @@ import { fetchProductPage, isNeverFetchHost } from "../live/fetch";
 import { matchProducts, normalizeGtin, productKey, sameFamily, type MatchConfidence, type ProductIdentity } from "../live/identity";
 import { productStores, searchShopping, SerpBudgetExceeded, type ShoppingCard, type StoreListing } from "../live/serpapi";
 import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
+import { shouldFetchStore, supportedStoreByName } from "../live/stores";
 import { loadOffers } from "./fixture";
 import type { OfferProvider, OfferQuery, OfferWithLatestObservation } from "./types";
 
@@ -26,7 +27,7 @@ const MAX_SHOPPING_QUERIES = 3;
 export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
 
 /** Accessories that share the watch's name ("Garmin Venu 3S okosóra szíj"). "szíjjal" (= with strap) is fine. */
-const ACCESSORY = /\b(szíj|szij|strap|tok|case|fólia|folia|üvegfólia|protector|védő|vedo|töltő|tolto|charger|kábel|kabel|cable|karkötő|karkoto|adapter)\b/i;
+const ACCESSORY = /\b(szíj|szij|strap|tok|case|fólia|folia|üvegfólia|protector|védő|vedo|töltő|tolto|charger|kábel|kabel|cable|karkötő|karkoto|adapter|fülharang|fulharang|gumiharang|eartips?)\b/i;
 
 export interface DiscoverSummary {
   /** False when another run holds this mission, or it was searched too recently. */
@@ -46,9 +47,12 @@ function captureIdentity(c: typeof schema.captures.$inferSelect): ProductIdentit
 }
 
 function relevant(capture: ProductIdentity, title: string, capturePrice: number | null, price: number | null): "same" | "family" | null {
-  if (ACCESSORY.test(title) && !ACCESSORY.test(capture.title)) return null;
   // An accessory or spare part priced far below the saved product is not the product.
   if (capturePrice && price != null && price < capturePrice * 0.3) return null;
+  // Accessory words ("strap", "case") are only a red flag without a comparable price: "AirPods Pro 3 with
+  // MagSafe Charging Case" is the product itself, a 4 000 Ft "Venu 3 szíj" is not.
+  const comparablePrice = capturePrice != null && price != null && price >= capturePrice * 0.5;
+  if (ACCESSORY.test(title) && !ACCESSORY.test(capture.title) && !comparablePrice) return null;
   const listing = { title, brand: capture.brand, model: null, gtin: null };
   if (matchProducts(capture, listing)) return "same";
   if (sameFamily(capture, listing)) return "family";
@@ -128,14 +132,17 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
     }
     sum.searched = true;
     // Same product first, then multi-store cards, then the rest of the family.
-    cards.sort((a, b) => {
-      const ra = relevant(me, a.title, null, null) === "same" ? 0 : 1;
-      const rb = relevant(me, b.title, null, null) === "same" ? 0 : 1;
-      return ra - rb || Number(b.multipleSources) - Number(a.multipleSources) || a.position - b.position;
-    });
+    // Each store lookup costs a SerpApi call: multi-store cards first (one card, many stores), then the
+    // same product before related models. A single-store card is worth it only for a supported store,
+    // and price-comparison sites' cards (Árukereső, Árgép) never are.
+    const worth = (c: ShoppingCard) => !/árukereső|arukereso|árgép|argep/i.test(c.store) && (c.multipleSources || !!supportedStoreByName(c.store));
+    const score = (c: ShoppingCard) => (c.multipleSources ? 0 : 2) + (relevant(me, c.title, capture.price, c.serpPrice) === "same" ? 0 : 1);
+    for (let k = cards.length - 1; k >= 0; k--) if (!worth(cards[k])) cards.splice(k, 1);
+    cards.sort((a, b) => score(a) - score(b) || a.position - b.position);
 
     // 2. Store links for the best cards.
     const listings: (StoreListing & { kind: "same" | "family" })[] = [];
+    const skipped: StoreListing[] = [];
     const seenHosts = new Set([captureHost]);
     for (const card of cards.filter((c) => c.pageToken).slice(0, MAX_CARDS)) {
       if (timeLeft() < 15_000) {
@@ -150,11 +157,24 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
         const kind = relevant(me, st.title || card.title, capture.price, st.serpPrice);
         if (!kind) continue;
         seenHosts.add(host);
+        if (!shouldFetchStore(st.url)) {
+          // Not on the supported store list: don't fetch it, show the Google Shopping price as unconfirmed.
+          if (kind === "same") skipped.push(st);
+          continue;
+        }
         listings.push({ ...st, kind });
       }
       if (listings.filter((l) => l.kind === "same").length >= MAX_STORES) break;
     }
     listings.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "same" ? -1 : 1));
+    for (const st of skipped) {
+      const reason = "not_supported: store isn't on Lurk's supported list";
+      await db
+        .insert(schema.unverifiedOffers)
+        .values({ id: newId("unv"), missionId, store: st.store, title: st.title, url: st.url, serpPrice: st.serpPrice, reason, createdAt: nowIso() })
+        .onConflictDoUpdate({ target: [schema.unverifiedOffers.missionId, schema.unverifiedOffers.url], set: { reason, serpPrice: st.serpPrice } });
+      sum.unverified++;
+    }
 
     // 3. Verify each store page. Only parsed pages become offers.
     const alternatives: { offerId: string; price: number }[] = [];

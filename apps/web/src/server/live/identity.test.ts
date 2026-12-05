@@ -69,6 +69,17 @@ describe("matchProducts", () => {
   });
 });
 
+describe("titles that don't start with the brand", () => {
+  const appleking = { title: "Eredeti Apple AirPods Pro 3 vezeték nélküli fülhallgató MagSafe tokkal USB-C fehér", brand: "Apple", model: null, gtin: null };
+  it("skips marketing words before the brand", () => {
+    expect(productKey(appleking)).toMatchObject({ brand: "apple", family: "airpods pro 3" });
+  });
+  it("matches the same product listed plainly elsewhere; Pro 2 is a different model", () => {
+    expect(matchProducts(appleking, { title: "Apple AirPods Pro 3 MagSafe töltőtokkal (USB-C)", brand: "Apple", model: null, gtin: null })).toBe("model_variant");
+    expect(matchProducts(appleking, { title: "Apple AirPods Pro 2 USB-C", brand: "Apple", model: null, gtin: null })).toBeNull();
+  });
+});
+
 describe("sameFamily", () => {
   it("Venu 3 and Venu 3S are related (alternatives), Polar isn't", () => {
     expect(sameFamily(alzaVenu3, emagVenu3s)).toBe(true);

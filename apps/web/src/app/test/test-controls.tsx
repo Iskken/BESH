@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { api } from "@/components/api-client";
 
 /** Paste a product URL; the server reads the page, saves it and searches other stores. */
-export function TrackForm() {
+export function TrackForm({ stores }: { stores: { host: string; name: string; sample: string }[] }) {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [comment, setComment] = useState("");
@@ -43,6 +43,17 @@ export function TrackForm() {
         </button>
         {error && <span className="text-[13px] text-[var(--red)]">{error}</span>}
       </div>
+      <div className="pt-2 text-[13px]">
+        <span className="muted">Supported stores (click to try a sample product): </span>
+        {stores.map((s, i) => (
+          <span key={s.host}>
+            <button type="button" className="act text-[13px]" onClick={() => setUrl(s.sample)} title={s.sample}>
+              {s.name}
+            </button>
+            {i < stores.length - 1 ? <span className="muted"> · </span> : null}
+          </span>
+        ))}
+      </div>
     </form>
   );
 }
@@ -74,5 +85,64 @@ export function RecheckButton({ id }: { id: string }) {
       </button>
       {msg && <span className="text-[13px] muted">{msg}</span>}
     </span>
+  );
+}
+
+interface StoreCheck {
+  host: string;
+  name: string;
+  ok: boolean;
+  price: number | null;
+  via: string | null;
+  error: string | null;
+  ms: number;
+  note?: string;
+}
+
+/** Reads every supported store's sample page right now and shows what came back. */
+export function StoreCheckPanel() {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<{ ranOn: string; checkedAt: string; stores: StoreCheck[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div>
+      <button
+        className="btn btn-sm"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            setError(null);
+            try {
+              setResult(await api("/api/test/stores"));
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          })
+        }
+      >
+        {pending ? "Reading every store page… (~10 s)" : "Check all stores now"}
+      </button>
+      {error && <span className="ml-3 text-[13px] text-[var(--red)]">{error}</span>}
+      {result && (
+        <div className="mt-3 text-[13px]">
+          <p className="muted">
+            {result.stores.filter((s) => s.ok).length}/{result.stores.length} readable, checked from {result.ranOn}
+          </p>
+          <table className="num mt-1 w-full">
+            <tbody>
+              {result.stores.map((s) => (
+                <tr key={s.host}>
+                  <td className="py-0.5">{s.name}</td>
+                  <td className={s.ok ? "text-[var(--moss)]" : "text-[var(--red)]"}>{s.ok ? "OK" : "Failed"}</td>
+                  <td>{s.ok ? `${s.price?.toLocaleString("hu-HU")} Ft via ${s.via}` : s.error}</td>
+                  <td className="muted">{(s.ms / 1000).toFixed(1)} s</td>
+                  <td className="muted">{s.note ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

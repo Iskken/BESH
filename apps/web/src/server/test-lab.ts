@@ -4,6 +4,7 @@ import { createCapture } from "./captures";
 import { HttpError } from "./api/http";
 import { fetchProductPage } from "./live/fetch";
 import { hostOf } from "./live/store";
+import { SUPPORTED_STORES, supportedStore } from "./live/stores";
 
 /**
  * Test page (/test): paste a store URL, the server reads it like the extension would, saves it, and the
@@ -11,6 +12,9 @@ import { hostOf } from "./live/store";
  */
 
 export async function trackFromUrl(url: string, comment: string | null): Promise<{ missionId: string; revision: number; created: boolean }> {
+  if (!supportedStore(url)) {
+    throw new HttpError(422, "store_not_supported", `${hostOf(url)} isn't supported yet. Paste a product page from: ${SUPPORTED_STORES.map((s) => s.host).join(", ")}.`);
+  }
   const page = await fetchProductPage(url.trim());
   if (!page.ok) throw new HttpError(422, page.reason, `Couldn't read that page (${page.reason.replace(/_/g, " ")}: ${page.detail}). Try a product page from another store.`);
   if (page.notModified) throw new HttpError(422, "not_modified", "The store answered 'not modified'; try again.");

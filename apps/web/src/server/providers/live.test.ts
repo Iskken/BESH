@@ -125,12 +125,27 @@ describe("LiveProvider.discover (recorded responses, fake network)", () => {
     expect(alts.every((o) => /venu 3s/i.test(o.title))).toBe(true);
     expect(sum.newStores).toBe(tracked.length);
 
-    // garmin.hu served a challenge page: unverified, labelled with the Google Shopping price, no observation.
+    // garmin.hu isn't a supported store: never fetched, listed with the Google Shopping price labelled.
     const db = await getDb();
     const unv = await db.select().from(schema.unverifiedOffers).where(eq(schema.unverifiedOffers.missionId, r.missionId));
     expect(unv.find((u) => u.url.startsWith("https://garmin.hu/"))).toMatchObject({ store: "Garmin", serpPrice: 160900 });
-    expect(unv.find((u) => u.url.startsWith("https://garmin.hu/"))!.reason).toMatch(/^blocked/);
+    expect(unv.find((u) => u.url.startsWith("https://garmin.hu/"))!.reason).toMatch(/^not_supported/);
+    expect(w.fetched.some((u) => u.includes("garmin.hu"))).toBe(false);
     expect(await db.select().from(schema.offers).where(eq(schema.offers.retailer, "garmin.hu"))).toHaveLength(0);
+  });
+
+  it("with LIVE_STORES=all, an unsupported store is fetched; its challenge page makes it unverified (blocked)", async () => {
+    process.env.LIVE_STORES = "all";
+    try {
+      fakeWorld();
+      const r = await saveFromAlza();
+      await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+      const db = await getDb();
+      const unv = await db.select().from(schema.unverifiedOffers).where(eq(schema.unverifiedOffers.missionId, r.missionId));
+      expect(unv.find((u) => u.url.startsWith("https://garmin.hu/"))!.reason).toMatch(/^blocked/);
+    } finally {
+      delete process.env.LIVE_STORES;
+    }
   });
 
   it("never fetches the store the product was saved from, nor comparison sites", async () => {

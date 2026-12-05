@@ -5,7 +5,8 @@ import { Status } from "@/components/badges";
 import { money, observed } from "@/components/format";
 import { labMissions, labView, type LabStore } from "@/server/test-lab";
 import { offerProviderName } from "@/server/providers";
-import { RecheckButton, TrackForm } from "./test-controls";
+import { RecheckButton, StoreCheckPanel, TrackForm } from "./test-controls";
+import { SUPPORTED_STORES } from "@/server/live/stores";
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +98,7 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
       <header>
         <h1 className="text-[30px] font-bold tracking-[-0.02em]">Live search test</h1>
         <p className="mt-1 max-w-[70ch] secondary">
-          Paste a product page from a Hungarian store. The server reads it, searches Google Shopping (SerpApi) for the same product at other stores, reads each
+          Paste a product page from one of the supported Hungarian stores below. The server reads it, searches Google Shopping (SerpApi) for the same product at other stores, reads each
           store&apos;s own page for the price, and keeps tracking them.
         </p>
         {!live && (
@@ -106,7 +107,16 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
       </header>
 
       <section className="panel p-6">
-        <TrackForm />
+        <TrackForm stores={SUPPORTED_STORES.map(({ host, name, sample }) => ({ host, name, sample }))} />
+      </section>
+
+      <section>
+        <h3 className="text-[17px] font-semibold">Supported stores</h3>
+        <p className="mb-2 text-[13px] muted">
+          Lurk only reads pages from these {SUPPORTED_STORES.length} Hungarian stores: each allows our bot and publishes a structured price. Others found on Google
+          Shopping are listed with their Google price, marked as unconfirmed.
+        </p>
+        <StoreCheckPanel />
       </section>
 
       {m && !view && <p className="text-[var(--red)]">No mission {m}.</p>}
