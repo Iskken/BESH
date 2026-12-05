@@ -4,8 +4,8 @@ import { runPrompt } from "../llm/run";
 import { chatPrompt, type ChatInput } from "../llm/prompts/agent-chat";
 import { loadContext, cheapestSame, savedOffer, type AgentContext } from "./context";
 import { learnPreference, remember, setMemoryStatus } from "./memory";
-import { prioritize, setPriorityByUser } from "./priority";
-import { addUiItem, applyUiAction } from "../ui/feed";
+import { setPriorityByUser } from "./priority";
+import { applyUiAction } from "../ui/feed";
 import { checkTemplate, offerIndex, renderTemplate } from "./render";
 import { gateWrites, type Rejection } from "./gate";
 import { logEvent } from "../log";
@@ -57,7 +57,6 @@ export interface ChatResult {
   moved: string[];
   rejected: Rejection[];
   showItems: string[];
-  added: string[];
   removed: string[];
   edited: string[];
   fallbackUsed: boolean;
@@ -74,7 +73,7 @@ export async function chat(userId: string, message: string, channel: "telegram" 
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "user", text: message, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
 
   const r = await runPrompt(chatPrompt, input, {
-    fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", showItems: [], remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], addItems: [], removeItems: [], editItems: [] }),
+    fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", showItems: [], remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], removeItems: [], editItems: [] }),
     postCheck: (o) => checkTemplate(o.reply, offerIds),
   });
 
@@ -111,12 +110,6 @@ export async function chat(userId: string, message: string, channel: "telegram" 
 
 
   // Wishlist edits the user asked for.
-  const added: string[] = [];
-  for (const a of o.addItems) {
-    await addUiItem(userId, { name: a.title.trim().slice(0, 200), note: a.comment.trim() || null });
-    added.push(a.title.trim());
-  }
-  if (added.length) await prioritize(await loadContext(userId));
   const removed: string[] = [];
   for (const r of o.removeItems) {
     await applyUiAction(userId, { action: "remove", id: r.missionId });
@@ -134,7 +127,7 @@ export async function chat(userId: string, message: string, channel: "telegram" 
   // The model may have said it saved something the gate blocked: say so plainly.
   if (gate.rejected.length) reply += `\n\n(Not saved: ${gate.rejected.map((x) => `${x.what.replace(/^\w+: /, "")} — ${friendly(x.why)}`).join("; ")}.)`;
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "agent", text: reply, telegramMessageId: null, createdAt: nowIso() });
-  return { reply, added, removed, edited, showItems: [...new Set(r.output.showItems.filter((id) => missionIds.has(id)))].slice(0, 4), remembered, forgot, learned, moved, rejected: gate.rejected, fallbackUsed: r.fallbackUsed };
+  return { reply, removed, edited, showItems: [...new Set(r.output.showItems.filter((id) => missionIds.has(id)))].slice(0, 4), remembered, forgot, learned, moved, rejected: gate.rejected, fallbackUsed: r.fallbackUsed };
 }
 
 function friendly(why: string): string {

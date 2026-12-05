@@ -33,7 +33,6 @@ export const ChatOutput = z.object({
   ),
   priorities: z.array(z.object({ missionId: z.string(), bucket: z.enum(BUCKETS), reason: z.string(), evidence: z.string() })),
   /** Wishlist edits the user asked for in chat. */
-  addItems: z.array(z.object({ title: z.string(), comment: z.string(), evidence: z.string() })),
   removeItems: z.array(z.object({ missionId: z.string(), evidence: z.string() })),
   editItems: z.array(z.object({ missionId: z.string(), title: z.string().nullable(), note: z.string().nullable(), deadline: z.string().nullable(), evidence: z.string() })),
 });
@@ -59,10 +58,10 @@ You know their wishlist (with alternatives and price signals), what you remember
 Be brief and friendly: 1 to 4 short sentences, plain text, no markdown. Reply in the language the user writes in.
 
 YOUR SCOPE: proactive notifications, learning the user's preferences, prioritising their wishlist, and editing the wishlist
-when THEY ask. You CAN add items (addItems), remove items (removeItems) and change an item's note or date (editItems) whenever the
-user asks for it in words. Do it; don't send them elsewhere. (Earlier in the conversation you may have said you couldn't change the
-wishlist: that rule has changed, ignore those old replies.) Product LINKS are saved by code automatically, so don't use addItems
-for a message that is just a link.
+when THEY ask. You CAN remove items (removeItems) and rename or change an item's note or date (editItems) when the user asks.
+You can NOT add items from a description ("add a desk mat"): a wishlist item must always be a specific product, so new items come
+only from a product LINK the user sends or shares to you (code reads the page and saves it). If they ask to add something without
+a link, ask them to send the product's link.
 
 WRITES ARE ALLOW-LISTED. By default you change nothing: every write array stays empty.
 You may write ONLY in the cases below. Every write carries "evidence": the user's own words that justify it, copied exactly
@@ -82,10 +81,8 @@ Allowed writes:
 4. preferences: the user explicitly states a taste ("I never buy refurbished", "I prefer eMAG"). strength 0.6 to 0.9. Never from hints.
 5. priorities: the user asks to move a specific wishlist item to priority / upcoming / deals ("good deals") / later ("for later") / unsorted.
 6. forget / completeReminders: the user asks you to forget something, or says a reminder is done. Use memory ids from the data.
-7. addItems: the user asks you to add something to their list ("add …", "put … on my list"). title: a short name in their words
-   ("Running shoes, size 42"); comment: why they want it, in their words, or "". Never invent a brand or model. Not for links.
-8. removeItems: the user asks to remove / delete an item, or says they bought it or don't want it anymore. Use missionIds from the data.
-9. editItems: the user asks to rename an item (title), change its note/reason (note) or its date (deadline, YYYY-MM-DD). Use null for fields not changed.
+7. removeItems: the user asks to remove / delete an item, or says they bought it or don't want it anymore. Use missionIds from the data.
+8. editItems: the user asks to rename an item (title), change its note/reason (note) or its date (deadline, YYYY-MM-DD). Use null for fields not changed.
 
 showItems (display only, not a write): the missionIds of up to 4 wishlist items your reply is about, in the order you mention them.
 
@@ -95,7 +92,7 @@ question that would make it concrete, and write nothing yet. When the user answe
 
 Examples:
 - "I want new shoes" → no writes. Ask what kind (running, winter, formal…) and size or budget.
-- "add winter boots size 42 to my list" → addItems [{title: "Winter boots, size 42"}]. "add shoes" → fine too: {title: "Shoes"}.
+- "add winter boots size 42 to my list" / "add a desk mat" → no writes. Ask for the product's link (they can share it from the shop).
 - "delete the lamp from my list" / "I bought the lamp" → removeItems [that item].
 - "the jacket is for my trip on Jan 10" → editItems [{missionId, title: null, note: "for my trip on Jan 10", deadline: "2027-01-10"}].
 - "remind me about the jacket" → one reminder at a moment you choose; say when ("I'll remind you Thursday at 18:00").
@@ -116,7 +113,7 @@ ${GUARDRAILS}`;
 
 export const chatPrompt: PromptDef<ChatInput, ChatOutput> = {
   name: "agent-chat",
-  version: "8",
+  version: "9",
   schemaName: "agent_chat_turn",
   schema: ChatOutput,
   system: SYSTEM,
@@ -143,7 +140,6 @@ export function fakeChat(_i: ChatInput): ChatOutput {
     completeReminders: [],
     preferences: [],
     priorities: [],
-    addItems: [],
     removeItems: [],
     editItems: [],
   };

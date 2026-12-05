@@ -72,7 +72,7 @@ async function memoryText(userId: string): Promise<string> {
   return [`What I remember:\n${mem.join("\n") || "(nothing yet)"}`, `What I've learned you like:\n${prefs.join("\n") || "(nothing yet)"}`].join("\n\n");
 }
 
-const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. To save a product, send me its link (or share it to me from any shopping app); you can also ask me to add, remove or change items.
+const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. To save a product, send me its link (or share it to me from any shopping app). You can also ask me to remove, rename or change items.
 Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy refurbished", "move the lamp to for later".
 /list — your wishlist by priority
 /sort — re-sort the wishlist by urgency
@@ -204,7 +204,6 @@ async function handle(chatId: string, text: string, messageId: number, firstName
   await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
   const r = await chat(user.id, text, "telegram", messageId);
   const notes = [
-    ...r.added.map((t) => `🛒 Added: ${t}`),
     ...r.removed.map((t) => `🗑 Removed: ${t}`),
     ...r.edited.map((t) => `✏️ Updated: ${t}`),
     ...r.remembered.map((m) => `🧠 Remembered: ${m}`),
