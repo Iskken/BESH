@@ -12,6 +12,8 @@ import { chat } from "../src/server/agent/chat";
 import { loadContext } from "../src/server/agent/context";
 import { prioritize } from "../src/server/agent/priority";
 import { checkIn, tick, tickAll } from "../src/server/agent/proactive";
+import { clearConversation } from "../src/server/agent/clear";
+import { logTelegramMessage } from "../src/server/agent/telegram-log";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../src/server/db";
 import { newId, nowIso } from "../src/server/ids";
@@ -35,7 +37,11 @@ async function tg(method: string, body: object): Promise<any> {
   if (!res.ok) throw Object.assign(new Error(`${method} ${res.status}: ${json.description ?? ""}`), { status: res.status });
   return json.result;
 }
-const send = (chatId: string, text: string) => tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
+const send = async (chatId: string, text: string) => {
+  const r = await tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
+  await logTelegramMessage(chatId, r?.message_id);
+  return r;
+};
 
 const BUCKET_LABEL = { priority: "⭐ Priority", upcoming: "📅 Upcoming", deals: "🏷️ Good deals", later: "🕒 For later", unsorted: "⚪ Unsorted" } as const;
 
@@ -72,7 +78,8 @@ Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy
 /memory — what I remember and have learned about you
 /check — run price and reminder checks now
 /checkin — let the agent look over your list and decide whether to tell you something
-/whoami — which Lurk user this chat is linked to`;
+/whoami — which Lurk user this chat is linked to
+/clear — clear this chat here and on the website`;
 
 async function resolveUser(chatId: string) {
   const u = await userByTelegramChat(chatId);
@@ -130,6 +137,13 @@ async function handle(chatId: string, text: string, messageId: number, firstName
   if (cmd === "/start" || cmd === "/help") return send1(`Hi ${user.name}!\n\n${HELP}`);
   if (cmd === "/whoami") return send1(`This chat is ${user.name}${user.persona ? ` (${user.persona})` : ""}. Switch with /iam <name>.`);
   if (cmd === "/iam") return onboard(chatId, text, firstName);
+  if (cmd === "/clear") {
+    const r = await clearConversation(user.id);
+    const note = r.telegramTooOld ? ` ${r.telegramTooOld} message${r.telegramTooOld === 1 ? " was" : "s were"} older than 48 hours, and Telegram doesn't let bots delete those.` : "";
+    // Sent after the wipe and not logged as chat, so the website shows an empty conversation.
+    await tg("sendMessage", { chat_id: chatId, text: `🧹 Chat cleared here and on the website.${note}` }).then((m) => logTelegramMessage(chatId, m?.message_id));
+    return;
+  }
   if (cmd === "/list") return send1(await listText(user.id));
   if (cmd === "/memory") return send1(await memoryText(user.id));
   if (cmd === "/sort") {
@@ -191,6 +205,7 @@ for (;;) {
       if (msg.chat.type !== "private") continue;
       const chatId = String(msg.chat.id);
       console.log(`> [${chatId}] ${msg.text}`);
+      await logTelegramMessage(chatId, msg.message_id);
       await handle(chatId, msg.text, msg.message_id, msg.from?.first_name ?? "").catch(async (e) => {
         console.error("handle failed:", e);
         await send(chatId, "Something went wrong on my side. Try again?").catch(() => {});

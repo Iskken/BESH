@@ -266,3 +266,8 @@ export interface ChatLine {
 export async function loadConversation() {
   return call<{ messages: ChatLine[] }>("/api/ui/chat");
 }
+
+/** Clear the conversation on the website and in Telegram (memory and preferences stay). */
+export async function clearConversation() {
+  return call<{ messages: number; telegramDeleted: number; telegramTooOld: number }>("/api/ui/chat/clear", {});
+}

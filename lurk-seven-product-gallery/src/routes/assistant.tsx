@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/lurk/AppShell";
@@ -7,7 +7,7 @@ import { Logo } from "@/components/lurk/Logo";
 import { MiniCard } from "@/components/lurk/MiniCard";
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
-import { askAgent, loadConversation, useStore, type ChatLine } from "@/lib/store";
+import { askAgent, clearConversation, loadConversation, useStore, type ChatLine } from "@/lib/store";
 
 export const Route = createFileRoute("/assistant")({
   validateSearch: (search: Record<string, unknown>): { q?: string } => {
@@ -64,6 +64,24 @@ function Assistant() {
   const [error, setError] = useState<string | null>(null);
   const asked = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearNote, setClearNote] = useState<string | null>(null);
+
+  async function clearAll() {
+    setConfirmClear(false);
+    try {
+      const r = await clearConversation();
+      setExtras({});
+      await reload();
+      setClearNote(
+        r.telegramTooOld
+          ? `Cleared here and in Telegram. ${r.telegramTooOld} Telegram message${r.telegramTooOld === 1 ? " is" : "s are"} older than 48 hours and Telegram won't let the bot delete ${r.telegramTooOld === 1 ? "it" : "them"}.`
+          : "Cleared here and in Telegram.",
+      );
+    } catch (e) {
+      setError(`Couldn't clear the chat (${(e as Error).message}).`);
+    }
+  }
 
   const reload = useCallback(async () => {
     try {
@@ -138,11 +156,34 @@ function Assistant() {
             The same conversation as on Telegram (@lurkagentbot). Write here or there; it all lands in one place.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[12px] font-medium text-muted-foreground">
-          <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-          Live
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[12px] font-medium text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+            Live
+          </span>
+          {lines.length > 0 && !confirmClear ? (
+            <Button variant="secondary" size="sm" onClick={() => setConfirmClear(true)}>
+              <Trash2 />
+              Clear chat
+            </Button>
+          ) : null}
+        </div>
       </header>
+
+      {confirmClear ? (
+        <div role="alertdialog" aria-label="Clear chat" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-3">
+          <p className="text-[15px]">Clear the whole conversation here and in Telegram? Lurk keeps what it learned about you.</p>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setConfirmClear(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" className="bg-destructive text-white hover:bg-destructive/90" onClick={() => void clearAll()}>
+              Clear everywhere
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {clearNote ? <p className="mt-4 text-sm text-muted-foreground">{clearNote}</p> : null}
 
       {error ? <p role="alert" className="mt-5 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p> : null}
 

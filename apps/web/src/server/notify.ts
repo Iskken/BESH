@@ -7,6 +7,7 @@ import { getSetting } from "./settings";
 import { newId, nowIso } from "./ids";
 import { logEvent } from "./log";
 import { currentUserId, telegramChatFor } from "./user";
+import { logTelegramMessage } from "./agent/telegram-log";
 
 /** Notification policy (architecture §6.6). All text and money are built in code, never by the LLM. */
 
@@ -33,6 +34,10 @@ export async function sendTelegram(text: string, chatId: string | null = process
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
     });
+    if (res.ok) {
+      const json = (await res.json().catch(() => null)) as { result?: { message_id?: number } } | null;
+      await logTelegramMessage(chatId, json?.result?.message_id);
+    }
     return res.ok;
   } catch {
     return false;

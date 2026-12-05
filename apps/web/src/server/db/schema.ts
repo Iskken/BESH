@@ -271,3 +271,14 @@ export const chatMessages = pgTable(
   },
   (t) => [index("chat_created_idx").on(t.createdAt)],
 );
+
+/** (agent branch) Every Telegram message the bot sent or received, so "clear chat" can delete them on the phone too. */
+export const telegramMessages = pgTable(
+  "telegram_messages",
+  {
+    chatId: text("chat_id").notNull(),
+    messageId: integer("message_id").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("tg_chat_idx").on(t.chatId)],
+);
