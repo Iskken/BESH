@@ -30,7 +30,8 @@ Next.js + TypeScript + SQLite (Drizzle) in `apps/web`, Chrome MV3 extension in `
 
 ## Working conventions
 
-- Work on a branch per work package (`wp3-intent`, etc.) and open a PR. Don't push to `main` directly.
+- All Lurk work goes on the **`lurk`** branch. Commit and push there directly; no pull requests. Never push to `main`.
+- Several sessions may push to `lurk` at the same time: run `git pull --rebase origin lurk` before every push, and keep commits small and scoped to one work package (prefix messages with the WP, e.g. `WP3: intent prompt`).
 - Add or update Vitest tests for money, filtering, the decision table and consolidation labels whenever you touch them.
 - Don't modify `a2a-protocol/` unless a task explicitly asks for it.
 - When you finish a work package, mark it done (✅) in the architecture doc's §13 table and update the mock register in §12 if anything changed.
