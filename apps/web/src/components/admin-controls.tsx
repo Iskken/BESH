@@ -24,9 +24,9 @@ export function SimulatePrice({ offerId, current }: { offerId: string; current: 
   const { pending, msg, run } = useRun();
   return (
     <div className="flex items-center gap-2">
-      <input className="w-24 rounded border border-stone-300 px-2 py-1" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))} />
+      <input className="field-input num !w-28 !py-1.5 !text-[14px]" aria-label="New price in forints" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))} />
       <button
-        className="rounded bg-violet-700 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+        className="btn btn-primary btn-sm"
         disabled={pending || !value}
         onClick={() =>
           run(async () => {
@@ -37,7 +37,7 @@ export function SimulatePrice({ offerId, current }: { offerId: string; current: 
       >
         Simulate
       </button>
-      {msg && <span className="text-xs text-stone-500">{msg}</span>}
+      {msg && <span className="text-[13px] muted">{msg}</span>}
     </div>
   );
 }
@@ -47,23 +47,23 @@ export function ResetButton() {
   return (
     <div className="flex items-center gap-2">
       <button
-        className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+        className="btn btn-danger"
         disabled={pending}
         onClick={() => confirm("Delete all missions, insights and notifications and re-seed offers?") && run(async () => { await api("/api/admin/reset", {}); return "reset done"; })}
       >
         Reset demo
       </button>
-      {msg && <span className="text-xs text-stone-500">{msg}</span>}
+      {msg && <span className="text-[13px] muted">{msg}</span>}
     </div>
   );
 }
 
 export function TelegramToggle({ configured, enabled }: { configured: boolean; enabled: boolean }) {
   const { pending, run } = useRun();
-  if (!configured) return <span className="text-sm text-stone-500">Telegram: not configured (set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID). In-app only.</span>;
+  if (!configured) return <span className="text-[14px] muted">Telegram: not configured (set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID). In-app only.</span>;
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={enabled} disabled={pending} onChange={(e) => run(async () => { await api("/api/admin/telegram", { enabled: e.target.checked }); })} />
+    <label className="flex items-center gap-2 text-[14px]">
+      <input type="checkbox" className="h-4 w-4 accent-[var(--blue)]" checked={enabled} disabled={pending} onChange={(e) => run(async () => { await api("/api/admin/telegram", { enabled: e.target.checked }); })} />
       Send Telegram messages (chat ID is hardcoded in env; no linking flow)
     </label>
   );

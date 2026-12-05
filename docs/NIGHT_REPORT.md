@@ -186,3 +186,11 @@ tool set, and "drill holes in the wall to hang shelves" on the 12V drill → the
 overlap with the drill bundle; answer *Yes* → "Potential saving"; *Combine* → all three become `consolidate` and
 the headline counts the bundle once. Then `/admin` → simulate a lower price on an exact match of a no-comment
 mission → exactly one "Price drop" notification in the bell.
+
+## UI: Liquid Glass redesign (web + extension popup)
+
+- Reference site liquidglassdesign.com was unreachable from the build container (DNS failure), so the design follows Apple's Liquid Glass principles: translucent panels (`backdrop-filter: blur + saturate`), a specular top rim and soft-light sheen, capsule controls, tinted chips, and a static colour field behind everything so the glass has something to refract.
+- Shared tokens live in `apps/web/src/app/globals.css`; the popup (`apps/extension/src/popup.css`) mirrors them. Both follow the system light/dark setting and fall back to opaque surfaces under Reduce Transparency and to no motion under Reduce Motion.
+- Placeholder disclosure stays loud on purpose: a solid red strip and solid red "PLACEHOLDER DATA" badges, the same in both themes, never glass.
+- Product tiles use simple SF-style stroke glyphs per category (screwdriver, drill, toolbox) when a capture has no image. No emoji.
+- Extension now ships icons (16/32/48/128, rendered from one SVG-style mark) and has glass states for loading, preview, saving, saved, error and non-product pages.

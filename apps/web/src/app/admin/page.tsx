@@ -11,40 +11,51 @@ export default function AdminPage() {
   const offers = loadOffers().sort((a, b) => a.id.localeCompare(b.id));
   return (
     <main className="space-y-6">
-      <h1 className="text-2xl font-bold">Admin</h1>
-      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-stone-200 bg-white p-4">
+      <div>
+        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Admin</h1>
+        <p className="secondary">Demo controls. Nothing here runs on a schedule.</p>
+      </div>
+      <section className="glass flex flex-wrap items-center gap-4 p-5">
         <ResetButton />
         <TelegramToggle configured={telegramConfigured()} enabled={telegramEnabled()} />
       </section>
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h2 className="font-semibold">Simulate price change</h2>
-        <p className="mb-3 text-sm text-stone-500">Writes a <b>simulated</b> price observation (labelled in the UI) and re-runs every active mission that references the offer. There is no scheduler.</p>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase text-stone-500">
-              <th className="py-1">Offer</th>
-              <th>Current total</th>
-              <th>Observed</th>
-              <th>New price (Ft)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {offers.map((o) => (
-              <tr key={o.id} className="border-t border-stone-100 align-top">
-                <td className="py-2 pr-2">
-                  <div className="text-xs text-stone-400">{o.id} · {o.retailer}</div>
-                  <div>{o.title}</div>
-                  <div className="flex gap-1"><SourceBadges source={o.source} observationSource={o.observationSource} /></div>
-                </td>
-                <td className="py-2 pr-2 whitespace-nowrap">{total(o.total)}</td>
-                <td className="py-2 pr-2 whitespace-nowrap text-xs text-stone-500">{observed(o.observedAt)}</td>
-                <td className="py-2">
-                  <SimulatePrice offerId={o.id} current={o.price.amount} />
-                </td>
+      <section className="glass p-5 sm:p-6">
+        <h2 className="text-[19px] font-semibold tracking-tight">Simulate a price change</h2>
+        <p className="mb-4 mt-1 max-w-[70ch] text-[14px] secondary">
+          Writes a <b>simulated</b> price observation (labelled in the UI) and re-runs every active mission that references the offer.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-[14px]">
+            <thead>
+              <tr className="label text-left">
+                <th className="py-2 font-semibold">Offer</th>
+                <th className="py-2 font-semibold">Current total</th>
+                <th className="py-2 font-semibold">Observed</th>
+                <th className="py-2 font-semibold">New price (Ft)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[var(--hairline)]">
+              {offers.map((o) => (
+                <tr key={o.id} className="align-top">
+                  <td className="py-3 pr-3">
+                    <div className="text-[12px] muted">
+                      {o.id} · {o.retailer}
+                    </div>
+                    <div className="font-medium leading-snug">{o.title}</div>
+                    <div className="mt-1 flex gap-1">
+                      <SourceBadges source={o.source} observationSource={o.observationSource} />
+                    </div>
+                  </td>
+                  <td className="num py-3 pr-3">{total(o.total)}</td>
+                  <td className="num py-3 pr-3 text-[13px] muted">{observed(o.observedAt)}</td>
+                  <td className="py-3">
+                    <SimulatePrice offerId={o.id} current={o.price.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
   );

@@ -38,23 +38,26 @@ export function NotificationBell() {
 
   return (
     <div className="relative">
-      <button onClick={toggle} className="relative rounded-full p-1.5 hover:bg-stone-100" aria-label="Notifications">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <button onClick={toggle} className="btn relative h-10 w-10 !p-0" aria-label={`Notifications${unread ? `, ${unread} new` : ""}`} aria-expanded={open}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--red)] px-1 text-[11px] font-bold text-white">{unread}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-96 rounded-xl border border-stone-200 bg-white p-2 shadow-lg">
-          {items.length === 0 && <p className="p-3 text-sm text-stone-500">No notifications yet. Lurk only pings you when something is worth acting on.</p>}
+        <div className="glass glass-strong glass-md absolute right-0 z-40 mt-3 w-[min(24rem,calc(100vw-2rem))] p-2">
+          <div className="px-3 pb-1 pt-2 text-[15px] font-semibold">Notifications</div>
+          {items.length === 0 && <p className="px-3 pb-3 text-[14px] secondary">Nothing yet. Your agent only pings you when something is worth acting on.</p>}
           <ul className="max-h-96 overflow-auto">
             {items.map((n) => (
               <li key={n.id}>
-                <Link href={`/missions/${n.missionId}`} onClick={() => setOpen(false)} className="block rounded-lg p-2 hover:bg-stone-50">
-                  <div className="text-sm font-semibold">{n.title}</div>
-                  <div className="text-xs text-stone-600">{n.body}</div>
-                  <div className="mt-0.5 text-[10px] text-stone-400">{fmt.format(new Date(n.createdAt))}</div>
+                <Link href={`/missions/${n.missionId}`} onClick={() => setOpen(false)} className="block rounded-[14px] px-3 py-2.5 transition hover:bg-[var(--glass-thin)]">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div className="text-[14px] font-semibold leading-snug">{n.title}</div>
+                    <div className="shrink-0 text-[12px] muted">{fmt.format(new Date(n.createdAt))}</div>
+                  </div>
+                  <div className="mt-0.5 text-[13px] leading-snug secondary">{n.body}</div>
                 </Link>
               </li>
             ))}

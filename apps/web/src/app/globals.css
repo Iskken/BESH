@@ -1,12 +1,347 @@
 @import "tailwindcss";
 
+/*
+  VOICE   everyday money tool: calm, quiet, confident
+  IDEA    Apple Liquid Glass: content floats on a soft colour field; controls are capsules of glass
+  PICTURE the colour field itself, seen through every panel, plus SF-style product glyphs
+  COLOUR  sky blue + apricot + mint field; ink #0b1526; system blue action, green fit, orange attention, red placeholder
+  TYPE    the system stack (SF Pro on Apple devices), weights 400/500/600/700
+  LAYOUT  floating capsule nav; list + insights side by side on a laptop, stacked on a phone
+*/
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
+  color-scheme: light dark;
+  --ink: #0b1526;
+  --ink-2: #3d4a5c;
+  --ink-3: #6b7789;
+  --ground: #e9f0f7;
+  --field-1: #8ec5ff;
+  --field-2: #ffc9a8;
+  --field-3: #b6efd5;
+  --field-4: #c9d8ff;
+
+  --glass: rgb(255 255 255 / 0.56);
+  --glass-strong: rgb(255 255 255 / 0.74);
+  --glass-thin: rgb(255 255 255 / 0.34);
+  --glass-rim: rgb(255 255 255 / 0.85);
+  --glass-edge: rgb(15 30 60 / 0.08);
+  --glass-shadow: 0 1px 1px rgb(15 30 60 / 0.04), 0 8px 28px -8px rgb(15 30 60 / 0.16);
+  --hairline: rgb(15 30 60 / 0.09);
+
+  --blue: #0a6cff;
+  --green: #11895a;
+  --orange: #c25e00;
+  --red: #e5232f;
+  --red-solid: #d70015; /* placeholder disclosure: same in both themes, white text stays legible */
+
+  --r-lg: 26px;
+  --r-md: 18px;
+  --r-sm: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #eef3fa;
+    --ink-2: #b8c3d3;
+    --ink-3: #8592a5;
+    --ground: #070d18;
+    --field-1: #1d4f9c;
+    --field-2: #7a3b2a;
+    --field-3: #0f5a49;
+    --field-4: #2b2f6b;
+
+    --glass: rgb(28 36 52 / 0.52);
+    --glass-strong: rgb(30 38 56 / 0.72);
+    --glass-thin: rgb(40 50 70 / 0.32);
+    --glass-rim: rgb(255 255 255 / 0.16);
+    --glass-edge: rgb(0 0 0 / 0.35);
+    --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 10px 32px -10px rgb(0 0 0 / 0.6);
+    --hairline: rgb(255 255 255 / 0.08);
+
+    --blue: #4c9bff;
+    --green: #3ccf8e;
+    --orange: #ffa24c;
+    --red: #ff5a63;
+  }
+}
+
+* {
+  min-width: 0;
+}
+
+html {
+  background: var(--ground);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  color: var(--ink);
+  background: transparent; /* the fixed .field layer is the backdrop; an opaque body would cover it */
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* The colour field the glass refracts. Fixed, static (no animation behind backdrop filters). */
+.field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vw 55vh at 8% 4%, var(--field-1), transparent 70%),
+    radial-gradient(50vw 50vh at 96% 12%, var(--field-2), transparent 70%),
+    radial-gradient(55vw 60vh at 78% 96%, var(--field-3), transparent 70%),
+    radial-gradient(45vw 45vh at 18% 88%, var(--field-4), transparent 70%),
+    var(--ground);
+}
+
+@layer components {
+  /* Liquid glass material: blur + saturation, specular rim on top, soft edge below. */
+  .glass {
+    position: relative;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--r-lg);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 0 0 1px rgb(255 255 255 / 0.12),
+      var(--glass-shadow);
+  }
+  .glass::before {
+    /* specular sheen: light from the top-left */
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0) 38%);
+    mix-blend-mode: soft-light;
+  }
+  .glass-strong {
+    background: var(--glass-strong);
+  }
+  .glass-thin {
+    background: var(--glass-thin);
+  }
+  .glass-md {
+    border-radius: var(--r-md);
+  }
+  .glass-sm {
+    border-radius: var(--r-sm);
+  }
+  .glass-pill {
+    border-radius: 999px;
+  }
+  .glass-hover {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  }
+  .glass-hover:hover {
+    transform: translateY(-2px);
+    background: var(--glass-strong);
+  }
+
+  /* Capsule buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 var(--glass-rim), 0 1px 2px rgb(15 30 60 / 0.08);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
+    transition: transform 0.15s, background-color 0.2s, opacity 0.2s;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: color-mix(in srgb, var(--glass-strong) 70%, white);
+  }
+  .btn:active {
+    transform: scale(0.96);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    transform: none;
+  }
+  .btn-sm {
+    min-height: 30px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .btn-primary {
+    color: white;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 88%, white), var(--blue));
+    border-color: color-mix(in srgb, var(--blue) 70%, black);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 4px 14px -4px color-mix(in srgb, var(--blue) 60%, transparent);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 80%, white), color-mix(in srgb, var(--blue) 92%, black));
+  }
+  .btn-danger {
+    color: white;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--red) 85%, white), var(--red));
+    border-color: color-mix(in srgb, var(--red) 70%, black);
+  }
+  .btn-plain {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--blue);
+    padding: 0 8px;
+  }
+  .btn-plain:hover {
+    background: var(--glass-thin);
+  }
+
+  /* Tinted glass chips */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ink-2);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  .chip-blue {
+    color: var(--blue);
+    background: color-mix(in srgb, var(--blue) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 22%, transparent);
+  }
+  .chip-green {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent);
+  }
+  .chip-orange {
+    color: var(--orange);
+    background: color-mix(in srgb, var(--orange) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orange) 24%, transparent);
+  }
+  .chip-red {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 24%, transparent);
+  }
+  .chip-dot::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .chip-pulse::before {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  /* Loud, solid, can't be mistaken for decoration */
+  .badge-placeholder {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: white;
+    background: var(--red-solid);
+    white-space: nowrap;
+  }
+
+  .field-input {
+    width: 100%;
+    font: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    padding: 10px 14px;
+    border-radius: var(--r-sm);
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 2px rgb(15 30 60 / 0.06);
+    outline: none;
+    transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .field-input:focus {
+    border-color: color-mix(in srgb, var(--blue) 60%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 20%, transparent);
+  }
+
+  .label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .muted {
+    color: var(--ink-3);
+  }
+  .secondary {
+    color: var(--ink-2);
+  }
+  .hairline {
+    border-color: var(--hairline);
+  }
+  .link {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent);
+  outline-offset: 2px;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* Accessibility: Reduce Transparency → opaque surfaces; Reduce Motion → no transforms. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .btn,
+  .field-input {
+    background: var(--ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
