@@ -15,7 +15,7 @@ were skipped on purpose.
 | WP5 Match + recommend | ✅ done | `FixtureProvider` (SQL-loaded catalog, latest observation per offer), exact match (GTIN / brand+model / same URL), hard filter with a conflict table, `rank-candidates` + `explain-recommendation` prompts with code post-checks (no foreign offer IDs; no prices, savings or URLs in explanation text), decision table rows 1–7 in `decision.ts`, revision guard before every write, API: `GET /api/missions`, `GET/PATCH /api/missions/:id`, `POST …/actions`, `POST …/feedback`. With the fake LLM the six spec comments give: buy, buy, wait (cool-off), clarify, substitute, substitute. |
 | WP6 Wishlist UI | ✅ done | `/` wishlist (money headline: Planned / Recommended / On hold (deferred, not saved); mission cards with reason in quotes, state + recommendation chips, best known total), `/missions/:id` (original + comment with edit, compare-mode selector, "What I understood" split into *what you said* / *what I inferred* with inline make-required / optional / remove / confirm / add, recommendation + explanation + assumptions, Exact matches and Alternatives groups with retailer, link, total breakdown, observed time, fit, trade-offs, unknowns, accept/reject; pause / resume / recheck / close / not interested). States: researching (auto-refresh), needs input (answer form), no suitable offer, unknown costs, LLM fallback used, updating. Global red PLACEHOLDER banner + per-offer red badge. Verified in headless Chromium: adding "furniture assembly: must have" flips *Consider buying now* → *Keep watching*. |
 | WP7 Cross-mission | ✅ done | `cross-mission` prompt (+ deterministic fake), runs after every recommendation and on demand (`POST /api/insights`, "Re-analyse" link). Code verification: missions must exist and be active, offer must exist and cover every hard requirement (and need tag) of every listed mission, else `verified=false` and hidden. Consolidation money in code: "Alternative cost difference" until the user answers *yes*, then "Potential saving"; incomplete totals show the known subtotal and what's missing. Accepting merges the missions (decision row 4 → `consolidate`); the headline counts the bundle once. Tested on the §15 case (wardrobe screwdriver + household tool set + drill → bundle). |
-| WP8 Notifications | not started | |
+| WP8 Notifications | ✅ done | In-app notifications (bell in the header, polls every 4 s), policy in code: new `substitute`/`consolidate`, entering `needs_input`, and a simulated price change that makes an exact match ≥10% cheaper than the baseline. Dedupe key `missionId:type:offerId:price`; nothing for paused/done missions. `/admin` (hidden, not linked): simulate price per offer, reset demo, Telegram toggle. Telegram via plain `fetch` when `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` are set (one message per notification, stubbed in tests). |
 | WP9 Demo hardening | ⏭ skipped | |
 
 ## Commands
@@ -54,6 +54,7 @@ fake adapter automatically.
    `screwdriver | drill | tool_set | bundle`. Precision kits are `screwdriver` + `size:precision`.
 8. **Placeholder retailers are named "Placeholder Retailer A–E"**, not real shop names, so nobody
    mistakes fake prices for a real shop's. The demo product title uses the spec's Xiaomi example.
+9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
 10. **Provider selection**: `LLM_PROVIDER` wins if its key is set; a requested provider without a key
     falls back to `fake` (logged). With no `LLM_PROVIDER`, whichever key exists is used, else `fake`.
 11. **Default models** if `LLM_MODEL` is empty: `claude-sonnet-5-5` (Anthropic), `gpt-5-mini` (OpenAI).
@@ -114,21 +115,74 @@ fake adapter automatically.
 41. Each analysis replaces *open, unanswered* insights; answered, accepted and dismissed ones are kept and never
     re-proposed (same type + offer + mission set).
 42. `GET /api/insights` returns verified + open; the panel also shows accepted ones ("plan accepted").
-9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
+43. **Price-drop baseline** = the last notified price for that mission, else the cheapest suitable exact match
+    with a complete total *before* the simulated change, else the saved price. The rule fires when the new
+    cheapest exact total is ≥10% below it. Implemented inside the simulate-price flow only (that's the only way
+    prices change).
+44. **Simulated observation copies shipping and stock** from the offer's latest observation; only price changes.
+45. **Notification text is built in code** (titles, prices via `format()`), never by the LLM. Bodies of placeholder
+    offers start with `[PLACEHOLDER DATA]`; simulated prices say so.
+46. **Unread state of the bell is per browser** (`localStorage`), since the schema has no read flag.
+47. Added `GET/POST /api/admin/telegram` (status + toggle; not in §8 but the admin page needs it). Telegram is on
+    by default once both env vars are set.
+48. **Amber "AI steps are simulated" banner** whenever the fake LLM adapter is active, so the fake is never
+    mistaken for a real model on stage (golden rule 5).
 
 ## What is mocked / placeholder right now
 
-- **All offers are placeholder data** (`source: "placeholder"`, `https://example.invalid/...` URLs,
-  titles start with `[PLACEHOLDER]`). Dropping `data/fixtures/offers.json` in and running `pnpm reset`
-  replaces them with no code changes.
+The §12 mock register in the architecture doc is updated. In short:
 
-## Known bugs / TODOs
+- **All offers are placeholder data** (`source: "placeholder"`, `https://example.invalid/...` URLs, titles start
+  with `[PLACEHOLDER]`, retailers "Placeholder Retailer A–E", prices invented). Red banner on every page + red
+  badge on every offer. Drop `data/fixtures/offers.json` in and run `pnpm reset` — no code changes needed.
+- **The LLM is the deterministic fake** until a key is set (amber banner says so). Anthropic/OpenAI adapters are
+  written but have never made a real call.
+- **Price changes are simulated** via `/admin`, labelled "simulated price" in the UI and in notification text.
+- **No scheduler**: "Recheck now" runs the same pipeline a scheduler would.
+- **Telegram**: built, untested against the real Bot API; chat ID comes from env.
 
-- The real Anthropic/OpenAI adapters are untested against live APIs. First thing with a key: run
-  `pnpm --filter web eval:intent` and check all six rows look right (§7.4 table).
+## Known bugs / limitations / TODOs
+
+- **Real LLM providers untested.** Likely first-contact issues: the model ID defaults, OpenAI strict-schema
+  quirks (nullable unions), Anthropic tool input occasionally missing fields (the retry handles one failure).
+- **Explanation post-check is strict**: any digit followed by Ft/HUF/€/$, any `%` figure or URL in the LLM's
+  text rejects it and falls back to the template (shown as "LLM fallback used: explanation"). If a real product
+  title contains "%", explanations naming it will always fall back.
+- **Background work uses `after()` in-process.** If the dev server restarts mid-run, a mission can stay
+  "Researching…"; click *Recheck now* (or `pnpm reset`).
+- **Cross-mission analysis runs after every recommendation**, i.e. one extra LLM call per mission run. Fine for
+  the demo; with a slow model, captures in quick succession queue several analyses.
+- **Accepting a consolidation sends one notification per merged mission** (policy says "new consolidate
+  recommendation"), so a 3-item plan gives 3 in-app (and 3 Telegram) messages.
+- **"I don't have a screwdriver. It would be useful." → `buy` the precision kit** because the same product is
+  cheaper elsewhere and the comment has no hard requirement. This is exactly what decision table row 6 says; a
+  real LLM may infer a standard-size need instead. Worth a look when tuning the prompt.
+- The idempotency key uses a minute bucket, so saving the same page with the same comment twice >1 min apart
+  creates two missions (the cross-mission step then flags a `duplicate`).
+- `next dev` and `next build` share `apps/web/.next`: stop dev before building.
+- Extension: no icons; API URL hardcoded to `http://localhost:3000`; only tested on a local JSON-LD page.
+- Not built (out of WP scope tonight): WP9 pre-seeded demo missions, a cross-mission eval script (the §15 case is
+  covered by a Vitest test with the fake only), preference memory.
 
 ## Do first in the morning
 
-- Pick the supported retailer (architecture §9 console check) and try the extension on one real product page.
+1. **WP2**: put real offers in `data/fixtures/offers.json` (format §5.3; `source` may be omitted → `manual_snapshot`;
+   `category` must be one of `screwdriver | drill | tool_set | bundle`; capabilities from §5.2), then `pnpm reset`.
+   For the overlap demo, include at least one `bundle` or `tool_set` that covers furniture assembly + drilling +
+   general household. The red banner disappears once no placeholder offers remain.
+2. **LLM key**: copy `apps/web/.env.example` → `apps/web/.env.local`, set `LLM_PROVIDER`, `LLM_MODEL` and the key,
+   then `pnpm --filter web eval:intent` and compare with the §7.4 table. Restart `pnpm dev` afterwards.
+3. **Supported retailer**: run the §9 console check, build the extension (`pnpm --filter extension build`), load
+   `apps/extension/dist` unpacked, save one real product, and check exact matching against the new catalog
+   (brand+model or GTIN must match the fixture's).
+4. Decide Telegram in/out (§16); if in, set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` and try one simulated drop.
+5. WP9: rehearse from `/admin` → *Reset demo*.
 
-1. WP2: collect real offers into `data/fixtures/offers.json` (format in architecture §5.3), then `pnpm reset`.
+## Quick demo script (works tonight on placeholder data + fake LLM)
+
+With `pnpm dev` running, POST three captures (or use the extension on pages for these products):
+wardrobe comment on the Xiaomi kit (→ substitute), "just moved into a new flat and need basic tools" on the 40-piece
+tool set, and "drill holes in the wall to hang shelves" on the 12V drill → the insights panel shows a verified
+overlap with the drill bundle; answer *Yes* → "Potential saving"; *Combine* → all three become `consolidate` and
+the headline counts the bundle once. Then `/admin` → simulate a lower price on an exact match of a no-comment
+mission → exactly one "Price drop" notification in the bell.

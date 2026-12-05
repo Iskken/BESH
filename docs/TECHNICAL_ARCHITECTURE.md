@@ -550,10 +550,23 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 
 ---
 
-## 12. Mock register (proposed; update before code freeze)
+## 12. Mock register (updated overnight 6 Dec; update again before code freeze)
 
 | Component | Status | Limitation | Demo disclosure |
 |---|---|---|---|
+| Extension capture | Real (built, smoke-tested on a local JSON-LD page only) | Supported retailer not yet picked or tested | "Works on [retailer] today" |
+| Mission persistence | Real | Local SQLite, single user | — |
+| Intent interpretation | Real adapter (Anthropic/OpenAI), **never run against a live API yet**; deterministic **fake** used when no key is set | Cached for repeated identical inputs | If the fake is used: "AI step is simulated" |
+| Live offer research | **Mocked** | Curated catalog. **Right now `offers.placeholder.json`: generated, NOT real** (red PLACEHOLDER DATA badge + banner). Real `offers.json` (WP2) replaces it with no code change | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
+| Ranking & explanation | Real adapter (LLM) with code post-checks; fake when no key | Explanation text can't contain prices/URLs/savings; fallbacks labelled "LLM fallback used" | — |
+| Coupon verification | Not built | — | — |
+| Cross-mission analysis | Real adapter (LLM) + code verification; fake when no key | Only over the catalog; only bundles/tool sets proposed | — |
+| Scheduled monitoring | **Mocked** | "Recheck now" runs the same code a scheduler would | "No scheduler running" |
+| Price drop | **Simulated** | `/admin` writes a `simulated` observation; badge "simulated price" and notification text say so | "This price change is simulated" |
+| Notifications | Real in-app (bell); Telegram built, **untested against the real Bot API** | Telegram chat ID from env, no linking flow; sent only if both env vars are set | "Telegram linking is hardcoded" |
+| Preference memory | Not built | Corrections apply per mission only | — |
+
+---|---|---|---|
 | Extension capture | Real | One supported retailer | "Works on [retailer] today" |
 | Mission persistence | Real | Local SQLite, single user | — |
 | Intent interpretation | Real (live LLM) | Cached for repeated identical inputs | — |
@@ -580,7 +593,7 @@ Work packages in dependency order. Each one ends in something you can see workin
 | **WP5** Match + recommend ✅ | Hard filter, exact match, ranking prompt, decision table, explanation, revision guard | Same product + different comments → different recommendations with real offer links | WP2, WP3 |
 | **WP6** Wishlist UI ✅ | Wishlist, mission detail, headline, feedback actions | Correcting an inferred requirement re-runs and changes the recommendation | WP5 |
 | **WP7** Cross-mission ✅ | Analyzer prompt, code verification, insights panel, confirm question, consolidation money | Two related missions → verified overlap insight; answering the question changes the label | WP5, WP6 |
-| **WP8** Notifications | In-app notifications, simulate-price admin, optional Telegram | Simulated drop → exactly one notification (and one Telegram message if enabled) | WP5 |
+| **WP8** Notifications ✅ | In-app notifications, simulate-price admin, optional Telegram | Simulated drop → exactly one notification (and one Telegram message if enabled) | WP5 |
 | **WP9** Demo hardening | Pre-seeded demo missions, reset button, fallbacks verified, mock register filled, rehearsal | Full demo runs twice in a row from reset without touching code | all |
 
 **Suggested split for people:** one on WP2 (manual data collection) from the start of the morning; one on WP3 → WP5; one on WP4 → WP6; WP7 is the differentiator, so whoever finishes first takes it.
