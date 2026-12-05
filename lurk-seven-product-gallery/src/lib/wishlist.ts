@@ -81,3 +81,13 @@ export function statusLabel(item: WishlistItem): string {
   };
   return labels[item.status];
 }
+
+/** "https://www.hasznaltauto.hu/…" -> "hasznaltauto.hu" (null when there's no usable link). */
+export function siteOf(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}

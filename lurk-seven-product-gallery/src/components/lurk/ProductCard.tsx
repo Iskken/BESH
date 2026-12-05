@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, CalendarDays, Clock, MoreHorizontal, PencilLine, Star, Tag, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Clock, ExternalLink, MoreHorizontal, PencilLine, Star, Tag, Trash2 } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { WishlistItem } from "@/lib/demo-data";
+import { siteOf } from "@/lib/wishlist";
 
 import { Price } from "./Price";
 import { ProductImage } from "./ProductImage";
@@ -52,6 +53,7 @@ export function ProductCard({
             ) : null}
             <h3 className="truncate text-[15px] font-semibold">{item.name}</h3>
           </div>
+          {siteOf(item.url) ? <p className="truncate text-[12px] text-muted-foreground">from {siteOf(item.url)}</p> : null}
           <Price item={item} className="mt-0.5 text-[15px]" />
           {item.note ? (
             <p className="mt-1.5 line-clamp-1 text-[13px] text-muted-foreground">“{item.note}”</p>
@@ -77,6 +79,12 @@ export function ProductCard({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
+          {item.url ? (
+            <DropdownMenuItem className="rounded-xl" onSelect={() => window.open(item.url!, "_blank", "noopener,noreferrer")}>
+              <ExternalLink />
+              Open on {siteOf(item.url)}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem className="rounded-xl" onSelect={onEditNote}>
             <PencilLine />
             Edit note

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Sparkles, Star } from "lucide-react";
+import { ArrowLeft, ExternalLink, Sparkles, Star } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,7 +10,7 @@ import { StatusLine } from "@/components/lurk/StatusLine";
 import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
-import { formatPrice, savingsOf } from "@/lib/wishlist";
+import { formatPrice, savingsOf, siteOf } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/wishlist/$id")({
@@ -97,6 +97,17 @@ function ProductDetails() {
 
         <div>
           {item.brand ? <p className="text-sm text-muted-foreground">{item.brand}</p> : null}
+          {item.url ? (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline"
+            >
+              Saved from {siteOf(item.url)}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          ) : null}
           <h1 className="mt-1 text-balance text-4xl font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
             {item.name}
           </h1>
@@ -207,6 +218,14 @@ function ProductDetails() {
           </dl>
 
           <div className="mt-6 flex flex-wrap gap-3">
+            {item.url ? (
+              <Button asChild size="lg" variant={best ? "secondary" : "brand"} className="flex-1">
+                <a href={item.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink />
+                  Open on {siteOf(item.url)}
+                </a>
+              </Button>
+            ) : null}
             {best ? (
               <Button asChild size="lg" variant="brand" className="flex-1">
                 <a href="#offers">View best offer</a>
