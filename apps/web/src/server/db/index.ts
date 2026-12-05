@@ -29,9 +29,24 @@ async function open(): Promise<DbHolder> {
   }
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Run `neon env pull` in apps/web (or set LURK_DB=memory).");
-  const pool = new pg.Pool({ connectionString: url, max: 5 });
+  // Serverless-friendly: few connections, released quickly (Neon's pooled endpoint does the pooling).
+  const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000 });
+  // Cold starts can overlap: serialize migrations with a session advisory lock on a DIRECT connection
+  // (session locks aren't safe through the PgBouncer pooled endpoint). Without one, migrate unlocked.
+  const direct = process.env.DATABASE_URL_UNPOOLED;
+  if (direct) {
+    const client = new pg.Client({ connectionString: direct, connectionTimeoutMillis: 10_000 });
+    await client.connect();
+    try {
+      await client.query("select pg_advisory_lock(7151001)");
+      await migrate(drizzle(client, { schema }), { migrationsFolder: migrationsDir() });
+    } finally {
+      await client.end().catch(() => undefined); // ending the session releases the lock
+    }
+  } else {
+    await migrate(drizzle(pool, { schema }), { migrationsFolder: migrationsDir() });
+  }
   const db = drizzle(pool, { schema });
-  await migrate(db, { migrationsFolder: migrationsDir() });
   return { db: db as unknown as Db, close: () => pool.end() };
 }
 
