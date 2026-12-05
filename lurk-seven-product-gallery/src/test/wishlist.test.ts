@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { WishlistItem } from "@/lib/demo-data";
-import { filterItems, formatPrice, statusLabel, totals } from "@/lib/wishlist";
+import { filterItems, formatPrice, itemOptions, statusLabel, totals } from "@/lib/wishlist";
 
 // Test fixtures only (the app itself has no built-in data; it loads from the Lurk app).
 const item = (id: string, p: Partial<WishlistItem>): WishlistItem => ({
@@ -48,5 +48,34 @@ describe("wishlist rules", () => {
     const jacket = items.find((i) => i.id === "jacket");
     expect(jacket && statusLabel(jacket)).toBe("Buy before February 10");
     expect(formatPrice(32990)).toBe("32 990 Ft");
+  });
+});
+
+describe("itemOptions (one list of other stores and alternatives, with tags)", () => {
+  const offer = (retailer: string, price: number, extra: object = {}) => ({ retailer, price, delivery: "Free delivery", availability: "In stock", url: `https://${retailer}/p`, inStock: true, saved: false, ...extra });
+  const alt = (name: string, price: number, extra: object = {}) => ({ name, brand: "B", image: null, price, why: "fits", url: `https://shop.hu/${name}`, retailer: "shop.hu", inStock: true, ...extra });
+
+  it("leaves out the saved listing, tags the cheapest in-stock option and the agent's top pick, puts best price first", () => {
+    const options = itemOptions(
+      item("x", {
+        savedPrice: 100,
+        url: "https://alza.hu/p",
+        offers: [offer("alza.hu", 100, { saved: true, url: "https://alza.hu/p" }), offer("emag.hu", 95), offer("pcx.hu", 120)],
+        alternatives: [alt("Rival A", 110), alt("Rival B", 90)],
+      }),
+    );
+    expect(options.map((o) => [o.store || o.name, o.tags])).toEqual([
+      ["shop.hu", ["best-price"]],
+      ["emag.hu", ["same-product"]],
+      ["pcx.hu", ["same-product"]],
+      ["shop.hu", ["best-match"]],
+    ]);
+    expect(options[0]).toMatchObject({ name: "Rival B", url: "https://shop.hu/Rival B", vsSaved: -10 });
+  });
+
+  it("an out-of-stock option is never best price", () => {
+    const options = itemOptions(item("x", { savedPrice: 100, offers: [offer("emag.hu", 50, { inStock: false })], alternatives: [alt("Rival", 80)] }));
+    expect(options.find((o) => o.store === "emag.hu")!.tags).toEqual(["same-product", "out-of-stock"]);
+    expect(options[0]).toMatchObject({ name: "Rival", tags: ["best-price", "best-match"] });
   });
 });

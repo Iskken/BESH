@@ -25,7 +25,9 @@ export function filterItems(items: WishlistItem[], filter: Filter): WishlistItem
   if (filter === "all") return items;
   const inSection = items.filter((i) => i.bucket === filter);
   // Upcoming reads best soonest first.
-  return filter === "upcoming" ? [...inSection].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999")) : inSection;
+  return filter === "upcoming"
+    ? [...inSection].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"))
+    : inSection;
 }
 
 /** Items with a deadline, soonest first. */
@@ -66,7 +68,9 @@ export function formatDay(iso: string): string {
 
 /** Whole forints, Hungarian style: 32 990 Ft. */
 export function formatPrice(amount: number): string {
-  const whole = Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  const whole = Math.round(amount)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return `${whole}\u00a0Ft`;
 }
 
@@ -90,4 +94,72 @@ export function siteOf(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+export type OptionTag = "best-price" | "best-match" | "same-product" | "out-of-stock";
+
+/** One card in the item's options: the same product at another store, or an alternative. */
+export interface ItemOption {
+  key: string;
+  kind: "same" | "alternative";
+  name: string;
+  brand: string;
+  store: string;
+  image: string | null;
+  url: string | null;
+  price: number;
+  /** Delivery for the same product; the reason for an alternative. */
+  detail: string;
+  /** Price minus the saved price (negative = cheaper), when both are known. */
+  vsSaved: number | null;
+  tags: OptionTag[];
+}
+
+/**
+ * Other stores' listings of the same product and the alternatives, as one list with tags computed here from
+ * the prices and stock read on the store pages: the cheapest in-stock option is "best price", the agent's
+ * top-ranked alternative is "best match". The user's own saved listing isn't repeated. Best price first, then
+ * the same product by price, then alternatives in the agent's order.
+ */
+export function itemOptions(item: WishlistItem): ItemOption[] {
+  const same: ItemOption[] = item.offers
+    .filter((o) => !o.saved && !(item.url && o.url === item.url))
+    .map((o, i) => ({
+      key: `same:${o.url ?? o.retailer}:${i}`,
+      kind: "same" as const,
+      name: o.name ?? item.name,
+      brand: item.brand,
+      store: o.retailer,
+      image: o.image ?? item.image,
+      url: o.url ?? null,
+      price: o.price,
+      detail: `${o.delivery} · ${o.availability}`,
+      vsSaved: item.savedPrice > 0 && o.price > 0 ? o.price - item.savedPrice : null,
+      tags: ["same-product" as const, ...(o.inStock === false ? (["out-of-stock"] as const) : [])],
+    }))
+    .sort((a, b) => a.price - b.price);
+  const alts: ItemOption[] = item.alternatives.map((a, i) => ({
+    key: `alt:${a.url ?? a.name}:${i}`,
+    kind: "alternative" as const,
+    name: a.name,
+    brand: a.brand,
+    store: a.retailer ?? "",
+    image: a.image,
+    url: a.url ?? null,
+    price: a.price,
+    detail: a.why,
+    vsSaved: item.savedPrice > 0 && a.price > 0 ? a.price - item.savedPrice : null,
+    tags: [
+      ...(i === 0 ? (["best-match"] as const) : []),
+      ...(a.inStock === false ? (["out-of-stock"] as const) : []),
+    ],
+  }));
+  const all = [...same, ...alts];
+  const priced = all.filter((o) => o.price > 0 && !o.tags.includes("out-of-stock"));
+  if (priced.length) {
+    const best = priced.reduce((m, o) => (o.price < m.price ? o : m));
+    best.tags = ["best-price", ...best.tags];
+    return [best, ...all.filter((o) => o !== best)];
+  }
+  return all;
 }

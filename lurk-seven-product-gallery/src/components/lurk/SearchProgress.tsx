@@ -150,44 +150,6 @@ function LoadingTitle({ title, hint }: { title: string; hint: string }) {
   );
 }
 
-/** The Best offers section while other stores are being checked: rows shaped like store · delivery · price. */
-export function OffersLoading({ className }: { className?: string }) {
-  return (
-    <section
-      className={cn("rounded-[2rem] bg-surface p-7 shadow-soft", className)}
-      aria-busy="true"
-    >
-      <LoadingTitle
-        title="Checking other stores for a better price…"
-        hint="Every price is read from the store's own page."
-      />
-      <ul className="mt-4" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <li
-            key={i}
-            className="flex items-center justify-between gap-4 border-b py-3.5 last:border-b-0 last:pb-0"
-          >
-            <div className="space-y-2">
-              <Skeleton
-                className="h-4 w-28 rounded-full"
-                style={{ animationDelay: `${i * 150}ms` }}
-              />
-              <Skeleton
-                className="h-3 w-40 rounded-full"
-                style={{ animationDelay: `${i * 150 + 75}ms` }}
-              />
-            </div>
-            <Skeleton
-              className="h-4 w-20 rounded-full"
-              style={{ animationDelay: `${i * 150}ms` }}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** The Alternatives section while the agent's picks are being searched: cards shaped like the real ones. */
 export function AlternativesLoading({ className }: { className?: string }) {
   return (

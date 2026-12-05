@@ -7,6 +7,13 @@ export interface Offer {
   price: number;
   delivery: string;
   availability: string;
+  /** Live data: the product as listed at this store. */
+  name?: string;
+  url?: string | null;
+  image?: string | null;
+  inStock?: boolean | null;
+  /** The listing the user saved (shown as the item itself, not as an option). */
+  saved?: boolean;
 }
 
 export interface Alternative {
@@ -15,6 +22,9 @@ export interface Alternative {
   image: string | null;
   price: number;
   why: string;
+  url?: string | null;
+  retailer?: string;
+  inStock?: boolean | null;
 }
 
 export interface WishlistItem {

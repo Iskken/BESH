@@ -10,14 +10,14 @@ import {
   SearchOutcomeNote,
   SearchProgress,
   SearchRebuilding,
-  OffersLoading,
   AlternativesLoading,
 } from "@/components/lurk/SearchProgress";
 import { StatusLine } from "@/components/lurk/StatusLine";
 import { eyebrow, field } from "@/components/lurk/ui";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
-import { formatPrice, savingsOf, siteOf } from "@/lib/wishlist";
+import { formatPrice, itemOptions, savingsOf, siteOf } from "@/lib/wishlist";
+import { OptionCard } from "@/components/lurk/OptionCard";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/wishlist/$id")({
@@ -77,7 +77,9 @@ function ProductDetails() {
   const saving = savingsOf(item);
   // Only real photos are shown; extra angles appear once the backend provides them.
   const photos = item.image ? [item.image] : [];
-  const best = item.offers[0];
+  // Other stores' listings and alternatives, one list; tags (best price, best match…) computed in code.
+  const options = itemOptions(item);
+  const best = options[0];
   const searching = item.search?.state === "searching";
 
   return (
@@ -252,7 +254,7 @@ function ProductDetails() {
             ) : null}
             {best ? (
               <Button asChild size="lg" variant="brand" className="flex-1">
-                <a href="#offers">View best offer</a>
+                <a href="#options">See best option</a>
               </Button>
             ) : null}
             <Button
@@ -298,44 +300,8 @@ function ProductDetails() {
           />
         ) : null}
 
-        {/* While searching, each section shows its own loading state until its results arrive. */}
-        {searching && item.offers.length <= 1 ? <OffersLoading /> : null}
-        {item.offers.length > 0 && !(searching && item.offers.length <= 1) ? (
-          <section id="offers" className="scroll-mt-28 rounded-[2rem] bg-surface p-7 shadow-soft">
-            <h2 className="text-xl font-bold tracking-tight">Best offers</h2>
-            <ul className="mt-4">
-              {item.offers.map((offer, i) => (
-                <li
-                  key={offer.retailer}
-                  className="flex items-center justify-between gap-4 border-b py-3.5 last:border-b-0 last:pb-0"
-                >
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-2 text-[15px] font-semibold">
-                      {offer.retailer}
-                      {i === 0 ? (
-                        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
-                          Best
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {offer.delivery} · {offer.availability}
-                    </p>
-                  </div>
-                  <span className="text-[15px] font-semibold tabular-nums">
-                    {formatPrice(offer.price)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-[12px] text-muted-foreground">
-              Example retailers. Links to shops appear once live offers are connected.
-            </p>
-          </section>
-        ) : null}
-
         {item.history.length > 1 ? (
-          <section className="rounded-[2rem] bg-surface p-7 shadow-soft">
+          <section className="rounded-[2rem] bg-surface p-7 shadow-soft md:col-span-2">
             <h2 className="text-xl font-bold tracking-tight">Price history</h2>
             <div className="mt-6">
               <PriceChart history={item.history} />
@@ -343,39 +309,33 @@ function ProductDetails() {
           </section>
         ) : null}
 
-        {searching && item.alternatives.length === 0 ? (
+        {/* While searching and nothing is found yet, the section shows its own loading state. */}
+        {searching && options.length === 0 ? (
           <AlternativesLoading className="md:col-span-2" />
         ) : null}
-        {item.alternatives.length > 0 ? (
-          <section className="rounded-[2rem] bg-surface p-7 shadow-soft md:col-span-2">
+        {options.length > 0 ? (
+          <section
+            id="options"
+            className="scroll-mt-28 rounded-[2rem] bg-surface p-7 shadow-soft md:col-span-2"
+          >
             <h2 className="text-xl font-bold tracking-tight">Alternatives</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Other stores selling it, and other products worth comparing. Prices are read from each
+              store's page.
+            </p>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-              {item.alternatives.map((alt) => (
-                <li
-                  key={alt.name}
-                  className="flex items-center gap-4 rounded-3xl bg-secondary/50 p-3"
-                >
-                  <ProductImage
-                    src={alt.image}
-                    alt={alt.name}
-                    className="size-24 shrink-0 rounded-2xl"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm text-muted-foreground">{alt.brand}</p>
-                    <p className="truncate text-[15px] font-semibold">{alt.name}</p>
-                    <p className="text-[15px] tabular-nums">
-                      <span className="font-semibold">{formatPrice(alt.price)}</span>{" "}
-                      {item.price > alt.price ? (
-                        <span className="text-sm font-medium text-success">
-                          {formatPrice(item.price - alt.price)} less
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">{alt.why}</p>
-                  </div>
+              {options.map((option) => (
+                <li key={option.key}>
+                  <OptionCard option={option} />
                 </li>
               ))}
             </ul>
+            {searching ? (
+              <p className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground">
+                <span className="size-1.5 animate-pulse rounded-full bg-brand" aria-hidden="true" />
+                Still looking for more…
+              </p>
+            ) : null}
           </section>
         ) : null}
 

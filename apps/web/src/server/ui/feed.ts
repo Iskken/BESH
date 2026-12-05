@@ -32,8 +32,10 @@ export interface UiItem {
   targetPrice?: number;
   timing: string;
   recommendation: { title: string; reasoning: string };
-  offers: { retailer: string; price: number; delivery: string; availability: string }[];
-  alternatives: { name: string; brand: string; image: string | null; price: number; why: string }[];
+  /** The same product at each store (the saved listing included, `saved: true`). */
+  offers: { retailer: string; price: number; delivery: string; availability: string; name: string; url: string | null; image: string | null; inStock: boolean | null; saved: boolean }[];
+  /** Other products, in the agent's ranking order (best match first). */
+  alternatives: { name: string; brand: string; image: string | null; price: number; why: string; url: string | null; retailer: string; inStock: boolean | null }[];
   history: number[];
   simulated: boolean;
   /** Whether Lurk is searching the stores for this item right now (from the pipeline's research status). */
@@ -175,6 +177,11 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
       price: o.total ?? o.price ?? 0,
       delivery: o.shipping == null ? "Shipping not shown" : o.shipping === 0 ? "Free delivery" : `${ft(o.shipping)} delivery`,
       availability: o.inStock === false ? "Out of stock" : o.condition !== "new" ? o.condition[0].toUpperCase() + o.condition.slice(1) : "In stock",
+      name: o.title,
+      url: isChat(o.url) ? null : o.url,
+      image: o.image ?? null,
+      inStock: o.inStock,
+      saved: o.kind === "saved",
     })),
     alternatives: subs.map((o) => ({
       name: o.title,
@@ -185,6 +192,9 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
       why:
         (o.note ?? "").replace(/^MOCK\.?\s*/, "") ||
         [i.comment ? `My pick for “${i.comment.trim().slice(0, 60)}”` : "A similar product to compare", `sold by ${o.retailer}`].join(" · "),
+      url: isChat(o.url) ? null : o.url,
+      retailer: o.retailer,
+      inStock: o.inStock,
     })),
     history: historySource?.history.slice(-12) ?? [],
     simulated: i.offers.some((o) => o.simulated),
