@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { canonicalizeUrl, type CaptureInput } from "@lurk/shared";
 
 export { canonicalizeUrl };
-import { getDb, schema } from "./db";
+import { getDb, isUniqueViolation, schema } from "./db";
 import { ensureSeeded } from "./seed";
 import { newId, nowIso } from "./ids";
 
@@ -18,12 +18,12 @@ export interface CaptureResult {
  * Insert capture + mission (state=active, research_status=researching).
  * Same idempotencyKey → return the existing mission, don't create a second one.
  */
-export function createCapture(input: CaptureInput): CaptureResult {
-  ensureSeeded();
-  const db = getDb();
-  const existing = db.select().from(schema.captures).where(eq(schema.captures.idempotencyKey, input.idempotencyKey)).get();
+export async function createCapture(input: CaptureInput): Promise<CaptureResult> {
+  await ensureSeeded();
+  const db = await getDb();
+  const [existing] = await db.select().from(schema.captures).where(eq(schema.captures.idempotencyKey, input.idempotencyKey)).limit(1);
   if (existing) {
-    const m = db.select().from(schema.missions).where(eq(schema.missions.captureId, existing.id)).get();
+    const [m] = await db.select().from(schema.missions).where(eq(schema.missions.captureId, existing.id)).limit(1);
     if (m) return { created: false, missionId: m.id, captureId: existing.id, revision: m.revision, warnings: [] };
   }
 
@@ -41,12 +41,12 @@ export function createCapture(input: CaptureInput): CaptureResult {
   const captureId = newId("cap");
   const missionId = newId("mis");
   try {
-    insertCaptureAndMission();
+    await insertCaptureAndMission();
   } catch (e) {
     // Concurrent request with the same key won the race: return its mission.
-    if (String((e as { code?: string }).code).startsWith("SQLITE_CONSTRAINT")) {
-      const again = db.select().from(schema.captures).where(eq(schema.captures.idempotencyKey, input.idempotencyKey)).get();
-      const m = again && db.select().from(schema.missions).where(eq(schema.missions.captureId, again.id)).get();
+    if (isUniqueViolation(e)) {
+      const [again] = await db.select().from(schema.captures).where(eq(schema.captures.idempotencyKey, input.idempotencyKey)).limit(1);
+      const [m] = again ? await db.select().from(schema.missions).where(eq(schema.missions.captureId, again.id)).limit(1) : [];
       if (again && m) return { created: false, missionId: m.id, captureId: again.id, revision: m.revision, warnings: [] };
     }
     throw e;
@@ -54,8 +54,8 @@ export function createCapture(input: CaptureInput): CaptureResult {
   return { created: true, missionId, captureId, revision: 1, warnings };
 
   function insertCaptureAndMission() {
-  db.transaction((tx) => {
-    tx.insert(schema.captures)
+  return db.transaction(async (tx) => {
+    await tx.insert(schema.captures)
       .values({
         id: captureId,
         url: input.url,
@@ -72,9 +72,8 @@ export function createCapture(input: CaptureInput): CaptureResult {
         extraction: input.extraction ?? {},
         idempotencyKey: input.idempotencyKey,
         createdAt: now,
-      })
-      .run();
-    tx.insert(schema.missions)
+      });
+    await tx.insert(schema.missions)
       .values({
         id: missionId,
         captureId,
@@ -83,8 +82,7 @@ export function createCapture(input: CaptureInput): CaptureResult {
         revision: 1,
         createdAt: now,
         updatedAt: now,
-      })
-      .run();
+      });
   });
   }
 }

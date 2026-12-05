@@ -1,13 +1,20 @@
 import "./env";
-import fs from "node:fs";
-import { closeDb } from "../src/server/db";
+import pg from "pg";
+import { getTableName } from "drizzle-orm";
+import { closeDb, dbLabel, schema } from "../src/server/db";
 import { seedDatabase } from "../src/server/seed";
-import { dbPath } from "../src/server/paths";
 
-// Full reset: delete the DB file (and WAL files), then migrate + seed from scratch.
-const p = dbPath();
-for (const f of [p, `${p}-wal`, `${p}-shm`]) if (fs.existsSync(f)) fs.rmSync(f);
-const r = seedDatabase();
-console.log(`Reset ${p}: ${r.offers} offers from ${r.file}`);
+// Full reset: drop Lurk's tables and the migration history, then migrate + seed from scratch.
+const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL is not set. Run `neon env pull` in apps/web.");
+const tables = Object.values(schema).map((t) => `"${getTableName(t)}"`);
+const client = new pg.Client({ connectionString: url });
+await client.connect();
+await client.query(`DROP TABLE IF EXISTS ${tables.join(", ")} CASCADE`);
+await client.query("DROP SCHEMA IF EXISTS drizzle CASCADE");
+await client.end();
+
+const r = await seedDatabase();
+console.log(`Reset ${dbLabel()}: ${r.offers} offers from ${r.file}`);
 if (r.placeholder) console.warn("WARNING: placeholder offers loaded — not real data.");
-closeDb();
+await closeDb();

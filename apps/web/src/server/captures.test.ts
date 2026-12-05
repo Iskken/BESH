@@ -6,43 +6,43 @@ import { toCaptureView } from "./views";
 const base = { url: "https://shop.example/p/1?utm_source=x#top", title: "Thing", extraction: {}, idempotencyKey: "key-12345678" };
 
 describe("captures", () => {
-  beforeEach(() => resetDbForTests());
+  beforeEach(async () => await resetDbForTests());
 
-  it("canonicalises URLs", () => {
+  it("canonicalises URLs", async () => {
     expect(canonicalizeUrl("https://Shop.Example/p/1/?utm_source=x&id=2#h")).toBe("https://shop.example/p/1?id=2");
   });
 
-  it("creates exactly one mission per idempotency key", () => {
-    const a = createCapture({ ...base, price: 12990, currency: "HUF" });
-    const b = createCapture({ ...base, price: 12990, currency: "HUF" });
+  it("creates exactly one mission per idempotency key", async () => {
+    const a = await createCapture({ ...base, price: 12990, currency: "HUF" });
+    const b = await createCapture({ ...base, price: 12990, currency: "HUF" });
     expect(a.created).toBe(true);
     expect(b.created).toBe(false);
     expect(b.missionId).toBe(a.missionId);
-    expect(getDb().select().from(schema.missions).all()).toHaveLength(1);
+    expect((await (await getDb()).select().from(schema.missions))).toHaveLength(1);
   });
 
-  it("stores non-HUF prices as unknown with a warning", () => {
-    const r = createCapture({ ...base, price: 50, currency: "EUR" });
+  it("stores non-HUF prices as unknown with a warning", async () => {
+    const r = await createCapture({ ...base, price: 50, currency: "EUR" });
     expect(r.warnings[0]).toContain("EUR");
-    expect(getDb().select().from(schema.captures).get()?.price).toBeNull();
+    expect((await (await getDb()).select().from(schema.captures))[0]?.price).toBeNull();
   });
 
-  it("starts the mission as active + researching", () => {
-    createCapture(base);
-    const m = getDb().select().from(schema.missions).get();
+  it("starts the mission as active + researching", async () => {
+    await createCapture(base);
+    const m = (await (await getDb()).select().from(schema.missions))[0];
     expect(m?.state).toBe("active");
     expect(m?.researchStatus).toBe("researching");
   });
 
-  it("stores page details and returns them in the capture view", () => {
+  it("stores page details and returns them in the capture view", async () => {
     const details = { description: "Compact drill.", availability: "in_stock" as const, rating: 4.5, reviewCount: 41, images: ["https://cdn.example/a.jpg"] };
-    createCapture({ ...base, imageUrl: "https://cdn.example/a.jpg", details });
-    const row = getDb().select().from(schema.captures).get()!;
+    await createCapture({ ...base, imageUrl: "https://cdn.example/a.jpg", details });
+    const row = (await (await getDb()).select().from(schema.captures))[0]!;
     expect(toCaptureView(row).details).toEqual(details);
   });
 
-  it("keeps details null when the extension sent none", () => {
-    createCapture(base);
-    expect(toCaptureView(getDb().select().from(schema.captures).get()!).details).toBeNull();
+  it("keeps details null when the extension sent none", async () => {
+    await createCapture(base);
+    expect(toCaptureView((await (await getDb()).select().from(schema.captures))[0]!).details).toBeNull();
   });
 });

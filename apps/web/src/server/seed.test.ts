@@ -3,9 +3,9 @@ import { getDb, resetDbForTests, schema } from "./db";
 import { loadCatalog, seedDatabase } from "./seed";
 
 describe("seed", () => {
-  beforeEach(() => resetDbForTests());
+  beforeEach(async () => await resetDbForTests());
 
-  it("loads the catalog (placeholder when offers.json is absent)", () => {
+  it("loads the catalog (placeholder when offers.json is absent)", async () => {
     const { catalog, placeholder } = loadCatalog();
     expect(catalog.offers.length).toBeGreaterThanOrEqual(20);
     if (placeholder) {
@@ -17,16 +17,16 @@ describe("seed", () => {
     }
   });
 
-  it("seeds offers and one observation each", () => {
-    const r = seedDatabase();
-    const db = getDb();
-    expect(db.select().from(schema.offers).all()).toHaveLength(r.offers);
-    expect(db.select().from(schema.priceObservations).all()).toHaveLength(r.offers);
+  it("seeds offers and one observation each", async () => {
+    const r = await seedDatabase();
+    const db = await getDb();
+    expect((await db.select().from(schema.offers))).toHaveLength(r.offers);
+    expect((await db.select().from(schema.priceObservations))).toHaveLength(r.offers);
   });
 
-  it("keeps unknown shipping as null", () => {
-    seedDatabase();
-    const obs = getDb().select().from(schema.priceObservations).all();
+  it("keeps unknown shipping as null", async () => {
+    await seedDatabase();
+    const obs = (await (await getDb()).select().from(schema.priceObservations));
     expect(obs.some((o) => o.shipping === null)).toBe(true);
   });
 });

@@ -37,14 +37,14 @@ interface MissionContext {
   needs: string[];
 }
 
-function loadContext(): MissionContext[] {
-  const db = getDb();
-  const missions = db.select().from(schema.missions).all().filter((m) => ACTIVE.has(m.state));
+async function loadContext(): Promise<MissionContext[]> {
+  const db = await getDb();
+  const missions = (await db.select().from(schema.missions).orderBy(schema.missions.createdAt)).filter((m) => ACTIVE.has(m.state));
   if (!missions.length) return [];
-  const captures = new Map(db.select().from(schema.captures).all().map((c) => [c.id, c]));
-  const reqs = db.select().from(schema.requirements).where(inArray(schema.requirements.missionId, missions.map((m) => m.id))).all();
-  const recs = latestRecommendations(missions.map((m) => m.id));
-  const offers = new Map(loadOffers().map((o) => [o.id, o]));
+  const captures = new Map((await db.select().from(schema.captures)).map((c) => [c.id, c]));
+  const reqs = await db.select().from(schema.requirements).where(inArray(schema.requirements.missionId, missions.map((m) => m.id)));
+  const recs = await latestRecommendations(missions.map((m) => m.id));
+  const offers = new Map((await loadOffers()).map((o) => [o.id, o]));
   return missions.map((m) => {
     const hard = reqs.filter((r) => r.missionId === m.id && r.hard).map((r) => ({ key: r.key, value: r.value }));
     let needs = hard.map((r) => toCapability(r.key, r.value)).filter((x): x is NonNullable<typeof x> => !!x) as string[];
@@ -129,10 +129,10 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].so
  * Triggered after any recommendation is written and on demand from the insights panel.
  */
 export async function runCrossMission(): Promise<{ created: number }> {
-  const contexts = loadContext();
+  const contexts = await loadContext();
   if (contexts.length < 2) return { created: 0 };
-  const offers = new Map(loadOffers().map((o) => [o.id, o]));
-  const recs = latestRecommendations(contexts.map((c) => c.mission.id));
+  const offers = new Map((await loadOffers()).map((o) => [o.id, o]));
+  const recs = await latestRecommendations(contexts.map((c) => c.mission.id));
   const bundles = [...offers.values()].filter(isMultiCapability);
 
   const input: CrossMissionInput = {
@@ -169,19 +169,19 @@ export async function runCrossMission(): Promise<{ created: number }> {
   });
 
   const ctx = new Map(contexts.map((c) => [c.mission.id, c]));
-  const db = getDb();
-  const existing = db.select().from(schema.insights).all();
+  const db = await getDb();
+  const existing = await db.select().from(schema.insights);
   // Keep insights the user acted on; replace open, unanswered ones.
   const kept = existing.filter((i) => i.status !== "open" || i.answer != null);
   let created = 0;
-  db.transaction((tx) => {
-    for (const old of existing) if (!kept.includes(old)) tx.delete(schema.insights).where(eq(schema.insights.id, old.id)).run();
+  await db.transaction(async (tx) => {
+    for (const old of existing) if (!kept.includes(old)) await tx.delete(schema.insights).where(eq(schema.insights.id, old.id));
     for (const p of r.output.insights) {
       const v = verifyInsight(p, ctx, offers);
       if (!v) continue;
       const ids = [...new Set(p.missionIds)];
       if (kept.some((k) => k.type === p.type && k.offerId === p.offerId && sameSet(k.missionIds, ids))) continue;
-      tx.insert(schema.insights)
+      await tx.insert(schema.insights)
         .values({
           id: newId("ins"),
           type: p.type,
@@ -194,8 +194,7 @@ export async function runCrossMission(): Promise<{ created: number }> {
           status: "open",
           answer: null,
           createdAt: nowIso(),
-        })
-        .run();
+        });
       created++;
     }
   });

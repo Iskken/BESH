@@ -37,13 +37,15 @@ export interface RankingRecord {
   decisionRow: number;
 }
 
-function loadMission(id: string): MissionRow | undefined {
-  return getDb().select().from(schema.missions).where(eq(schema.missions.id, id)).get();
+async function loadMission(id: string): Promise<MissionRow | undefined> {
+  const db = await getDb();
+  const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, id)).limit(1);
+  return m;
 }
 
 /** Revision guard: the mission still has revision r and isn't paused/done. */
-export function stillCurrent(missionId: string, revision: number): boolean {
-  const m = loadMission(missionId);
+export async function stillCurrent(missionId: string, revision: number): Promise<boolean> {
+  const m = await loadMission(missionId);
   return !!m && m.revision === revision && m.state !== "paused" && m.state !== "done";
 }
 
@@ -51,29 +53,28 @@ export function requirementTag(r: { key: string; value: string }): string {
   return toCapability(r.key, r.value) ?? `${r.key}:${r.value}`;
 }
 
-function writeRequirementsFromIntent(missionId: string, intent: Intent) {
-  const db = getDb();
-  db.transaction((tx) => {
-    tx.delete(schema.requirements).where(eq(schema.requirements.missionId, missionId)).run();
+async function writeRequirementsFromIntent(missionId: string, intent: Intent) {
+  const db = await getDb();
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.requirements).where(eq(schema.requirements.missionId, missionId));
     for (const r of intent.requirements) {
-      tx.insert(schema.requirements)
-        .values({ id: newId("req"), missionId, key: r.key, value: r.value, hard: r.hard, source: r.source, confidence: r.confidence })
-        .run();
+      await tx.insert(schema.requirements).values({ id: newId("req"), missionId, key: r.key, value: r.value, hard: r.hard, source: r.source, confidence: r.confidence });
     }
   });
 }
 
-function missionFeedback(missionId: string) {
-  return getDb().select().from(schema.feedback).where(eq(schema.feedback.missionId, missionId)).all();
+async function missionFeedback(missionId: string) {
+  const db = await getDb();
+  return db.select().from(schema.feedback).where(eq(schema.feedback.missionId, missionId));
 }
 
 /** An accepted, verified consolidation insight that includes this mission (decision row 4). */
-function acceptedMerge(missionId: string): { insightId: string; offerId: string | null } | null {
-  const rows = getDb()
+async function acceptedMerge(missionId: string): Promise<{ insightId: string; offerId: string | null } | null> {
+  const db = await getDb();
+  const rows = await db
     .select()
     .from(schema.insights)
-    .where(and(eq(schema.insights.status, "accepted"), eq(schema.insights.verified, true)))
-    .all();
+    .where(and(eq(schema.insights.status, "accepted"), eq(schema.insights.verified, true)));
   const hit = rows.find((i) => (i.type === "overlap" || i.type === "duplicate") && i.missionIds.includes(missionId) && i.offerId);
   return hit ? { insightId: hit.id, offerId: hit.offerId } : null;
 }
@@ -145,30 +146,30 @@ async function rank(intent: Intent, requirements: RequirementRow[], original: { 
  * Every write is guarded by the revision it started with.
  */
 export async function runMission(missionId: string, revision: number, provider: OfferProvider = fixtureProvider): Promise<void> {
-  const db = getDb();
-  const mission = loadMission(missionId);
+  const db = await getDb();
+  const mission = await loadMission(missionId);
   if (!mission || mission.revision !== revision || mission.state === "paused" || mission.state === "done") return;
-  const capture = db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).get();
+  const [capture] = await db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).limit(1);
   if (!capture) return;
   const fallbackUsed: string[] = [];
 
   try {
-    db.update(schema.missions).set({ researchStatus: "researching", updatedAt: nowIso() }).where(eq(schema.missions.id, missionId)).run();
+    await db.update(schema.missions).set({ researchStatus: "researching", updatedAt: nowIso() }).where(eq(schema.missions.id, missionId));
 
     // 1. Intent (only when none exists for this mission's current comment).
     let intent = mission.intent as Intent | null;
     if (!intent) {
       const r = await interpretIntent(capture);
       if (r.fallbackUsed) fallbackUsed.push("intent");
-      if (!stillCurrent(missionId, revision)) return;
+      if (!(await stillCurrent(missionId, revision))) return;
       intent = r.intent;
-      db.update(schema.missions).set({ intent, intentRevision: revision }).where(eq(schema.missions.id, missionId)).run();
-      writeRequirementsFromIntent(missionId, intent);
+      await db.update(schema.missions).set({ intent, intentRevision: revision }).where(eq(schema.missions.id, missionId));
+      await writeRequirementsFromIntent(missionId, intent);
     }
-    const requirements = db.select().from(schema.requirements).where(eq(schema.requirements.missionId, missionId)).all();
+    const requirements = await db.select().from(schema.requirements).where(eq(schema.requirements.missionId, missionId));
 
     // 2. Feedback-derived inputs.
-    const fb = missionFeedback(missionId);
+    const fb = await missionFeedback(missionId);
     const rejected = new Set(fb.filter((f) => f.action === "reject_offer").map((f) => (f.payload as { offerId?: string })?.offerId).filter((x): x is string => !!x));
     const notInterested = fb.some((f) => f.action === "not_interested");
     const blocking = isBlockingQuestion(intent);
@@ -188,10 +189,11 @@ export async function runMission(missionId: string, revision: number, provider: 
       if (rk.fallbackUsed) fallbackUsed.push("ranking");
       ranked = rk.ranked;
       alternatives = rk.ordered;
-      if (!stillCurrent(missionId, revision)) return;
+      if (!(await stillCurrent(missionId, revision))) return;
     }
 
     // 4. Decision table (code).
+    const mergedByAcceptedInsight = await acceptedMerge(missionId);
     const decision: Decision = decide({
       blockingQuestion: blocking,
       intentType: intent.intentType,
@@ -199,7 +201,7 @@ export async function runMission(missionId: string, revision: number, provider: 
       mode: intent.mode,
       priceConcern: intent.priceConcern,
       userNotInterested: notInterested,
-      mergedByAcceptedInsight: acceptedMerge(missionId),
+      mergedByAcceptedInsight,
       // "Any X would do" is an explicit opt-in to alternatives.
       alternativesOptIn: mission.alternativesOptIn || intent.intentType === "flexible_need",
       originalPrice: capture.price == null ? null : huf(capture.price),
@@ -220,7 +222,7 @@ export async function runMission(missionId: string, revision: number, provider: 
     let primaryRef = primary ? ref(primary) : null;
     if (!primaryRef && decision.primaryOfferId) {
       // Consolidation offer may be outside this mission's candidates.
-      const o = loadOffers([decision.primaryOfferId])[0];
+      const o = (await loadOffers([decision.primaryOfferId]))[0];
       if (o) primaryRef = { id: o.id, title: o.title, capabilities: o.capabilities, fit: "verified", tradeoffs: [] };
     }
     const others = [...exact.slice(0, 2), ...alternatives.slice(0, 3)].filter((c) => c.offer.id !== decision.primaryOfferId).map(ref);
@@ -237,7 +239,7 @@ export async function runMission(missionId: string, revision: number, provider: 
       coolOffDays: decision.coolOffUntil ? COOL_OFF_DAYS : null,
     };
     const allowed = new Set([...(primaryRef ? [primaryRef.id] : []), ...others.map((o) => o.id)]);
-    const catalogIds = db.select({ id: schema.offers.id }).from(schema.offers).all().map((o) => o.id);
+    const catalogIds = (await db.select({ id: schema.offers.id }).from(schema.offers)).map((o) => o.id);
     const ex = await runPrompt(explainRecommendationPrompt, explainInput, {
       fallback: () => templateExplanation(explainInput),
       postCheck: (o) => checkExplanation(o, allowed, catalogIds),
@@ -245,7 +247,7 @@ export async function runMission(missionId: string, revision: number, provider: 
     if (ex.fallbackUsed) fallbackUsed.push("explanation");
 
     // 6. Revision guard, then write.
-    if (!stillCurrent(missionId, revision)) {
+    if (!(await stillCurrent(missionId, revision))) {
       logEvent("mission.discard_stale", { missionId, revision });
       return;
     }
@@ -267,8 +269,8 @@ export async function runMission(missionId: string, revision: number, provider: 
     const assumptions = [...new Set([...intent.assumptions, ...ex.output.assumptions])];
     const recId = newId("rec");
     const type: RecommendationType = decision.type;
-    db.transaction((tx) => {
-      tx.insert(schema.recommendations)
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.recommendations)
         .values({
           id: recId,
           missionId,
@@ -284,23 +286,21 @@ export async function runMission(missionId: string, revision: number, provider: 
           fallbackUsed,
           coolOffUntil: decision.coolOffUntil,
           createdAt: nowIso(),
-        })
-        .run();
-      tx.update(schema.missions)
+        });
+      await tx.update(schema.missions)
         .set({
           researchStatus: "ready",
           state: type === "clarify" ? "needs_input" : "active",
           updatedAt: nowIso(),
         })
-        .where(eq(schema.missions.id, missionId))
-        .run();
+        .where(eq(schema.missions.id, missionId));
     });
     logEvent("mission.recommendation", { missionId, revision, type, row: decision.row, fallbackUsed });
     await runAfterRecommendation(missionId, recId);
   } catch (e) {
     logEvent("mission.failed", { missionId, error: (e as Error).message });
-    if (stillCurrent(missionId, revision)) {
-      db.update(schema.missions).set({ researchStatus: "failed", updatedAt: nowIso() }).where(eq(schema.missions.id, missionId)).run();
+    if (await stillCurrent(missionId, revision)) {
+      await db.update(schema.missions).set({ researchStatus: "failed", updatedAt: nowIso() }).where(eq(schema.missions.id, missionId));
     }
   }
 }

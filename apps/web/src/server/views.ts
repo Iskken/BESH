@@ -80,15 +80,15 @@ export function toRecommendationView(r: RecRow): RecommendationView {
   };
 }
 
-export function latestRecommendations(missionIds: string[]): Map<string, RecRow> {
+export async function latestRecommendations(missionIds: string[]): Promise<Map<string, RecRow>> {
   const out = new Map<string, RecRow>();
   if (!missionIds.length) return out;
-  const rows = getDb()
+  const db = await getDb();
+  const rows = await db
     .select()
     .from(schema.recommendations)
     .where(inArray(schema.recommendations.missionId, missionIds))
-    .orderBy(desc(schema.recommendations.createdAt))
-    .all();
+    .orderBy(desc(schema.recommendations.createdAt));
   for (const r of rows) if (!out.has(r.missionId)) out.set(r.missionId, r);
   return out;
 }
@@ -125,8 +125,8 @@ function summary(m: MissionRow, c: CaptureRow, rec: RecRow | undefined, offers: 
   };
 }
 
-function offersById(): Map<string, OfferWithLatestObservation> {
-  return new Map(loadOffers().map((o) => [o.id, o]));
+async function offersById(): Promise<Map<string, OfferWithLatestObservation>> {
+  return new Map((await loadOffers()).map((o) => [o.id, o]));
 }
 
 /**
@@ -177,12 +177,12 @@ export function moneyHeadline(missions: MissionRow[], captures: Map<string, Capt
   };
 }
 
-export function listMissions(state?: string): { missions: MissionSummary[]; headline: MoneyHeadline } {
-  const db = getDb();
-  const all = db.select().from(schema.missions).orderBy(desc(schema.missions.createdAt)).all();
-  const captures = new Map(db.select().from(schema.captures).all().map((c) => [c.id, c]));
-  const recs = latestRecommendations(all.map((m) => m.id));
-  const offers = offersById();
+export async function listMissions(state?: string): Promise<{ missions: MissionSummary[]; headline: MoneyHeadline }> {
+  const db = await getDb();
+  const all = await db.select().from(schema.missions).orderBy(desc(schema.missions.createdAt));
+  const captures = new Map((await db.select().from(schema.captures)).map((c) => [c.id, c]));
+  const recs = await latestRecommendations(all.map((m) => m.id));
+  const offers = await offersById();
   const filtered = state ? all.filter((m) => m.state === state) : all;
   return {
     missions: filtered.map((m) => summary(m, captures.get(m.captureId)!, recs.get(m.id), offers)),
@@ -190,23 +190,23 @@ export function listMissions(state?: string): { missions: MissionSummary[]; head
   };
 }
 
-export function getMissionSummary(id: string): MissionSummary | null {
-  const db = getDb();
-  const m = db.select().from(schema.missions).where(eq(schema.missions.id, id)).get();
+export async function getMissionSummary(id: string): Promise<MissionSummary | null> {
+  const db = await getDb();
+  const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, id)).limit(1);
   if (!m) return null;
-  const c = db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).get()!;
-  return summary(m, c, latestRecommendations([id]).get(id), offersById());
+  const [c] = await db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).limit(1);
+  return summary(m, c, (await latestRecommendations([id])).get(id), await offersById());
 }
 
-export function getMissionDetail(id: string): MissionDetail | null {
-  const db = getDb();
-  const m = db.select().from(schema.missions).where(eq(schema.missions.id, id)).get();
+export async function getMissionDetail(id: string): Promise<MissionDetail | null> {
+  const db = await getDb();
+  const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, id)).limit(1);
   if (!m) return null;
-  const c = db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).get()!;
-  const rec = latestRecommendations([id]).get(id);
-  const offers = offersById();
-  const reqs = db.select().from(schema.requirements).where(eq(schema.requirements.missionId, id)).all();
-  const fb = db.select().from(schema.feedback).where(eq(schema.feedback.missionId, id)).orderBy(desc(schema.feedback.createdAt)).all();
+  const [c] = await db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).limit(1);
+  const rec = (await latestRecommendations([id])).get(id);
+  const offers = await offersById();
+  const reqs = await db.select().from(schema.requirements).where(eq(schema.requirements.missionId, id));
+  const fb = await db.select().from(schema.feedback).where(eq(schema.feedback.missionId, id)).orderBy(desc(schema.feedback.createdAt));
   const rk = ranking(rec);
   const candidates: CandidateView[] = (rk?.candidates ?? [])
     .map((cand) => {

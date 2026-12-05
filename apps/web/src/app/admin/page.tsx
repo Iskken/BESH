@@ -7,8 +7,8 @@ import { ResetButton, SimulatePrice, TelegramToggle } from "@/components/admin-c
 export const dynamic = "force-dynamic";
 
 /** Hidden admin page (architecture §10): simulate price changes, reset the demo, toggle Telegram. */
-export default function AdminPage() {
-  const offers = loadOffers().sort((a, b) => a.id.localeCompare(b.id));
+export default async function AdminPage() {
+  const offers = (await loadOffers()).sort((a, b) => a.id.localeCompare(b.id));
   return (
     <main className="space-y-8">
       <div>
@@ -17,7 +17,7 @@ export default function AdminPage() {
       </div>
       <section className="flex flex-wrap items-center gap-6 border-y border-[var(--line)] py-4">
         <ResetButton />
-        <TelegramToggle configured={telegramConfigured()} enabled={telegramEnabled()} />
+        <TelegramToggle configured={telegramConfigured()} enabled={await telegramEnabled()} />
       </section>
       <section>
         <h2 className="text-[17px] font-semibold">Simulate a price change</h2>

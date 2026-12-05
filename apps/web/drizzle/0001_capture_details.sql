@@ -1,1 +1,0 @@
-ALTER TABLE `captures` ADD `details` text;

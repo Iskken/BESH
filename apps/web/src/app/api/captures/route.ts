@@ -11,7 +11,7 @@ export const OPTIONS = async (req: Request) => preflight(req);
 /** POST /api/captures — respond as soon as the row is written; research runs after the response. */
 export const POST = handle(async (req: Request) => {
   const input = await parseBody(req, CaptureInput);
-  const r = createCapture(input);
+  const r = await createCapture(input);
   if (r.created) after(() => runMission(r.missionId, r.revision));
   return json({ missionId: r.missionId, captureId: r.captureId, warnings: r.warnings }, { status: r.created ? 201 : 200, req });
 });

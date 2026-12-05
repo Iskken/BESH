@@ -18,18 +18,19 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
     "@lurk/shared": "workspace:*",
-    "better-sqlite3": "^12.11.1",
     "drizzle-orm": "^0.45.4",
     "next": "^16.0.0",
     "openai": "^6.49.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@tailwindcss/postcss": "^4.1.0",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "drizzle-kit": "^0.31.4",

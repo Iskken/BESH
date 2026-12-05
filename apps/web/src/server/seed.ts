@@ -38,62 +38,60 @@ export function loadCatalog(): LoadedCatalog {
 }
 
 /** Wipe all tables and load the catalog. Used by `pnpm seed`, `pnpm reset` and /api/admin/reset. */
-export function seedDatabase(): { offers: number; placeholder: boolean; file: string } {
-  const db = getDb();
+export async function seedDatabase(): Promise<{ offers: number; placeholder: boolean; file: string }> {
+  const db = await getDb();
   const { catalog, file, placeholder } = loadCatalog();
-  db.transaction((tx) => {
-    tx.delete(schema.notifications).run();
-    tx.delete(schema.feedback).run();
-    tx.delete(schema.insights).run();
-    tx.delete(schema.recommendations).run();
-    tx.delete(schema.requirements).run();
-    tx.delete(schema.missions).run();
-    tx.delete(schema.captures).run();
-    tx.delete(schema.priceObservations).run();
-    tx.delete(schema.offers).run();
-    let seq = 0;
-    for (const o of catalog.offers) {
-      tx.insert(schema.offers)
-        .values({
-          id: o.id,
-          title: o.title,
-          brand: o.brand ?? null,
-          model: o.model ?? null,
-          gtin: o.gtin ?? null,
-          category: o.category,
-          capabilities: o.capabilities,
-          specs: o.specs ?? {},
-          retailer: o.retailer,
-          url: o.url,
-          condition: o.condition,
-          source: o.source,
-          imageUrl: o.imageUrl ?? null,
-          notes: o.notes ?? null,
-        })
-        .run();
-      tx.insert(schema.priceObservations)
-        .values({
-          id: newId("obs"),
-          offerId: o.id,
-          price: o.price,
-          shipping: o.shipping ?? null,
-          inStock: o.inStock ?? null,
-          observedAt: o.observedAt,
-          source: o.source,
-          seq: seq++,
-        })
-        .run();
-    }
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.notifications);
+    await tx.delete(schema.feedback);
+    await tx.delete(schema.insights);
+    await tx.delete(schema.recommendations);
+    await tx.delete(schema.requirements);
+    await tx.delete(schema.missions);
+    await tx.delete(schema.captures);
+    await tx.delete(schema.priceObservations);
+    await tx.delete(schema.offers);
+    if (!catalog.offers.length) return;
+    await tx.insert(schema.offers).values(
+      catalog.offers.map((o) => ({
+        id: o.id,
+        title: o.title,
+        brand: o.brand ?? null,
+        model: o.model ?? null,
+        gtin: o.gtin ?? null,
+        category: o.category,
+        capabilities: o.capabilities,
+        specs: o.specs ?? {},
+        retailer: o.retailer,
+        url: o.url,
+        condition: o.condition,
+        source: o.source,
+        imageUrl: o.imageUrl ?? null,
+        notes: o.notes ?? null,
+      })),
+    );
+    await tx.insert(schema.priceObservations).values(
+      catalog.offers.map((o, seq) => ({
+        id: newId("obs"),
+        offerId: o.id,
+        price: o.price,
+        shipping: o.shipping ?? null,
+        inStock: o.inStock ?? null,
+        observedAt: o.observedAt,
+        source: o.source,
+        seq,
+      })),
+    );
   });
   return { offers: catalog.offers.length, placeholder, file };
 }
 
 /** Seed automatically the first time the app opens an empty database. */
-export function ensureSeeded(): void {
+export async function ensureSeeded(): Promise<void> {
   const g = globalThis as unknown as { __lurkSeeded?: boolean };
   if (g.__lurkSeeded) return;
-  const db = getDb();
-  const any = db.select({ id: schema.offers.id }).from(schema.offers).limit(1).all();
-  if (any.length === 0) seedDatabase();
+  const db = await getDb();
+  const any = await db.select({ id: schema.offers.id }).from(schema.offers).limit(1);
+  if (any.length === 0) await seedDatabase();
   g.__lurkSeeded = true;
 }

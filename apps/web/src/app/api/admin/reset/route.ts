@@ -5,4 +5,4 @@ export const runtime = "nodejs";
 export const OPTIONS = async (req: Request) => preflight(req);
 
 /** Demo reset: wipes missions, insights, notifications and re-seeds offers. */
-export const POST = handle(async (req: Request) => json(seedDatabase(), { req }));
+export const POST = handle(async (req: Request) => json(await seedDatabase(), { req }));

@@ -21,8 +21,8 @@ export const viewport: Viewport = {
 
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const placeholder = catalogHasPlaceholders();
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const placeholder = await catalogHasPlaceholders();
   const llm = chooseProvider();
   return (
     <html lang="en">

@@ -11,19 +11,19 @@ import { DEMO_PRODUCT, SPEC_COMMENTS } from "../demo";
 import { resetDbForTests } from "../db";
 import type { LlmAdapter } from "./types";
 
-beforeEach(() => {
-  resetDbForTests();
+beforeEach(async () => {
+  await resetDbForTests();
   setLlm(fakeAdapter());
 });
 
 describe("provider choice", () => {
-  it("defaults to fake without keys", () => {
+  it("defaults to fake without keys", async () => {
     expect(chooseProvider({}).provider).toBe("fake");
   });
-  it("falls back to fake when the requested provider has no key", () => {
+  it("falls back to fake when the requested provider has no key", async () => {
     expect(chooseProvider({ LLM_PROVIDER: "anthropic" }).provider).toBe("fake");
   });
-  it("picks the provider whose key is set", () => {
+  it("picks the provider whose key is set", async () => {
     expect(chooseProvider({ OPENAI_API_KEY: "x" }).provider).toBe("openai");
     expect(chooseProvider({ LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "x" }).provider).toBe("anthropic");
     expect(chooseProvider({ LLM_PROVIDER: "fake", ANTHROPIC_API_KEY: "x" }).provider).toBe("fake");
@@ -31,7 +31,7 @@ describe("provider choice", () => {
 });
 
 describe("json schema", () => {
-  it("makes OpenAI strict schemas (all required, no extra props)", () => {
+  it("makes OpenAI strict schemas (all required, no extra props)", async () => {
     const js = toOpenAiStrictSchema(Intent) as { required: string[]; additionalProperties: boolean };
     expect(js.additionalProperties).toBe(false);
     expect(js.required).toContain("clarifyingQuestion");

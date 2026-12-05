@@ -158,7 +158,7 @@ function Offers({ title, note, children }: { title: string; note?: string; child
 
 export default async function MissionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const d = getMissionDetail(id);
+  const d = await getMissionDetail(id);
   if (!d) notFound();
   const m = d.mission;
   const rec = d.recommendation;

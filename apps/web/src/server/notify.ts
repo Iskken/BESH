@@ -19,8 +19,8 @@ export function telegramConfigured(): boolean {
   return !!process.env.TELEGRAM_BOT_TOKEN?.trim() && !!process.env.TELEGRAM_CHAT_ID?.trim();
 }
 
-export function telegramEnabled(): boolean {
-  return telegramConfigured() && getSetting("telegram_enabled") !== "off";
+export async function telegramEnabled(): Promise<boolean> {
+  return telegramConfigured() && (await getSetting("telegram_enabled")) !== "off";
 }
 
 async function sendTelegram(text: string): Promise<boolean> {
@@ -41,44 +41,45 @@ async function sendTelegram(text: string): Promise<boolean> {
  * Returns false when deduped or the mission is paused/done.
  */
 export async function createNotification(n: { missionId: string; type: string; offerId: string | null; price: number | null; title: string; body: string }): Promise<boolean> {
-  const db = getDb();
-  const mission = db.select().from(schema.missions).where(eq(schema.missions.id, n.missionId)).get();
+  const db = await getDb();
+  const [mission] = await db.select().from(schema.missions).where(eq(schema.missions.id, n.missionId)).limit(1);
   if (!mission || mission.state === "paused" || mission.state === "done") return false;
   const key = dedupeKey(n.missionId, n.type, n.offerId, n.price);
-  const inserted = db
+  const inserted = await db
     .insert(schema.notifications)
     .values({ id: newId("ntf"), missionId: n.missionId, dedupeKey: key, channel: "in_app", title: n.title, body: n.body, state: "sent", offerId: n.offerId, price: n.price, createdAt: nowIso(), sentAt: nowIso() })
     .onConflictDoNothing()
-    .run();
-  if (inserted.changes === 0) return false;
+    .returning({ id: schema.notifications.id });
+  if (inserted.length === 0) return false;
   logEvent("notification.created", { missionId: n.missionId, type: n.type });
-  if (telegramEnabled()) {
+  if (await telegramEnabled()) {
     const id = newId("ntf");
-    db.insert(schema.notifications)
+    await db
+      .insert(schema.notifications)
       .values({ id, missionId: n.missionId, dedupeKey: `${key}:telegram`, channel: "telegram", title: n.title, body: n.body, state: "queued", offerId: n.offerId, price: n.price, createdAt: nowIso() })
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing();
     const ok = await sendTelegram(`${n.title}\n\n${n.body}\n\nhttp://localhost:3000/missions/${n.missionId}`);
-    db.update(schema.notifications).set({ state: ok ? "sent" : "failed", sentAt: ok ? nowIso() : null }).where(eq(schema.notifications.id, id)).run();
+    await db.update(schema.notifications).set({ state: ok ? "sent" : "failed", sentAt: ok ? nowIso() : null }).where(eq(schema.notifications.id, id));
   }
   return true;
 }
 
-function missionContext(missionId: string) {
-  const db = getDb();
-  const m = db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).get();
-  const c = m && db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).get();
-  return m && c ? { m, c } : null;
+async function missionContext(missionId: string) {
+  const db = await getDb();
+  const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
+  if (!m) return null;
+  const [c] = await db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).limit(1);
+  return c ? { m, c } : null;
 }
 
 const reasonOf = (comment: string | null) => (comment ? ` because “${comment.split("\n")[0].slice(0, 120)}”` : "");
 
 /** After a recommendation is written: notify on a new substitute/consolidate, or on entering needs_input. */
 export async function notifyForRecommendation(missionId: string, recommendationId: string): Promise<void> {
-  const db = getDb();
-  const ctx = missionContext(missionId);
+  const db = await getDb();
+  const ctx = await missionContext(missionId);
   if (!ctx) return;
-  const rec = db.select().from(schema.recommendations).where(eq(schema.recommendations.id, recommendationId)).get();
+  const [rec] = await db.select().from(schema.recommendations).where(eq(schema.recommendations.id, recommendationId)).limit(1);
   if (!rec) return;
   const saved = ctx.c.price == null ? "an unknown price" : format(huf(ctx.c.price));
 
@@ -88,7 +89,7 @@ export async function notifyForRecommendation(missionId: string, recommendationI
     return;
   }
   if ((rec.type === "substitute" || rec.type === "consolidate") && rec.primaryOfferId) {
-    const o = loadOffers([rec.primaryOfferId])[0];
+    const o = (await loadOffers([rec.primaryOfferId]))[0];
     if (!o) return;
     const sim = o.observationSource === "simulated" ? " (simulated price change)" : "";
     const ph = o.source === "placeholder" ? "[PLACEHOLDER DATA] " : "";
@@ -108,39 +109,41 @@ export async function notifyForRecommendation(missionId: string, recommendationI
 }
 
 /** Cheapest suitable exact match with a complete total, from the mission's latest recommendation. */
-export function cheapestExact(missionId: string): { offerId: string; amount: number } | null {
-  const rec = getDb().select().from(schema.recommendations).where(eq(schema.recommendations.missionId, missionId)).orderBy(desc(schema.recommendations.createdAt)).get();
+export async function cheapestExact(missionId: string): Promise<{ offerId: string; amount: number } | null> {
+  const db = await getDb();
+  const [rec] = await db.select().from(schema.recommendations).where(eq(schema.recommendations.missionId, missionId)).orderBy(desc(schema.recommendations.createdAt)).limit(1);
   const rk = rec?.ranking as unknown as RankingRecord | undefined;
   const ids = (rk?.candidates ?? []).filter((c) => c.exact && c.fit !== "unsuitable").map((c) => c.offerId);
-  const offers = loadOffers(ids).filter((o) => isComplete(o.total) && o.inStock !== false);
+  const offers = (await loadOffers(ids)).filter((o) => isComplete(o.total) && o.inStock !== false);
   offers.sort((a, b) => a.total.known.amount - b.total.known.amount);
   return offers[0] ? { offerId: offers[0].id, amount: offers[0].total.known.amount } : null;
 }
 
 /** Baseline for the price-drop rule: last notified price for this mission, else the current cheapest exact total, else the saved price. */
-export function priceDropBaseline(missionId: string): number | null {
-  const last = getDb()
-    .select()
-    .from(schema.notifications)
-    .where(and(eq(schema.notifications.missionId, missionId), eq(schema.notifications.channel, "in_app")))
-    .orderBy(desc(schema.notifications.createdAt))
-    .all()
-    .find((n) => n.dedupeKey.includes(":price_drop:") && n.price != null);
+export async function priceDropBaseline(missionId: string): Promise<number | null> {
+  const db = await getDb();
+  const last = (
+    await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.missionId, missionId), eq(schema.notifications.channel, "in_app")))
+      .orderBy(desc(schema.notifications.createdAt))
+  ).find((n) => n.dedupeKey.includes(":price_drop:") && n.price != null);
   if (last?.price != null) return last.price;
-  const cur = cheapestExact(missionId);
+  const cur = await cheapestExact(missionId);
   if (cur) return cur.amount;
-  return missionContext(missionId)?.c.price ?? null;
+  return (await missionContext(missionId))?.c.price ?? null;
 }
 
 /** Price-drop rule: an exact match is now ≥10% cheaper than the baseline captured before the change. */
 export async function notifyPriceDrop(missionId: string, baseline: number | null): Promise<boolean> {
   if (baseline == null || baseline <= 0) return false;
-  const now = cheapestExact(missionId);
+  const now = await cheapestExact(missionId);
   if (!now) return false;
   if ((baseline - now.amount) * 100 < PRICE_DROP_MIN_PERCENT * baseline) return false;
-  const ctx = missionContext(missionId);
+  const ctx = await missionContext(missionId);
   if (!ctx) return false;
-  const o = loadOffers([now.offerId])[0];
+  const o = (await loadOffers([now.offerId]))[0];
   const sim = o?.observationSource === "simulated" ? " This price change is simulated." : "";
   return createNotification({
     missionId,
@@ -152,11 +155,7 @@ export async function notifyPriceDrop(missionId: string, baseline: number | null
   });
 }
 
-export function listNotifications(): NotificationView[] {
-  return getDb()
-    .select()
-    .from(schema.notifications)
-    .orderBy(desc(schema.notifications.createdAt))
-    .all()
-    .map((n) => ({ id: n.id, missionId: n.missionId, channel: n.channel, title: n.title, body: n.body, state: n.state, createdAt: n.createdAt }));
+export async function listNotifications(): Promise<NotificationView[]> {
+  const db = await getDb();
+  return (await db.select().from(schema.notifications).orderBy(desc(schema.notifications.createdAt))).map((n) => ({ id: n.id, missionId: n.missionId, channel: n.channel, title: n.title, body: n.body, state: n.state, createdAt: n.createdAt }));
 }

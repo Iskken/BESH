@@ -8,7 +8,7 @@ export const OPTIONS = async (req: Request) => preflight(req);
 
 export const POST = handle(async (req: Request) => {
   const { offerId, newPrice } = await parseBody(req, SimulatePriceInput);
-  const r = simulatePrice(offerId, newPrice);
+  const r = await simulatePrice(offerId, newPrice);
   after(() => rerunAfterPriceChange(r.affected));
   return json({ observation: r.observation, affectedMissions: r.affected.map((a) => a.missionId) }, { req });
 });

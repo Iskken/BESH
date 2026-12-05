@@ -13,8 +13,8 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /** Cross-mission insights (architecture §10). Only verified insights are shown. */
-export function InsightsPanel() {
-  const insights = listInsights({ includeAccepted: true });
+export async function InsightsPanel() {
+  const insights = await listInsights({ includeAccepted: true });
   if (insights.length === 0) return null;
   return (
     <div>

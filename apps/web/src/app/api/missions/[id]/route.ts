@@ -13,14 +13,14 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const GET = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
-  const d = getMissionDetail(id);
+  const d = await getMissionDetail(id);
   if (!d) throw new HttpError(404, "not_found", "Mission not found");
   return json(d, { req });
 });
 
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
-  const r = patchMission(id, await parseBody(req, MissionPatch));
+  const r = await patchMission(id, await parseBody(req, MissionPatch));
   if (r.rerun != null) after(() => runMission(id, r.rerun!));
-  return json({ mission: getMissionSummary(id) }, { req });
+  return json({ mission: await getMissionSummary(id) }, { req });
 });

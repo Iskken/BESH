@@ -12,7 +12,7 @@ import type { LlmAdapter } from "../llm/types";
 
 let n = 0;
 async function save(title: string, brand: string, model: string, price: number | null, comment: string) {
-  const r = createCapture({ url: `https://example.invalid/cap-${n}`, title, brand, model, price, currency: "HUF", comment, extraction: {}, idempotencyKey: `xm-key-${n++}` });
+  const r = await createCapture({ url: `https://example.invalid/cap-${n}`, title, brand, model, price, currency: "HUF", comment, extraction: {}, idempotencyKey: `xm-key-${n++}` });
   await runMission(r.missionId, r.revision);
   return r.missionId;
 }
@@ -24,27 +24,27 @@ async function demoTrio() {
   return [a, b, c];
 }
 
-beforeEach(() => {
-  resetDbForTests();
-  seedDatabase();
+beforeEach(async () => {
+  await resetDbForTests();
+  await seedDatabase();
   setLlm(fakeAdapter());
 });
 
 describe("consolidation money labels", () => {
   const bundle = { known: huf(32990), missing: [] };
   const prices = [{ title: "a", price: 19990 }, { title: "b", price: 12990 }, { title: "c", price: 24990 }];
-  it("unanswered → alternative cost difference, never savings", () => {
+  it("unanswered → alternative cost difference, never savings", async () => {
     const m = consolidationMoney(null, prices, bundle);
     expect(m.label).toBe("Alternative cost difference");
     expect(m.difference).toEqual(huf(24980));
   });
-  it("yes → potential saving", () => {
+  it("yes → potential saving", async () => {
     expect(consolidationMoney("yes", prices, bundle).label).toBe("Potential saving");
   });
-  it("no → alternative cost difference", () => {
+  it("no → alternative cost difference", async () => {
     expect(consolidationMoney("no", prices, bundle).label).toBe("Alternative cost difference");
   });
-  it("incomplete totals → no difference, list what's missing", () => {
+  it("incomplete totals → no difference, list what's missing", async () => {
     const m = consolidationMoney("yes", [{ title: "a", price: null }, { title: "b", price: 100 }], { known: huf(50), missing: ["shipping"] });
     expect(m.difference).toBeNull();
     expect(m.missing).toEqual(["price of a", "bundle shipping"]);
@@ -55,7 +55,7 @@ describe("consolidation money labels", () => {
 describe("cross-mission analysis", () => {
   it("wardrobe screwdriver + tool set + drill → one verified overlap via the bundle", async () => {
     const ids = await demoTrio();
-    const ins = listInsights();
+    const ins = await listInsights();
     const overlap = ins.find((i) => i.type === "overlap")!;
     expect(overlap).toBeTruthy();
     expect(overlap.verified).toBe(true);
@@ -66,12 +66,12 @@ describe("cross-mission analysis", () => {
 
   it("answering the question changes the label; accepting merges into consolidate, counted once", async () => {
     await demoTrio();
-    const overlap = listInsights().find((i) => i.type === "overlap")!;
-    expect(insightFeedback(overlap.id, { action: "answer", answer: "yes" }).insight.money?.label).toBe("Potential saving");
-    const r = insightFeedback(overlap.id, { action: "accept" });
+    const overlap = (await listInsights()).find((i) => i.type === "overlap")!;
+    expect((await insightFeedback(overlap.id, { action: "answer", answer: "yes" })).insight.money?.label).toBe("Potential saving");
+    const r = await insightFeedback(overlap.id, { action: "accept" });
     for (const x of r.rerun) await runMission(x.missionId, x.revision);
-    for (const id of overlap.missionIds) expect(getMissionDetail(id)!.recommendation?.type).toBe("consolidate");
-    const h = listMissions().headline;
+    for (const id of overlap.missionIds) expect((await getMissionDetail(id))!.recommendation?.type).toBe("consolidate");
+    const h = (await listMissions()).headline;
     expect(h.recommended.known).toEqual(huf(32990)); // bundle once, not three times
     expect(h.recommendedMissionCount).toBe(3);
   });
@@ -90,9 +90,9 @@ describe("cross-mission analysis", () => {
     };
     setLlm(liar);
     await runCrossMission();
-    const row = getDb().select().from(schema.insights).all().find((i) => i.offerId === "ph_021");
+    const row = (await (await getDb()).select().from(schema.insights)).find((i) => i.offerId === "ph_021");
     expect(row?.verified).toBe(false);
-    expect(listInsights().some((i) => i.offer?.id === "ph_021")).toBe(false);
+    expect((await listInsights()).some((i) => i.offer?.id === "ph_021")).toBe(false);
   });
 
   it("drops insights citing unknown missions or offers", async () => {
@@ -106,16 +106,16 @@ describe("cross-mission analysis", () => {
           ? args.schema.parse({ insights: [{ type: "overlap", missionIds: ["mis_nope", "mis_nope2"], offerId: "ph_020", rationale: "r", assumption: "a", confirmQuestion: null }] })
           : base.generateStructured(args),
     });
-    getDb().delete(schema.insights).run();
+    await (await getDb()).delete(schema.insights);
     await runCrossMission();
-    expect(getDb().select().from(schema.insights).all()).toHaveLength(0);
+    expect((await (await getDb()).select().from(schema.insights))).toHaveLength(0);
   });
 
   it("dismissed insights are not re-proposed", async () => {
     await demoTrio();
-    const overlap = listInsights().find((i) => i.type === "overlap")!;
-    insightFeedback(overlap.id, { action: "dismiss" });
+    const overlap = (await listInsights()).find((i) => i.type === "overlap")!;
+    await insightFeedback(overlap.id, { action: "dismiss" });
     await runCrossMission();
-    expect(listInsights().filter((i) => i.type === "overlap")).toHaveLength(0);
+    expect((await listInsights()).filter((i) => i.type === "overlap")).toHaveLength(0);
   });
 });

@@ -9,15 +9,15 @@ import { newId, nowIso } from "./ids";
 
 type InsightRow = typeof schema.insights.$inferSelect;
 
-function toView(i: InsightRow): InsightView {
-  const db = getDb();
-  const missions = db.select().from(schema.missions).all();
-  const captures = new Map(db.select().from(schema.captures).all().map((c) => [c.id, c]));
+async function toView(i: InsightRow): Promise<InsightView> {
+  const db = await getDb();
+  const missions = await db.select().from(schema.missions);
+  const captures = new Map((await db.select().from(schema.captures)).map((c) => [c.id, c]));
   const caps = i.missionIds.map((id) => {
     const m = missions.find((x) => x.id === id);
     return m ? captures.get(m.captureId) : undefined;
   });
-  const offer = i.offerId ? loadOffers([i.offerId])[0] ?? null : null;
+  const offer = i.offerId ? (await loadOffers([i.offerId]))[0] ?? null : null;
   const consolidation = (i.type === "overlap" || i.type === "duplicate") && offer;
   return {
     id: i.id,
@@ -37,51 +37,52 @@ function toView(i: InsightRow): InsightView {
 }
 
 /** GET /api/insights — verified and open only (plus accepted, so the plan stays visible). */
-export function listInsights(opts: { includeAccepted?: boolean } = {}): InsightView[] {
-  const rows = getDb().select().from(schema.insights).orderBy(desc(schema.insights.createdAt)).all();
-  const active = new Set(getDb().select().from(schema.missions).all().filter((m) => m.state !== "done").map((m) => m.id));
-  return rows
+export async function listInsights(opts: { includeAccepted?: boolean } = {}): Promise<InsightView[]> {
+  const db = await getDb();
+  const rows = await db.select().from(schema.insights).orderBy(desc(schema.insights.createdAt));
+  const active = new Set((await db.select().from(schema.missions)).filter((m) => m.state !== "done").map((m) => m.id));
+  const shown = rows
     .filter((i) => i.verified && (i.status === "open" || (opts.includeAccepted && i.status === "accepted")))
-    .filter((i) => i.missionIds.filter((id) => active.has(id)).length >= 2)
-    .map(toView);
+    .filter((i) => i.missionIds.filter((id) => active.has(id)).length >= 2);
+  return Promise.all(shown.map(toView));
 }
 
 /**
  * POST /api/insights/:id/feedback. Accepting a verified overlap merges the missions (decision row 4):
  * they're re-run and get a `consolidate` recommendation. Returns missions to re-run.
  */
-export function insightFeedback(id: string, f: InsightFeedbackInput): { insight: InsightView; rerun: { missionId: string; revision: number }[] } {
-  const db = getDb();
-  const i = db.select().from(schema.insights).where(eq(schema.insights.id, id)).get();
+export async function insightFeedback(id: string, f: InsightFeedbackInput): Promise<{ insight: InsightView; rerun: { missionId: string; revision: number }[] }> {
+  const db = await getDb();
+  const [i] = await db.select().from(schema.insights).where(eq(schema.insights.id, id)).limit(1);
   if (!i) throw new HttpError(404, "not_found", "Insight not found");
   const rerun: { missionId: string; revision: number }[] = [];
-  const record = (action: string, payload: object) => {
+  const record = async (action: string, payload: object) => {
     for (const missionId of i.missionIds) {
-      db.insert(schema.feedback).values({ id: newId("fb"), missionId, insightId: id, action: `insight_${action}`, payload, createdAt: nowIso() }).run();
+      await db.insert(schema.feedback).values({ id: newId("fb"), missionId, insightId: id, action: `insight_${action}`, payload, createdAt: nowIso() });
     }
   };
   if (f.action === "answer") {
     if (!f.answer) throw new HttpError(400, "answer_required", "answer must be yes or no");
-    db.update(schema.insights).set({ answer: f.answer }).where(eq(schema.insights.id, id)).run();
-    record("answer", { answer: f.answer });
+    await db.update(schema.insights).set({ answer: f.answer }).where(eq(schema.insights.id, id));
+    await record("answer", { answer: f.answer });
   } else if (f.action === "dismiss") {
-    db.update(schema.insights).set({ status: "dismissed" }).where(eq(schema.insights.id, id)).run();
-    record("dismiss", {});
+    await db.update(schema.insights).set({ status: "dismissed" }).where(eq(schema.insights.id, id));
+    await record("dismiss", {});
   } else {
     if (!i.verified) throw new HttpError(409, "unverified", "Only verified insights can be accepted");
     if (i.status !== "open") throw new HttpError(409, "not_open", "Insight is not open");
-    db.update(schema.insights).set({ status: "accepted" }).where(eq(schema.insights.id, id)).run();
-    record("accept", {});
+    await db.update(schema.insights).set({ status: "accepted" }).where(eq(schema.insights.id, id));
+    await record("accept", {});
     if (i.offerId && (i.type === "overlap" || i.type === "duplicate")) {
       for (const missionId of i.missionIds) {
-        const m = db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).get();
+        const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
         if (!m || m.state === "paused" || m.state === "done") continue;
         const revision = m.revision + 1;
-        db.update(schema.missions).set({ revision, researchStatus: "researching", state: m.state === "needs_input" ? "active" : m.state, updatedAt: nowIso() }).where(eq(schema.missions.id, missionId)).run();
+        await db.update(schema.missions).set({ revision, researchStatus: "researching", state: m.state === "needs_input" ? "active" : m.state, updatedAt: nowIso() }).where(eq(schema.missions.id, missionId));
         rerun.push({ missionId, revision });
       }
     }
   }
-  const updated = db.select().from(schema.insights).where(eq(schema.insights.id, id)).get()!;
-  return { insight: toView(updated), rerun };
+  const [updated] = await db.select().from(schema.insights).where(eq(schema.insights.id, id)).limit(1);
+  return { insight: await toView(updated), rerun };
 }

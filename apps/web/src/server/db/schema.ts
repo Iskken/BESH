@@ -1,9 +1,9 @@
-import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import { pgTable, text, integer, doublePrecision, boolean, jsonb, index } from "drizzle-orm/pg-core";
 import type { ProductDetails } from "@lurk/shared";
 
 /** Tables per architecture §4.2. Extra columns are marked "(added)". */
 
-export const captures = sqliteTable("captures", {
+export const captures = pgTable("captures", {
   id: text("id").primaryKey(),
   url: text("url").notNull(),
   canonicalUrl: text("canonical_url").notNull(),
@@ -16,13 +16,13 @@ export const captures = sqliteTable("captures", {
   currency: text("currency"),
   rawComment: text("raw_comment"),
   /** ProductDetails read from the page (added). Untrusted retailer text: display only, never sent to the LLM. */
-  details: text("details", { mode: "json" }).$type<ProductDetails>(),
-  extraction: text("extraction", { mode: "json" }).$type<Record<string, string>>().notNull(),
+  details: jsonb("details").$type<ProductDetails>(),
+  extraction: jsonb("extraction").$type<Record<string, string>>().notNull(),
   idempotencyKey: text("idempotency_key").notNull().unique(),
   createdAt: text("created_at").notNull(),
 });
 
-export const missions = sqliteTable("missions", {
+export const missions = pgTable("missions", {
   id: text("id").primaryKey(),
   captureId: text("capture_id")
     .notNull()
@@ -30,19 +30,19 @@ export const missions = sqliteTable("missions", {
   state: text("state", { enum: ["active", "needs_input", "paused", "done"] }).notNull(),
   researchStatus: text("research_status", { enum: ["idle", "researching", "ready", "failed"] }).notNull(),
   revision: integer("revision").notNull().default(1),
-  intent: text("intent", { mode: "json" }),
+  intent: jsonb("intent"),
   /** Revision the stored intent was interpreted for (added). */
   intentRevision: integer("intent_revision"),
   priority: integer("priority"),
   resolution: text("resolution", { enum: ["bought", "skipped", "merged", "not_needed"] }),
   paidAmount: integer("paid_amount"),
   /** User opted into seeing alternatives / substitutes (added, decision table row 5). */
-  alternativesOptIn: integer("alternatives_opt_in", { mode: "boolean" }).notNull().default(false),
+  alternativesOptIn: boolean("alternatives_opt_in").notNull().default(false),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
 
-export const requirements = sqliteTable(
+export const requirements = pgTable(
   "requirements",
   {
     id: text("id").primaryKey(),
@@ -51,22 +51,22 @@ export const requirements = sqliteTable(
       .references(() => missions.id),
     key: text("key").notNull(),
     value: text("value").notNull(),
-    hard: integer("hard", { mode: "boolean" }).notNull(),
+    hard: boolean("hard").notNull(),
     source: text("source", { enum: ["stated", "inferred", "user_corrected"] }).notNull(),
-    confidence: real("confidence").notNull(),
+    confidence: doublePrecision("confidence").notNull(),
   },
   (t) => [index("requirements_mission_idx").on(t.missionId)],
 );
 
-export const offers = sqliteTable("offers", {
+export const offers = pgTable("offers", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
   brand: text("brand"),
   model: text("model"),
   gtin: text("gtin"),
   category: text("category").notNull(),
-  capabilities: text("capabilities", { mode: "json" }).$type<string[]>().notNull(),
-  specs: text("specs", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+  capabilities: jsonb("capabilities").$type<string[]>().notNull(),
+  specs: jsonb("specs").$type<Record<string, unknown>>().notNull(),
   retailer: text("retailer").notNull(),
   url: text("url").notNull(),
   condition: text("condition").notNull(),
@@ -76,7 +76,7 @@ export const offers = sqliteTable("offers", {
   notes: text("notes"),
 });
 
-export const priceObservations = sqliteTable(
+export const priceObservations = pgTable(
   "price_observations",
   {
     id: text("id").primaryKey(),
@@ -85,7 +85,7 @@ export const priceObservations = sqliteTable(
       .references(() => offers.id),
     price: integer("price").notNull(),
     shipping: integer("shipping"),
-    inStock: integer("in_stock", { mode: "boolean" }),
+    inStock: boolean("in_stock"),
     observedAt: text("observed_at").notNull(),
     source: text("source", { enum: ["manual_snapshot", "simulated", "placeholder"] }).notNull(),
     /** (added) insertion order tiebreaker for "latest". */
@@ -94,7 +94,7 @@ export const priceObservations = sqliteTable(
   (t) => [index("obs_offer_idx").on(t.offerId)],
 );
 
-export const recommendations = sqliteTable(
+export const recommendations = pgTable(
   "recommendations",
   {
     id: text("id").primaryKey(),
@@ -104,48 +104,48 @@ export const recommendations = sqliteTable(
     missionRevision: integer("mission_revision").notNull(),
     type: text("type", { enum: ["buy", "substitute", "wait", "consolidate", "skip", "clarify"] }).notNull(),
     primaryOfferId: text("primary_offer_id"),
-    exactOfferIds: text("exact_offer_ids", { mode: "json" }).$type<string[]>().notNull(),
-    alternativeOfferIds: text("alternative_offer_ids", { mode: "json" }).$type<string[]>().notNull(),
+    exactOfferIds: jsonb("exact_offer_ids").$type<string[]>().notNull(),
+    alternativeOfferIds: jsonb("alternative_offer_ids").$type<string[]>().notNull(),
     /** (added) short headline from the explanation step. */
     headline: text("headline").notNull().default(""),
     rationale: text("rationale").notNull(),
-    assumptions: text("assumptions", { mode: "json" }).$type<string[]>().notNull(),
+    assumptions: jsonb("assumptions").$type<string[]>().notNull(),
     /** (added) per-offer ranking output: softFit, trade-offs, unknowns, fit. */
-    ranking: text("ranking", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    ranking: jsonb("ranking").$type<Record<string, unknown>>().notNull(),
     /** (added) which LLM fallbacks were used, for the "fallback used" UI state. */
-    fallbackUsed: text("fallback_used", { mode: "json" }).$type<string[]>().notNull(),
+    fallbackUsed: jsonb("fallback_used").$type<string[]>().notNull(),
     coolOffUntil: text("cool_off_until"),
     createdAt: text("created_at").notNull(),
   },
   (t) => [index("rec_mission_idx").on(t.missionId)],
 );
 
-export const insights = sqliteTable("insights", {
+export const insights = pgTable("insights", {
   id: text("id").primaryKey(),
   type: text("type", { enum: ["overlap", "duplicate", "priority", "conflict", "shipping_combo"] }).notNull(),
-  missionIds: text("mission_ids", { mode: "json" }).$type<string[]>().notNull(),
+  missionIds: jsonb("mission_ids").$type<string[]>().notNull(),
   offerId: text("offer_id"),
   rationale: text("rationale").notNull(),
   assumption: text("assumption").notNull(),
   confirmQuestion: text("confirm_question"),
-  verified: integer("verified", { mode: "boolean" }).notNull(),
+  verified: boolean("verified").notNull(),
   status: text("status", { enum: ["open", "accepted", "dismissed"] }).notNull(),
   /** (added) the user's answer to the confirm question. */
   answer: text("answer", { enum: ["yes", "no"] }),
   createdAt: text("created_at").notNull(),
 });
 
-export const feedback = sqliteTable("feedback", {
+export const feedback = pgTable("feedback", {
   id: text("id").primaryKey(),
   missionId: text("mission_id"),
   recommendationId: text("recommendation_id"),
   insightId: text("insight_id"),
   action: text("action").notNull(),
-  payload: text("payload", { mode: "json" }),
+  payload: jsonb("payload"),
   createdAt: text("created_at").notNull(),
 });
 
-export const notifications = sqliteTable("notifications", {
+export const notifications = pgTable("notifications", {
   id: text("id").primaryKey(),
   missionId: text("mission_id").notNull(),
   dedupeKey: text("dedupe_key").notNull().unique(),
@@ -161,17 +161,17 @@ export const notifications = sqliteTable("notifications", {
 });
 
 /** (added) LLM response cache, architecture §7.3. */
-export const llmCache = sqliteTable("llm_cache", {
+export const llmCache = pgTable("llm_cache", {
   key: text("key").primaryKey(),
   promptName: text("prompt_name").notNull(),
   promptVersion: text("prompt_version").notNull(),
   model: text("model").notNull(),
-  response: text("response", { mode: "json" }).notNull(),
+  response: jsonb("response").notNull(),
   createdAt: text("created_at").notNull(),
 });
 
 /** (added) key/value settings, e.g. the admin Telegram toggle. */
-export const settings = sqliteTable("settings", {
+export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });

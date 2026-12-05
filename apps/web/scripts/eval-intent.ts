@@ -43,7 +43,7 @@ async function main() {
     if (intent.unknowns.length) console.log(`  unknowns: ${intent.unknowns.join("; ")}`);
     console.log("");
   }
-  closeDb();
+  await closeDb();
 }
 
 main().catch((e) => {

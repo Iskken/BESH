@@ -12,21 +12,23 @@ import { newId, nowIso } from "./ids";
  * the latest one) and returns the active missions that reference the offer, with their price-drop
  * baselines taken BEFORE the change.
  */
-export function simulatePrice(offerId: string, newPrice: number) {
-  const db = getDb();
-  const offer = db.select().from(schema.offers).where(eq(schema.offers.id, offerId)).get();
+export async function simulatePrice(offerId: string, newPrice: number) {
+  const db = await getDb();
+  const [offer] = await db.select().from(schema.offers).where(eq(schema.offers.id, offerId)).limit(1);
   if (!offer) throw new HttpError(404, "not_found", "Offer not found");
-  const latest = db.select().from(schema.priceObservations).where(eq(schema.priceObservations.offerId, offerId)).orderBy(desc(schema.priceObservations.seq)).get();
-  const maxSeq = db.select().from(schema.priceObservations).orderBy(desc(schema.priceObservations.seq)).get()?.seq ?? 0;
+  const [latest] = await db.select().from(schema.priceObservations).where(eq(schema.priceObservations.offerId, offerId)).orderBy(desc(schema.priceObservations.seq)).limit(1);
+  const [top] = await db.select().from(schema.priceObservations).orderBy(desc(schema.priceObservations.seq)).limit(1);
+  const maxSeq = top?.seq ?? 0;
 
-  const missions = db.select().from(schema.missions).all().filter((m) => m.state === "active" || m.state === "needs_input");
-  const recs = latestRecommendations(missions.map((m) => m.id));
-  const affected = missions
-    .filter((m) => {
-      const rk = recs.get(m.id)?.ranking as unknown as RankingRecord | undefined;
-      return rk?.candidates.some((c) => c.offerId === offerId) || recs.get(m.id)?.primaryOfferId === offerId;
-    })
-    .map((m) => ({ missionId: m.id, revision: m.revision, baseline: priceDropBaseline(m.id) }));
+  const missions = (await db.select().from(schema.missions)).filter((m) => m.state === "active" || m.state === "needs_input");
+  const recs = await latestRecommendations(missions.map((m) => m.id));
+  const affected = [];
+  for (const m of missions) {
+    const rk = recs.get(m.id)?.ranking as unknown as RankingRecord | undefined;
+    if (rk?.candidates.some((c) => c.offerId === offerId) || recs.get(m.id)?.primaryOfferId === offerId) {
+      affected.push({ missionId: m.id, revision: m.revision, baseline: await priceDropBaseline(m.id) });
+    }
+  }
 
   const observation = {
     id: newId("obs"),
@@ -38,7 +40,7 @@ export function simulatePrice(offerId: string, newPrice: number) {
     source: "simulated" as const,
     seq: maxSeq + 1,
   };
-  db.insert(schema.priceObservations).values(observation).run();
+  await db.insert(schema.priceObservations).values(observation);
   return { observation, affected };
 }
 

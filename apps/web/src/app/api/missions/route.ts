@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const OPTIONS = async (req: Request) => preflight(req);
 
 export const GET = handle(async (req: Request) => {
-  ensureSeeded();
+  await ensureSeeded();
   const state = new URL(req.url).searchParams.get("state") ?? undefined;
-  return json(listMissions(state), { req });
+  return json(await listMissions(state), { req });
 });

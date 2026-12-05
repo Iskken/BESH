@@ -35,21 +35,20 @@ function combine(o: OfferRow, obs: ObsRow): OfferWithLatestObservation {
 }
 
 /** Latest observation per offer (append-only table; highest seq wins). */
-export function loadOffers(ids?: string[]): OfferWithLatestObservation[] {
-  ensureSeeded();
-  const db = getDb();
+export async function loadOffers(ids?: string[]): Promise<OfferWithLatestObservation[]> {
+  await ensureSeeded();
+  const db = await getDb();
   const offers = ids
     ? ids.length
-      ? db.select().from(schema.offers).where(inArray(schema.offers.id, ids)).all()
+      ? await db.select().from(schema.offers).where(inArray(schema.offers.id, ids)).orderBy(schema.offers.id)
       : []
-    : db.select().from(schema.offers).all();
+    : await db.select().from(schema.offers).orderBy(schema.offers.id);
   if (!offers.length) return [];
-  const obs = db
+  const obs = await db
     .select()
     .from(schema.priceObservations)
     .where(inArray(schema.priceObservations.offerId, offers.map((o) => o.id)))
-    .orderBy(desc(schema.priceObservations.seq))
-    .all();
+    .orderBy(desc(schema.priceObservations.seq));
   const latest = new Map<string, ObsRow>();
   for (const x of obs) if (!latest.has(x.offerId)) latest.set(x.offerId, x);
   return offers.filter((o) => latest.has(o.id)).map((o) => combine(o, latest.get(o.id)!));
@@ -65,7 +64,7 @@ export class FixtureProvider implements OfferProvider {
   name = "fixture";
 
   async search(q: OfferQuery): Promise<OfferWithLatestObservation[]> {
-    const all = loadOffers();
+    const all = await loadOffers();
     const cats = q.categories?.length ? q.categories : q.category ? [q.category] : null;
     const caps = new Set(q.capabilities ?? []);
     const text = q.text ? tokens(q.text) : new Set<string>();
@@ -83,12 +82,14 @@ export class FixtureProvider implements OfferProvider {
   }
 
   async getOffer(id: string): Promise<OfferWithLatestObservation | null> {
-    return loadOffers([id])[0] ?? null;
+    return (await loadOffers([id]))[0] ?? null;
   }
 }
 
-export function getOfferRow(id: string) {
-  return getDb().select().from(schema.offers).where(eq(schema.offers.id, id)).get();
+export async function getOfferRow(id: string) {
+  const db = await getDb();
+  const [row] = await db.select().from(schema.offers).where(eq(schema.offers.id, id)).limit(1);
+  return row;
 }
 
 export const fixtureProvider = new FixtureProvider();

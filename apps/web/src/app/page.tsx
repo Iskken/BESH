@@ -56,13 +56,13 @@ function Row({ m }: { m: MissionSummary }) {
   );
 }
 
-export default function WishlistPage() {
-  ensureSeeded();
-  const { missions, headline } = listMissions();
+export default async function WishlistPage() {
+  await ensureSeeded();
+  const { missions, headline } = await listMissions();
   const open = missions.filter((m) => m.state !== "done");
   const closed = missions.filter((m) => m.state === "done");
   const researching = missions.some((m) => m.researchStatus === "researching");
-  const hasInsights = listInsights({ includeAccepted: true }).length > 0;
+  const hasInsights = (await listInsights({ includeAccepted: true })).length > 0;
   return (
     <main>
       <AutoRefresh active={researching} />

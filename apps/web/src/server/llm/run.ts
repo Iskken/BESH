@@ -34,10 +34,10 @@ export async function runPrompt<I, O>(
   const llm = getLlm();
   const useCache = cacheEnabled() && llm.provider !== "fake";
   const key = cacheKey(prompt.name, prompt.version, `${llm.provider}:${llm.model}`, input);
-  const db = getDb();
+  const db = await getDb();
 
   if (useCache) {
-    const hit = db.select().from(schema.llmCache).where(eq(schema.llmCache.key, key)).get();
+    const [hit] = await db.select().from(schema.llmCache).where(eq(schema.llmCache.key, key)).limit(1);
     if (hit) {
       const parsed = prompt.schema.safeParse(hit.response);
       if (parsed.success && !opts.postCheck?.(parsed.data)) {
@@ -59,7 +59,8 @@ export async function runPrompt<I, O>(
     const problem = opts.postCheck?.(output);
     if (problem) throw new Error(`post-check failed: ${problem}`);
     if (useCache) {
-      db.insert(schema.llmCache)
+      await db
+        .insert(schema.llmCache)
         .values({
           key,
           promptName: prompt.name,
@@ -68,8 +69,7 @@ export async function runPrompt<I, O>(
           response: output as unknown as object,
           createdAt: nowIso(),
         })
-        .onConflictDoNothing()
-        .run();
+        .onConflictDoNothing();
     }
     return { output, fallbackUsed: false, cached: false, provider: llm.provider };
   } catch (e) {

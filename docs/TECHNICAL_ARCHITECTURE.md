@@ -12,7 +12,7 @@ The product spec says *what* and *why*. This document says *how*, for the weeken
 
 | Topic | Decision |
 |---|---|
-| Stack | One **Next.js + TypeScript** app (API routes + UI) with **SQLite**, plus a **Chrome MV3 extension** written in TypeScript |
+| Stack | One **Next.js + TypeScript** app (API routes + UI) with **Postgres on Neon**, plus a **Chrome MV3 extension** written in TypeScript |
 | Runtime | Runs **locally on the demo laptop** (`localhost:3000`). No cloud deploy is needed for the demo. |
 | LLM | **Provider-agnostic adapter**: Anthropic and OpenAI implementations, chosen with `LLM_PROVIDER` |
 | Market | **Hungarian retailers, prices in HUF**. The € figures in the product spec are illustrative only. |
@@ -55,7 +55,7 @@ flowchart LR
     LLM[LLM adapter<br/>Anthropic / OpenAI]
   end
 
-  DB[(SQLite)]
+  DB[(Postgres · Neon)]
   FIX[[data/fixtures/offers.json]]
   TG[Telegram Bot API]
 
@@ -124,7 +124,7 @@ Use **pnpm workspaces**. One `pnpm dev` at the root should start the web app; th
 |---|---|---|
 | Web framework | Next.js (current stable, App Router) + TypeScript | API route handlers in `src/app/api/**/route.ts` |
 | UI | Tailwind CSS + shadcn/ui | Fast, decent-looking defaults |
-| Database | SQLite via `better-sqlite3` | Single file `apps/web/lurk.db`, git-ignored |
+| Database | Postgres on Neon via `pg` (node-postgres) | Project `lingering-bird-52233733`; `DATABASE_URL` in `apps/web/.env.local` (from `neon env pull`). Tests use in-memory PGlite (`LURK_DB=memory`) |
 | ORM / migrations | Drizzle ORM | Typed schema, simple migrations |
 | Validation | Zod | Same schemas validate API input and LLM output |
 | LLM SDKs | `@anthropic-ai/sdk`, `openai` | Behind one adapter (§7) |
@@ -132,7 +132,7 @@ Use **pnpm workspaces**. One `pnpm dev` at the root should start the web app; th
 | Telegram | Plain `fetch` to Bot API `sendMessage` | No SDK needed |
 | Tests | Vitest | Money, filters, decision table, cross-mission verification |
 
-`better-sqlite3` is a native module and does not work on serverless hosts. That's fine because the demo runs locally. If a hosted URL is needed later, swap to Turso/libSQL behind the same Drizzle schema.
+The app migrates on first connection and seeds an empty database automatically. `pnpm reset` drops Lurk's tables and re-seeds, so point it at a dev branch, not production.
 
 ---
 
@@ -301,7 +301,7 @@ sequenceDiagram
   participant U as User
   participant X as Extension
   participant A as API
-  participant D as SQLite
+  participant D as Postgres
   participant P as Pipeline
   U->>X: Click toolbar icon on product page
   X->>X: Extract JSON-LD Product / og tags (active tab only)
@@ -464,7 +464,7 @@ Code post-check: reject any output that references an offer ID that wasn't in th
 - **Intent fallback:** `{ intentType: "unknown", mode: "exact", requirements: [], assumptions: ["Couldn't interpret the comment; comparing the exact product."] }`.
 - **Ranking fallback:** order by total cost.
 - **Explanation fallback:** a template string built from the decision.
-- **Response cache:** cache LLM responses keyed by `hash(promptName, promptVersion, input)` in SQLite. Identical inputs replay instantly, which protects the demo from slow or failed API calls. A judge's *new* comment still goes to the live model.
+- **Response cache:** cache LLM responses keyed by `hash(promptName, promptVersion, input)` in Postgres. Identical inputs replay instantly, which protects the demo from slow or failed API calls. A judge's *new* comment still goes to the live model.
 
 ### 7.4 Intent evaluation script
 
@@ -540,13 +540,15 @@ LLM_PROVIDER=anthropic            # or openai
 LLM_MODEL=                        # model id for the chosen provider
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=
-LLM_CACHE=on                      # replay identical LLM calls from SQLite
+LLM_CACHE=on                      # replay identical LLM calls from the DB
+DATABASE_URL=                     # Neon pooled connection string (neon env pull)
+DATABASE_URL_UNPOOLED=            # Neon direct connection (drizzle-kit, reset)
 TELEGRAM_BOT_TOKEN=               # optional
 TELEGRAM_CHAT_ID=                 # optional; get it after sending /start to the bot
 DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 ```
 
-`.env.local` and `lurk.db` are git-ignored. Never commit keys.
+`.env.local` and `.neon` are git-ignored. Never commit keys.
 
 ---
 
@@ -555,7 +557,7 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 | Component | Status | Limitation | Demo disclosure |
 |---|---|---|---|
 | Extension capture | Real (built, smoke-tested on a local JSON-LD page only) | Supported retailer not yet picked or tested | "Works on [retailer] today" |
-| Mission persistence | Real | Local SQLite, single user | — |
+| Mission persistence | Real | Neon Postgres, single user | — |
 | Intent interpretation | Real adapter (Anthropic/OpenAI), **never run against a live API yet**; deterministic **fake** used when no key is set | Cached for repeated identical inputs | If the fake is used: "AI step is simulated" |
 | Live offer research | **Mocked** | Curated catalog. **Right now `offers.placeholder.json`: generated, NOT real** (solid red "Placeholder" tag on every offer + red banner on every page). Real `offers.json` (WP2) replaces it with no code change | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
 | Ranking & explanation | Real adapter (LLM) with code post-checks; fake when no key | Explanation text can't contain prices/URLs/savings; fallbacks labelled "LLM fallback used" | — |
@@ -568,7 +570,7 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 
 ---|---|---|---|
 | Extension capture | Real | One supported retailer | "Works on [retailer] today" |
-| Mission persistence | Real | Local SQLite, single user | — |
+| Mission persistence | Real | Neon Postgres, single user | — |
 | Intent interpretation | Real (live LLM) | Cached for repeated identical inputs | — |
 | Live offer research | **Mocked** | Curated catalog of real offers collected manually on 5 Dec | "Offers are a manual snapshot from this morning; the live research adapter isn't built" |
 | Coupon verification | Not built | — | — |

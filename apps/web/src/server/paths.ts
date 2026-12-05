@@ -17,9 +17,3 @@ export const webRoot = () => path.join(repoRoot(), "apps", "web");
 export const migrationsDir = () => path.join(webRoot(), "drizzle");
 export const fixturesDir = () => path.join(repoRoot(), "data", "fixtures");
 
-export function dbPath(): string {
-  const p = process.env.LURK_DB_PATH;
-  if (p === ":memory:") return p;
-  if (p) return path.isAbsolute(p) ? p : path.join(webRoot(), p);
-  return path.join(webRoot(), "lurk.db");
-}

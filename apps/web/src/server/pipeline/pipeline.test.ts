@@ -13,14 +13,14 @@ import type { LlmAdapter } from "../llm/types";
 
 let n = 0;
 async function capture(comment: string | null, price = 19990) {
-  const r = createCapture({ ...DEMO_PRODUCT, price, currency: "HUF", comment, extraction: {}, idempotencyKey: `test-key-${n++}` });
+  const r = await createCapture({ ...DEMO_PRODUCT, price, currency: "HUF", comment, extraction: {}, idempotencyKey: `test-key-${n++}` });
   await runMission(r.missionId, r.revision);
-  return getMissionDetail(r.missionId)!;
+  return (await getMissionDetail(r.missionId))!;
 }
 
-beforeEach(() => {
-  resetDbForTests();
-  seedDatabase();
+beforeEach(async () => {
+  await resetDbForTests();
+  await seedDatabase();
   setLlm(fakeAdapter());
 });
 
@@ -64,9 +64,9 @@ describe("mission pipeline (placeholder catalog, fake LLM)", () => {
 
   it("answering the gift question re-runs and produces a recommendation", async () => {
     const d = await capture("My friend's birthday is soon; this would be useful.");
-    const m = missionFeedback(d.mission.id, { action: "answer_question", answer: "By 20 December" });
+    const m = await missionFeedback(d.mission.id, { action: "answer_question", answer: "By 20 December" });
     await runMission(d.mission.id, m.rerun!);
-    const after = getMissionDetail(d.mission.id)!;
+    const after = (await getMissionDetail(d.mission.id))!;
     expect(after.recommendation?.type).not.toBe("clarify");
     expect(after.mission.state).toBe("active");
   });
@@ -74,7 +74,7 @@ describe("mission pipeline (placeholder catalog, fake LLM)", () => {
   it("correcting an inferred requirement re-runs and changes the recommendation", async () => {
     const d = await capture("I don't have a screwdriver. It would be useful.");
     expect(d.recommendation?.type).toBe("buy"); // same product cheaper elsewhere
-    const r = patchMission(d.mission.id, {
+    const r = await patchMission(d.mission.id, {
       revision: d.mission.revision,
       requirements: [
         { key: "use", value: "furniture_assembly", hard: true },
@@ -83,57 +83,57 @@ describe("mission pipeline (placeholder catalog, fake LLM)", () => {
     });
     // the user also says they care about price → opt into alternatives
     await runMission(d.mission.id, r.rerun!);
-    const r2 = missionFeedback(d.mission.id, { action: "opt_in_alternatives" });
+    const r2 = await missionFeedback(d.mission.id, { action: "opt_in_alternatives" });
     await runMission(d.mission.id, r2.rerun!);
-    const after = getMissionDetail(d.mission.id)!;
+    const after = (await getMissionDetail(d.mission.id))!;
     expect(after.requirements.every((x) => x.source === "user_corrected")).toBe(true);
     expect(after.recommendation?.type).toBe("substitute");
   });
 
   it("revision guard discards a stale run", async () => {
-    const r = createCapture({ ...DEMO_PRODUCT, price: 19990, currency: "HUF", comment: "x", extraction: {}, idempotencyKey: "stale-key-1" });
-    const db = getDb();
-    db.update(schema.missions).set({ revision: 2 }).where(eq(schema.missions.id, r.missionId)).run();
+    const r = await createCapture({ ...DEMO_PRODUCT, price: 19990, currency: "HUF", comment: "x", extraction: {}, idempotencyKey: "stale-key-1" });
+    const db = await getDb();
+    await db.update(schema.missions).set({ revision: 2 }).where(eq(schema.missions.id, r.missionId));
     await runMission(r.missionId, 1);
-    expect(db.select().from(schema.recommendations).all()).toHaveLength(0);
+    expect((await db.select().from(schema.recommendations))).toHaveLength(0);
   });
 
   it("revision guard: a correction made while the LLM is thinking wins", async () => {
-    const r = createCapture({ ...DEMO_PRODUCT, price: 19990, currency: "HUF", comment: "Any screwdriver set would be useful at home.", extraction: {}, idempotencyKey: "race-key-1" });
+    const r = await createCapture({ ...DEMO_PRODUCT, price: 19990, currency: "HUF", comment: "Any screwdriver set would be useful at home.", extraction: {}, idempotencyKey: "race-key-1" });
     const base = fakeAdapter();
     const slow: LlmAdapter = {
       provider: "fake",
       model: "slow",
       generateStructured: async (args) => {
         // simulate the user editing mid-run
-        getDb().update(schema.missions).set({ revision: 5 }).where(eq(schema.missions.id, r.missionId)).run();
+        await (await getDb()).update(schema.missions).set({ revision: 5 }).where(eq(schema.missions.id, r.missionId));
         return base.generateStructured(args);
       },
     };
     setLlm(slow);
     await runMission(r.missionId, 1);
-    expect(getDb().select().from(schema.recommendations).all()).toHaveLength(0);
+    expect((await (await getDb()).select().from(schema.recommendations))).toHaveLength(0);
   });
 
   it("paused missions don't run; rejecting an offer removes it", async () => {
     const d = await capture("I urgently need to assemble a wardrobe, but this is expensive.");
     const primary = d.recommendation!.primaryOfferId!;
-    const rr = missionFeedback(d.mission.id, { action: "reject_offer", offerId: primary });
+    const rr = await missionFeedback(d.mission.id, { action: "reject_offer", offerId: primary });
     await runMission(d.mission.id, rr.rerun!);
-    const after = getMissionDetail(d.mission.id)!;
+    const after = (await getMissionDetail(d.mission.id))!;
     expect(after.alternatives.map((a) => a.id)).not.toContain(primary);
 
-    missionAction(d.mission.id, { action: "pause" });
-    const recs = getDb().select().from(schema.recommendations).all().length;
+    await missionAction(d.mission.id, { action: "pause" });
+    const recs = (await (await getDb()).select().from(schema.recommendations)).length;
     await runMission(d.mission.id, after.mission.revision);
-    expect(getDb().select().from(schema.recommendations).all().length).toBe(recs);
+    expect((await (await getDb()).select().from(schema.recommendations)).length).toBe(recs);
   });
 
   it("not interested → skip", async () => {
     const d = await capture("Any screwdriver set would be useful at home.");
-    const r = missionFeedback(d.mission.id, { action: "not_interested" });
+    const r = await missionFeedback(d.mission.id, { action: "not_interested" });
     await runMission(d.mission.id, r.rerun!);
-    expect(getMissionDetail(d.mission.id)!.recommendation?.type).toBe("skip");
+    expect((await getMissionDetail(d.mission.id))!.recommendation?.type).toBe("skip");
   });
 
   it("an LLM ranking that cites a foreign offer ID falls back to cost order", async () => {
@@ -154,7 +154,7 @@ describe("mission pipeline (placeholder catalog, fake LLM)", () => {
 
 describe("explanation post-check", () => {
   const ok = { headline: "Fine", explanation: "This set fits furniture.", assumptions: [] };
-  it("rejects prices, savings, URLs and foreign IDs", () => {
+  it("rejects prices, savings, URLs and foreign IDs", async () => {
     expect(checkExplanation(ok, new Set(), [])).toBeNull();
     expect(checkExplanation({ ...ok, explanation: "Only 12 990 Ft!" }, new Set(), [])).toContain("price");
     expect(checkExplanation({ ...ok, explanation: "You save 30%" }, new Set(), [])).toContain("saving");

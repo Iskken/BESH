@@ -10,7 +10,7 @@ export const OPTIONS = async (req: Request) => preflight(req);
 
 export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const { id } = await ctx.params;
-  const r = missionFeedback(id, await parseBody(req, MissionFeedbackInput));
+  const r = await missionFeedback(id, await parseBody(req, MissionFeedbackInput));
   if (r.rerun != null) after(() => runMission(id, r.rerun!));
-  return json({ mission: getMissionSummary(id) }, { req });
+  return json({ mission: await getMissionSummary(id) }, { req });
 });
