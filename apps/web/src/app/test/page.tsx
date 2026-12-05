@@ -1,218 +1,139 @@
-import Link from "next/link";
 import { huf } from "@lurk/shared";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Status } from "@/components/badges";
 import { money, observed } from "@/components/format";
-import { labMissions, labView, type LabStore } from "@/server/test-lab";
-import { offerProviderName } from "@/server/providers";
-import { RecheckButton, StoreCheckPanel, TrackForm } from "./test-controls";
+import { labView, type LabStore } from "@/server/test-lab";
 import { SUPPORTED_STORES } from "@/server/live/stores";
+import { FindForm, RecheckButton, StartTracking } from "./test-controls";
 
 export const dynamic = "force-dynamic";
 
-const ft = (n: number | null) => (n == null ? "—" : money(huf(n)));
-const ROLE = { original: "Your page", exact: "Same product", alternative: "Alternative" } as const;
-const MATCH: Record<string, string> = { gtin: "same barcode", model_variant: "likely same (confirm)", user_confirmed: "you confirmed" };
+const ft = (n: number | null | undefined) => (n == null ? "—" : money(huf(n)));
+const MATCH: Record<string, string> = { gtin: "Same product", model_variant: "Same product (likely)", user_confirmed: "Same product" };
 
-function StoreRow({ s }: { s: LabStore }) {
+function StoreRow({ s, tracking }: { s: LabStore; tracking: boolean }) {
   const last = s.observations.at(-1);
+  const label = s.role === "original" ? "Your link" : s.role === "exact" ? (MATCH[s.matchConfidence ?? ""] ?? "Same product") : "Alternative";
+  const head = (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <a href={s.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+            {s.store}
+          </a>
+          <span className="text-[13px] muted">{label}</span>
+          {s.status !== "ok" && (
+            <Status tone={s.status === "broken" ? "red" : "rust"} title={s.lastError ?? undefined}>
+              {s.status === "broken" ? "Page broken" : "Couldn't check"}
+            </Status>
+          )}
+        </div>
+        <div className="truncate text-[13px] muted" title={s.title}>
+          {s.title}
+        </div>
+      </div>
+      <div className="text-right">
+        <div className="num font-semibold">{ft(last?.price)}</div>
+        <div className="num text-[13px] muted">{last?.shipping == null ? "+ shipping unknown" : last.shipping === 0 ? "free shipping" : `+ ${ft(last.shipping)} shipping`}</div>
+      </div>
+    </div>
+  );
+  if (!tracking) return <li className="py-3">{head}</li>;
   return (
-    <details className="group py-3">
-      <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-6">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2">
-            <a href={s.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
-              {s.store}
-            </a>
-            <span className="text-[13px] muted">
-              {ROLE[s.role]}
-              {s.matchConfidence ? ` · ${MATCH[s.matchConfidence] ?? s.matchConfidence}` : ""}
-            </span>
-            {s.status !== "ok" && (
-              <Status tone={s.status === "broken" ? "red" : "rust"} title={s.lastError ?? undefined}>
-                {s.status} ({s.failCount} failed)
-              </Status>
-            )}
-          </div>
-          <div className="truncate text-[13px] muted" title={s.title}>
-            {s.title}
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="num font-semibold">{last ? ft(last.price) : <span className="muted">no price yet</span>}</div>
-          <div className="num text-[13px] muted">
-            {last?.shipping == null ? "shipping unknown" : last.shipping === 0 ? "free shipping" : `+ ${ft(last.shipping)} ship.`} ·{" "}
-            {s.observations.length} {s.observations.length === 1 ? "reading" : "readings"} ▾
-          </div>
-        </div>
-      </summary>
-      <div className="mt-2 rounded-md border border-[var(--line)] p-3 text-[13px]">
-        <div className="muted">
-          Last checked {s.lastCheckedAt ? observed(s.lastCheckedAt) : "never"} · next check {observed(s.nextCheckAt)}
-          {s.lastError ? ` · last error: ${s.lastError}` : ""}
-        </div>
-        <table className="num mt-2 w-full">
-          <thead>
-            <tr className="text-left muted">
-              <th className="font-normal">Seen</th>
-              <th className="font-normal">Price</th>
-              <th className="font-normal">Shipping</th>
-              <th className="font-normal">Stock</th>
-              <th className="font-normal">Source</th>
-            </tr>
-          </thead>
+    <li className="py-3">
+      <details>
+        <summary className="cursor-pointer list-none">{head}</summary>
+        <table className="num mt-2 w-full text-[13px]">
           <tbody>
             {s.observations.map((o, i) => (
               <tr key={i}>
-                <td>{observed(o.at)}</td>
+                <td className="muted">{observed(o.at)}</td>
                 <td>{ft(o.price)}</td>
-                <td>{o.shipping == null ? "unknown" : ft(o.shipping)}</td>
-                <td>{o.inStock == null ? "unknown" : o.inStock ? "in stock" : "out of stock"}</td>
-                <td>{o.source}</td>
+                <td className="muted">{o.shipping == null ? "shipping unknown" : `${ft(o.shipping)} shipping`}</td>
+                <td className="muted">{o.inStock == null ? "" : o.inStock ? "in stock" : "out of stock"}</td>
               </tr>
             ))}
-            {!s.observations.length && (
-              <tr>
-                <td colSpan={5} className="muted">
-                  No price read from this page yet.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
-        <p className="mt-2 muted">A new reading is stored only when the price, shipping or stock changes (or after 24 h). Failed checks never store a price.</p>
-      </div>
-    </details>
+        <p className="mt-1 text-[12px] muted">
+          Checked {s.lastCheckedAt ? observed(s.lastCheckedAt) : "—"} · next {observed(s.nextCheckAt)}. A new row appears only when the price, shipping or stock changes.
+        </p>
+      </details>
+    </li>
   );
 }
 
-export default async function TestPage({ searchParams }: { searchParams: Promise<{ m?: string; note?: string }> }) {
-  const { m, note } = await searchParams;
-  const [recent, view] = await Promise.all([labMissions(), m ? labView(m) : Promise.resolve(null)]);
-  const live = offerProviderName() === "live";
-  const researching = view?.researchStatus === "researching";
+export default async function TestPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+  const { m } = await searchParams;
+  const view = m ? await labView(m) : null;
+  const searching = view?.researchStatus === "researching";
+  const stores = view?.stores ?? [];
+  const cheapest = stores.filter((s) => s.role !== "original" && s.observations.length).sort((a, b) => a.observations.at(-1)!.price - b.observations.at(-1)!.price)[0];
 
   return (
-    <main className="space-y-8">
-      <AutoRefresh active={researching} ms={2000} />
-      <header>
-        <h1 className="text-[30px] font-bold tracking-[-0.02em]">Live search test</h1>
-        <p className="mt-1 max-w-[70ch] secondary">
-          Paste any product link: a supported Hungarian store&apos;s page is read and tracked itself; any other page (Facebook Marketplace, Amazon, Alza…)
-          is only used for the product&apos;s name. Either way the server searches Google Shopping (SerpApi) for the product at the supported stores, reads each
-          store&apos;s own page for the price, and keeps tracking them.
-        </p>
-        {!live && (
-          <p className="mt-2 text-[14px] text-[var(--red)]">OFFER_PROVIDER isn&apos;t &quot;live&quot;: the search below uses the offline fixture catalog, not real stores.</p>
-        )}
-      </header>
+    <main className="mx-auto max-w-[760px] space-y-8">
+      <AutoRefresh active={searching} ms={2000} />
+      <h1 className="text-[28px] font-bold tracking-[-0.02em]">Find it cheaper</h1>
+      <FindForm />
 
-      <section className="panel p-6">
-        <TrackForm stores={SUPPORTED_STORES.map(({ host, name, sample }) => ({ host, name, sample }))} />
-      </section>
-
-      <section>
-        <h3 className="text-[17px] font-semibold">Supported stores</h3>
-        <p className="mb-2 text-[13px] muted">
-          Lurk only reads pages from these {SUPPORTED_STORES.length} Hungarian stores: each allows our bot and publishes a structured price. Others found on Google
-          Shopping are listed with their Google price, marked as unconfirmed.
-        </p>
-        <StoreCheckPanel />
-      </section>
-
-      {m && !view && <p className="text-[var(--red)]">No mission {m}.</p>}
+      {m && !view && <p className="text-[var(--red)]">Not found.</p>}
 
       {view && (
-        <section className="space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-[22px] font-bold leading-snug">{view.title}</h2>
-              <p className="num mt-1 text-[14px] secondary">
-                Saved at <b>{ft(view.savedPrice)}</b> from{" "}
-                <a className="link" href={view.savedUrl} target="_blank" rel="noreferrer">
-                  the store page
-                </a>{" "}
-                on {observed(view.createdAt)} · last search {view.liveSearchedAt ? observed(view.liveSearchedAt) : "not yet"}
-              </p>
-              {view.comment && <p className="mt-1 text-[14px]">“{view.comment}”</p>}
-            </div>
-            <div className="flex items-center gap-4">
-              {researching ? (
-                <Status tone="cobalt" live>
-                  Searching stores… (~30 s)
-                </Status>
-              ) : (
-                <RecheckButton id={view.missionId} />
-              )}
-              <Link className="act text-[14px]" href={`/missions/${view.missionId}`}>
-                Mission page →
-              </Link>
-            </div>
-          </div>
-
-          {note && <p className="rounded-md border border-[var(--line)] px-3 py-2 text-[14px]">{note}</p>}
-          {!view.stores.some((s) => s.role === "original") && (
-            <p className="text-[13px] muted">
-              The link you pasted isn&apos;t tracked itself (not a supported store page with a readable price); it was only used to find the product.
-            </p>
-          )}
-          {view.recommendation && (
-            <p className="text-[14px]">
-              <span className="muted">Recommendation:</span> <b>{view.recommendation.type}</b> — {view.recommendation.headline}
-            </p>
-          )}
-
+        <section className="space-y-5">
           <div>
-            <h3 className="text-[17px] font-semibold">
-              Tracking {view.stores.length} {view.stores.length === 1 ? "store" : "stores"}
-            </h3>
-            <p className="text-[13px] muted">Prices come from each store&apos;s own page. Click a store for its price log.</p>
-            <div className="rows mt-2 border-y border-[var(--line)]">
-              {view.stores.map((s) => (
-                <StoreRow key={s.offerId} s={s} />
-              ))}
-              {!view.stores.length && <p className="py-3 muted">{researching ? "Searching…" : "Nothing tracked yet."}</p>}
-            </div>
+            <h2 className="text-[20px] font-bold leading-snug">{view.title}</h2>
+            <p className="num text-[14px] secondary">
+              {view.savedPrice != null ? <>You saw it for {ft(view.savedPrice)}</> : "Price on your link: unknown"}
+              {cheapest && (
+                <>
+                  {" "}
+                  · cheapest found: <b>{ft(cheapest.observations.at(-1)!.price)}</b> at {cheapest.store}
+                </>
+              )}
+            </p>
           </div>
 
-          {view.unverified.length > 0 && (
-            <div>
-              <h3 className="text-[17px] font-semibold">Found, but couldn&apos;t read the store page</h3>
-              <ul className="mt-2 space-y-1 text-[14px]">
-                {view.unverified.map((u) => (
-                  <li key={u.url} className="flex justify-between gap-4">
-                    <span className="min-w-0">
-                      <a href={u.url} target="_blank" rel="noreferrer" className="hover:underline">
-                        {u.store}
-                      </a>{" "}
-                      <span className="text-[13px] muted">({u.reason})</span>
-                    </span>
-                    <span className="num shrink-0 text-right">
-                      {ft(u.serpPrice)} <span className="block text-[12px] muted">price from Google Shopping, not confirmed on the store page</span>
-                    </span>
-                  </li>
+          {searching ? (
+            <Status tone="cobalt" live>
+              Searching {SUPPORTED_STORES.length} stores… (~30 s)
+            </Status>
+          ) : (
+            <>
+              <ul className="rows border-y border-[var(--line)]">
+                {stores.map((s) => (
+                  <StoreRow key={s.offerId} s={s} tracking={view.tracking} />
                 ))}
+                {!stores.length && <li className="py-3 muted">Not found at the supported stores.</li>}
               </ul>
-            </div>
-          )}
-        </section>
-      )}
+              {view.unverified.length > 0 && (
+                <details className="text-[13px]">
+                  <summary className="act cursor-pointer list-none">{view.unverified.length} more stores (price from Google Shopping, not confirmed)</summary>
+                  <ul className="mt-2 space-y-1">
+                    {view.unverified.map((u) => (
+                      <li key={u.url} className="flex justify-between gap-4">
+                        <a href={u.url} target="_blank" rel="noreferrer" className="min-w-0 truncate hover:underline">
+                          {u.store}
+                        </a>
+                        <span className="num shrink-0">{ft(u.serpPrice)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
 
-      {recent.length > 0 && (
-        <section>
-          <h3 className="text-[17px] font-semibold">Recent</h3>
-          <ul className="mt-2 space-y-1 text-[14px]">
-            {recent.map((r) => (
-              <li key={r.id} className="flex justify-between gap-4">
-                <Link href={`/test?m=${r.id}`} className={`min-w-0 truncate hover:underline ${r.id === m ? "font-semibold" : ""}`}>
-                  {r.title}
-                </Link>
-                <span className="shrink-0 text-[13px] muted">
-                  {r.store} · {observed(r.createdAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
+              {view.tracking ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[14px]">
+                  <span className="secondary">
+                    <Status tone="moss">Tracking</Status> {stores.length} {stores.length === 1 ? "store" : "stores"} · alert at {view.trackConfig?.alertDropPercent ?? 10}% drop
+                    {view.trackConfig?.alternatives === false ? " · no alternatives" : ""} · checked daily
+                  </span>
+                  <RecheckButton id={view.missionId} />
+                </div>
+              ) : (
+                <StartTracking missionId={view.missionId} stores={SUPPORTED_STORES.map(({ host, name }) => ({ host, name }))} />
+              )}
+            </>
+          )}
         </section>
       )}
     </main>

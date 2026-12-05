@@ -144,3 +144,25 @@ export async function searchShopping(q: string): Promise<ShoppingCard[]> {
 export async function productStores(pageToken: string): Promise<StoreListing[]> {
   return mapImmersiveStores(await serpCall({ engine: "google_immersive_product", page_token: pageToken, more_stores: "true", gl: HU.gl, hl: HU.hl }));
 }
+
+export interface SiteResult {
+  url: string;
+  title: string;
+}
+
+/** Google web search results (organic). */
+export function mapOrganicResults(json: Json): SiteResult[] {
+  const rows = Array.isArray(json.organic_results) ? (json.organic_results as Json[]) : [];
+  return rows
+    .map((r) => ({ url: s(r.link) ?? "", title: (s(r.title) ?? "").replace(/\s+[-|–]\s+[^-|–]{2,40}$/, "") }))
+    .filter((r) => /^https?:\/\//.test(r.url) && r.title);
+}
+
+/**
+ * Google web search restricted to the given stores: "Garmin Venu 3 (site:emag.hu OR site:pcx.hu …)".
+ * Far steadier than Google Shopping HU, and it returns the stores' own product links directly.
+ */
+export async function searchStoreSites(q: string, hosts: string[]): Promise<SiteResult[]> {
+  const sites = hosts.map((h) => `site:${h}`).join(" OR ");
+  return mapOrganicResults(await serpCall({ engine: "google", q: `${q} (${sites})`, ...HU, num: "20" }));
+}

@@ -209,6 +209,52 @@ describe("LiveProvider.discover (recorded responses, fake network)", () => {
     expect(sum.exact).toBeGreaterThan(0);
   });
 
+  it("keeps searching when the first results are only single-store cards from unsupported stores", async () => {
+    const w = fakeWorld();
+    const singles = { shopping_results: [1, 2, 3, 4].map((i) => ({ position: i, title: "Garmin Venu 3 fekete", source: `Bolt ${i}`, extracted_price: 130000 + i, immersive_product_page_token: `t${i}` })) };
+    setSerpTransport(async (p) => {
+      if (p.engine !== "google_shopping") return p.page_token === shopping.shopping_results[2].immersive_product_page_token ? venu3 : { product_results: { stores: [] } };
+      w.queries.push(p.q);
+      return w.queries.length === 1 ? singles : shopping;
+    });
+    const r = await saveFromAlza();
+    const sum = await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+    expect(w.queries.length).toBeGreaterThanOrEqual(2);
+    expect(sum.exact).toBeGreaterThan(0);
+  });
+
+  it("searches the supported stores by name first; Google Shopping only when that finds too little", async () => {
+    const w = fakeWorld();
+    const engines: string[] = [];
+    const organic = {
+      organic_results: [
+        { link: "https://www.konzolstudio.hu/garmin-venu-3-okosora-fekete-010-02784-01-191003", title: "Garmin Venu 3 okosóra - Fekete (010-02784-01) - Konzol Stúdió" },
+        { link: "https://www.notebook.hu/kategoria/okosorak", title: "Garmin Venu 3 okosórák - Notebook.hu" },
+        { link: "https://www.alza.hu/garmin-venu-3-d7897440.htm", title: "Garmin Venu 3 fekete" },
+      ],
+    };
+    setSerpTransport(async (p) => {
+      engines.push(p.engine);
+      if (p.engine === "google") return p.q.includes("site:konzolstudio.hu") ? organic : { organic_results: [] };
+      if (p.engine === "google_shopping") return w.queries.push(p.q), shopping;
+      return p.page_token === shopping.shopping_results[2].immersive_product_page_token ? venu3 : { product_results: { stores: [] } };
+    });
+    const r = await saveFromAlza();
+    const sum = await discover(r.missionId, { deadlineMs: Date.now() + 60_000 });
+    expect(engines.filter((e) => e === "google")).toHaveLength(2); // 21 stores in two site: batches
+    expect(engines[0]).toBe("google");
+    // Only one same-product store from the site search (the notebook.hu hit is a category page, alza isn't supported),
+    // so Google Shopping fills in.
+    expect(w.queries.length).toBeGreaterThan(0);
+    expect(w.fetched.some((u) => u.includes("alza.hu"))).toBe(false);
+    const tracked = await trackedCandidates(r.missionId);
+    expect(tracked.find((o) => o.retailer === "konzolstudio.hu")?.matchConfidence).toBe("gtin");
+    expect(sum.unverified).toBeGreaterThanOrEqual(0);
+    const db = await getDb();
+    const unv = await db.select().from(schema.unverifiedOffers).where(eq(schema.unverifiedOffers.missionId, r.missionId));
+    expect(unv.some((u) => u.url.includes("/kategoria/"))).toBe(false); // non-product hits are dropped silently
+  });
+
   it("overlapping runs search a mission once", async () => {
     fakeWorld();
     const r = await saveFromAlza();

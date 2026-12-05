@@ -68,6 +68,8 @@ async function claimDue(limit: number, missionId?: string, dueBy?: string) {
     .where(
       and(
         inArray(schema.missions.state, [...ACTIVE]),
+        // The daily job only follows missions whose tracking was started; Recheck now works on any.
+        missionId ? undefined : eq(schema.missions.tracking, true),
         or(isNull(t.claimedUntil), lt(t.claimedUntil, now)),
         // Recheck now: every tracked row of that mission. Cron: rows whose time has come.
         missionId ? eq(t.missionId, missionId) : sql`${t.nextCheckAt} <= ${due}`,
@@ -184,7 +186,7 @@ export async function rediscover(limit: number, deadlineMs: number, missionId?: 
     .where(
       and(
         inArray(schema.missions.state, [...ACTIVE]),
-        missionId ? eq(schema.missions.id, missionId) : or(isNull(schema.missions.liveSearchedAt), lt(schema.missions.liveSearchedAt, cutoff)),
+        missionId ? eq(schema.missions.id, missionId) : and(eq(schema.missions.tracking, true), or(isNull(schema.missions.liveSearchedAt), lt(schema.missions.liveSearchedAt, cutoff))),
       ),
     )
     .orderBy(sql`${schema.missions.liveSearchedAt} asc nulls first`)

@@ -140,7 +140,9 @@ export async function notifyPriceDrop(missionId: string, baseline: number | null
   if (baseline == null || baseline <= 0) return false;
   const now = await cheapestExact(missionId);
   if (!now) return false;
-  if ((baseline - now.amount) * 100 < PRICE_DROP_MIN_PERCENT * baseline) return false;
+  const [m] = await (await getDb()).select({ c: schema.missions.trackConfig }).from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
+  const minPercent = m?.c?.alertDropPercent ?? PRICE_DROP_MIN_PERCENT;
+  if ((baseline - now.amount) * 100 < minPercent * baseline) return false;
   const ctx = await missionContext(missionId);
   if (!ctx) return false;
   const o = (await loadOffers([now.offerId]))[0];

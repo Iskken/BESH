@@ -1,5 +1,6 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "./db";
+import type { TrackConfig } from "./db/schema";
 import { createCapture } from "./captures";
 import { HttpError } from "./api/http";
 import { fetchProductPage } from "./live/fetch";
@@ -51,7 +52,9 @@ export async function trackFromUrl(url: string, comment: string | null, given: {
       details: { ...p.details, sku: p.sku ?? p.details.sku ?? null, availability: p.availability ?? p.details.availability ?? null },
       extraction: p.extraction,
       idempotencyKey: key(page.finalUrl, comment),
-    });
+    },
+    { tracking: false },
+    );
     return { ...r, mode: "store_page", name: userName ?? p.title, nameSource: userName ? "you" : "page", note: null };
   }
 
@@ -82,7 +85,7 @@ export async function trackFromUrl(url: string, comment: string | null, given: {
       extraction: { title: userName ? "manual" : "document", ...(price != null ? { price: "manual" } : {}) },
       idempotencyKey: key(url, `${comment ?? ""}|${name}`),
     },
-    { trackPage: false },
+    { trackPage: false, tracking: false },
   );
   return {
     ...r,
@@ -129,17 +132,11 @@ export interface LabView {
   state: string;
   researchStatus: string;
   liveSearchedAt: string | null;
+  tracking: boolean;
+  trackConfig: TrackConfig | null;
   recommendation: { type: string; headline: string } | null;
   stores: LabStore[];
   unverified: { store: string; title: string; url: string; serpPrice: number | null; reason: string }[];
-}
-
-export async function labMissions(limit = 15) {
-  const db = await getDb();
-  const missions = await db.select().from(schema.missions).orderBy(desc(schema.missions.createdAt)).limit(limit);
-  if (!missions.length) return [];
-  const captures = new Map((await db.select().from(schema.captures).where(inArray(schema.captures.id, missions.map((m) => m.captureId)))).map((c) => [c.id, c]));
-  return missions.map((m) => ({ id: m.id, title: captures.get(m.captureId)?.title ?? "(unknown)", store: hostOf(captures.get(m.captureId)?.url ?? ""), createdAt: m.createdAt, researchStatus: m.researchStatus }));
 }
 
 export async function labView(missionId: string): Promise<LabView | null> {
@@ -183,8 +180,36 @@ export async function labView(missionId: string): Promise<LabView | null> {
     state: m.state,
     researchStatus: m.researchStatus,
     liveSearchedAt: m.liveSearchedAt,
+    tracking: m.tracking,
+    trackConfig: m.trackConfig ?? null,
     recommendation: rec ? { type: rec.type, headline: rec.headline } : null,
     stores,
     unverified: unverified.map((u) => ({ store: u.store, title: u.title, url: u.url, serpPrice: u.serpPrice, reason: u.reason })),
   };
+}
+
+/**
+ * "Start tracking" on /test: save the settings, drop already-found stores the settings exclude, and let
+ * the daily job follow this mission from now on.
+ */
+export async function startTracking(missionId: string, cfg: TrackConfig): Promise<{ tracked: number }> {
+  const db = await getDb();
+  const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
+  if (!m) throw new HttpError(404, "not_found", "Mission not found");
+  const config: TrackConfig = {
+    alertDropPercent: Math.min(50, Math.max(1, Math.round(cfg.alertDropPercent ?? 10))),
+    alternatives: cfg.alternatives ?? true,
+    stores: cfg.stores?.length ? cfg.stores.filter((h) => supportedStore(h)) : null,
+  };
+  await db.update(schema.missions).set({ tracking: true, trackConfig: config, updatedAt: new Date().toISOString() }).where(eq(schema.missions.id, missionId));
+  const rows = await db.select().from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId));
+  const offers = new Map((rows.length ? await db.select().from(schema.offers).where(inArray(schema.offers.id, rows.map((r) => r.offerId))) : []).map((o) => [o.id, o]));
+  for (const r of rows) {
+    if (r.role === "original") continue;
+    const host = supportedStore(offers.get(r.offerId)?.url ?? "")?.host;
+    const excluded = (r.role === "alternative" && !config.alternatives) || (config.stores && (!host || !config.stores.includes(host)));
+    if (excluded) await db.delete(schema.trackedOffers).where(eq(schema.trackedOffers.id, r.id));
+  }
+  const left = await db.select({ id: schema.trackedOffers.id }).from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId));
+  return { tracked: left.length };
 }

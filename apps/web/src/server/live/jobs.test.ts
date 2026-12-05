@@ -147,6 +147,18 @@ describe("recheckDue", () => {
     expect(fetches).toBe(2);
   });
 
+  it("uses the product's own alert threshold", async () => {
+    process.env.OFFER_PROVIDER = "live";
+    const { missionId } = await setup(149_000);
+    const db = await getDb();
+    await db.update(schema.missions).set({ trackConfig: { alertDropPercent: 20 } });
+    await recheckDue(50, soon(), missionId);
+    pages.set(OTHER, { price: 129_000, shipping: 1490, inStock: true }); // ~13 %: below a 20 % threshold
+    await recheckDue(50, soon(), missionId);
+    const drops = (await db.select().from(schema.notifications)).filter((n) => n.dedupeKey.includes(":price_drop:"));
+    expect(drops).toHaveLength(0);
+  });
+
   it("price drop ≥ 10 % re-runs the mission and notifies once (dedupe holds)", async () => {
     process.env.OFFER_PROVIDER = "live";
     const { missionId } = await setup(149_000);

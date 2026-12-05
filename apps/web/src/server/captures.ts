@@ -20,7 +20,7 @@ export interface CaptureResult {
  * a tracked offer (source "captured", role "original") with a first price observation (WP10).
  * Same idempotencyKey → return the existing mission, don't create a second one.
  */
-export async function createCapture(input: CaptureInput, opts: { trackPage?: boolean } = {}): Promise<CaptureResult> {
+export async function createCapture(input: CaptureInput, opts: { trackPage?: boolean; tracking?: boolean } = {}): Promise<CaptureResult> {
   // A page we can't track (Facebook Marketplace, Amazon, an unsupported store) is only the starting point.
   const trackPage = opts.trackPage ?? true;
   await ensureSeeded();
@@ -84,6 +84,7 @@ export async function createCapture(input: CaptureInput, opts: { trackPage?: boo
         state: "active",
         researchStatus: "researching",
         revision: 1,
+        tracking: opts.tracking ?? true,
         createdAt: now,
         updatedAt: now,
       });

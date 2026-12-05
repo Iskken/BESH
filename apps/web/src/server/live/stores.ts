@@ -1,11 +1,10 @@
-import { fetchProductPage } from "./fetch";
 import { hostOf } from "./store";
 
 /**
  * Hungarian stores Lurk supports (WP10). Each one was checked on 5 Dec 2026: robots.txt allows us, the
  * product page loads for our polite bot, and it carries a structured price (JSON-LD, microdata or og).
  * Discovery only reads pages from these stores; other stores found on Google Shopping are listed as
- * unverified with the Google Shopping price labelled. Re-check them any time on /test.
+ * unverified with the Google Shopping price labelled. Re-check one with `fetchProductPage(sample)`.
  */
 export interface SupportedStore {
   host: string;
@@ -58,36 +57,4 @@ export function supportedStoreByName(label: string): SupportedStore | null {
 /** Whether discovery should read this store's page. */
 export function shouldFetchStore(url: string): boolean {
   return !onlySupported() || supportedStore(url) != null;
-}
-
-export interface StoreCheck {
-  host: string;
-  name: string;
-  ok: boolean;
-  price: number | null;
-  via: string | null;
-  error: string | null;
-  ms: number;
-  note?: string;
-}
-
-/** Read every supported store's sample page now (in parallel; one request per store). */
-export async function checkStores(): Promise<StoreCheck[]> {
-  return Promise.all(
-    SUPPORTED_STORES.map(async (s) => {
-      const t = Date.now();
-      const r = await fetchProductPage(s.sample);
-      const ok = r.ok && !r.notModified;
-      return {
-        host: s.host,
-        name: s.name,
-        ok,
-        price: ok ? r.product.price : null,
-        via: ok ? (r.product.extraction.price ?? null) : null,
-        error: r.ok ? (r.notModified ? "not modified" : null) : `${r.reason}: ${r.detail}`,
-        ms: Date.now() - t,
-        note: s.note,
-      };
-    }),
-  );
 }

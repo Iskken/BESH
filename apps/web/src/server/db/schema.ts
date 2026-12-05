@@ -1,6 +1,16 @@
 import { pgTable, text, integer, doublePrecision, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import type { ProductDetails } from "@lurk/shared";
 
+/** Per-mission tracking settings (WP10). */
+export interface TrackConfig {
+  /** Notify when an exact match gets at least this much cheaper (default 10). */
+  alertDropPercent?: number;
+  /** Also track related models (default true). */
+  alternatives?: boolean;
+  /** Only these supported stores (hosts); null/absent = all supported stores. */
+  stores?: string[] | null;
+}
+
 /** Tables per architecture §4.2. Extra columns are marked "(added)". */
 
 export const captures = pgTable("captures", {
@@ -39,6 +49,10 @@ export const missions = pgTable("missions", {
   /** User opted into seeing alternatives / substitutes (added, decision table row 5). */
   /** (WP10) last time the live search ran for this mission; rediscover skips missions searched < 20 h ago. */
   liveSearchedAt: text("live_searched_at"),
+  /** (WP10) false until the user presses "Start tracking" on /test; the daily job skips it until then. */
+  tracking: boolean("tracking").notNull().default(true),
+  /** (WP10) per-mission tracking settings chosen on /test. null = defaults. */
+  trackConfig: jsonb("track_config").$type<TrackConfig>(),
   alternativesOptIn: boolean("alternatives_opt_in").notNull().default(false),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),

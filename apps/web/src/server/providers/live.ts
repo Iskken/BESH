@@ -6,9 +6,9 @@ import { runPrompt } from "../llm/run";
 import { deterministicQuery, searchQueryPrompt } from "../llm/prompts/search-query";
 import { fetchProductPage, isNeverFetchHost } from "../live/fetch";
 import { matchProducts, normalizeGtin, productKey, sameFamily, type MatchConfidence, type ProductIdentity } from "../live/identity";
-import { productStores, searchShopping, SerpBudgetExceeded, type ShoppingCard, type StoreListing } from "../live/serpapi";
+import { productStores, searchShopping, searchStoreSites, SerpBudgetExceeded, type ShoppingCard, type StoreListing } from "../live/serpapi";
 import { hostOf, readingOf, recordObservation, trackOffer, upsertPageOffer } from "../live/store";
-import { shouldFetchStore, supportedStoreByName } from "../live/stores";
+import { shouldFetchStore, SUPPORTED_STORES, supportedStore, supportedStoreByName } from "../live/stores";
 import { loadOffers } from "./fixture";
 import type { OfferProvider, OfferQuery, OfferWithLatestObservation } from "./types";
 
@@ -23,6 +23,10 @@ const MAX_STORES = 12;
 const MAX_ALTERNATIVES = 3;
 const FETCH_CONCURRENCY = 4;
 const MIN_RELEVANT_CARDS = 3;
+/** site: filters per Google query (Google caps query length at 32 words). */
+const SITES_PER_QUERY = 11;
+/** Enough same-product stores from the stores' own search to skip Google Shopping. */
+const MIN_SITE_MATCHES = 2;
 const MAX_SHOPPING_QUERIES = 3;
 export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
 
@@ -99,22 +103,51 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
   if (!capture) return sum;
   const me = captureIdentity(capture);
   const captureHost = hostOf(capture.canonicalUrl);
+  // Settings from "Start tracking" on /test: which supported stores, and whether to keep alternatives.
+  const cfg = mission.trackConfig ?? {};
+  const storeAllowed = (url: string) => shouldFetchStore(url) && (!cfg.stores || cfg.stores.includes(supportedStore(url)?.host ?? ""));
   const timeLeft = () => opts.deadlineMs - Date.now();
+
+  const listings: (StoreListing & { kind: "same" | "family"; fromSiteSearch?: boolean })[] = [];
+  const skipped: StoreListing[] = [];
+  const seenHosts = new Set([captureHost]);
+  const sameCount = () => listings.filter((l) => l.kind === "same").length;
 
   // 1. Product cards. Google Shopping HU is erratic for some queries (it sometimes answers a model name
   // with generic fitness trackers), so try the most specific queries first until enough cards are relevant:
   // GTIN → manufacturer part number → "brand model okosóra" → the title's first words.
   const cards: ShoppingCard[] = [];
   const seenCards = new Set<string>();
+  // Each store lookup costs a SerpApi call: only multi-store cards are worth one, or a single-store card
+  // from a supported store; price-comparison sites' cards (Árukereső, Árgép) never are.
+  const worth = (c: ShoppingCard) => !/árukereső|arukereso|árgép|argep/i.test(c.store) && (c.multipleSources || !!supportedStoreByName(c.store));
   const addCards = (list: ShoppingCard[]) => {
     for (const c of list) {
       const key = c.productId ?? c.title;
-      if (seenCards.has(key) || !relevant(me, c.title, capture.price, c.serpPrice)) continue;
+      if (seenCards.has(key) || !worth(c) || !relevant(me, c.title, capture.price, c.serpPrice)) continue;
       seenCards.add(key);
       cards.push(c);
     }
   };
   try {
+    // 0. Search the supported stores themselves by name (Google web search, site: filter).
+    const allowedHosts = (cfg.stores ?? SUPPORTED_STORES.map((st) => st.host)).filter((h) => h !== captureHost && !captureHost.endsWith(`.${h}`));
+    const name = await buildQuery(capture);
+    for (let k = 0; k < allowedHosts.length; k += SITES_PER_QUERY) {
+      const results = await searchStoreSites(name, allowedHosts.slice(k, k + SITES_PER_QUERY));
+      sum.serpCalls++;
+      for (const r of results) {
+        const host = hostOf(r.url);
+        const store = supportedStore(r.url);
+        if (!store || seenHosts.has(host) || !storeAllowed(r.url)) continue;
+        const kind = relevant(me, r.title, capture.price, null);
+        if (!kind) continue;
+        seenHosts.add(host);
+        listings.push({ store: store.name, url: r.url, title: r.title, serpPrice: null, kind, fromSiteSearch: true });
+      }
+    }
+    sum.searched = true;
+
     const queries: (() => Promise<string | null>)[] = [
       async () => (normalizeGtin(capture.gtin) ? capture.gtin!.replace(/\D/g, "") : null),
       async () => productKey(me).partNumbers.find((p) => /^\d{3}-\d{5}-\d{2}$/.test(p) || p.length >= 8) ?? null,
@@ -122,8 +155,9 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
       async () => capture.title.split(/\s+/).slice(0, 5).join(" "),
     ];
     const tried = new Set<string>();
+    // Google Shopping only when the stores' own search found too little.
     for (const next of queries) {
-      if (cards.length >= MIN_RELEVANT_CARDS || tried.size >= MAX_SHOPPING_QUERIES) break;
+      if (sameCount() >= MIN_SITE_MATCHES || cards.length >= MIN_RELEVANT_CARDS || tried.size >= MAX_SHOPPING_QUERIES) break;
       const q = (await next())?.trim();
       if (!q || tried.has(q.toLowerCase())) continue;
       tried.add(q.toLowerCase());
@@ -132,18 +166,11 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
     }
     sum.searched = true;
     // Same product first, then multi-store cards, then the rest of the family.
-    // Each store lookup costs a SerpApi call: multi-store cards first (one card, many stores), then the
-    // same product before related models. A single-store card is worth it only for a supported store,
-    // and price-comparison sites' cards (Árukereső, Árgép) never are.
-    const worth = (c: ShoppingCard) => !/árukereső|arukereso|árgép|argep/i.test(c.store) && (c.multipleSources || !!supportedStoreByName(c.store));
+    // Multi-store cards first (one lookup, many stores), then the same product before related models.
     const score = (c: ShoppingCard) => (c.multipleSources ? 0 : 2) + (relevant(me, c.title, capture.price, c.serpPrice) === "same" ? 0 : 1);
-    for (let k = cards.length - 1; k >= 0; k--) if (!worth(cards[k])) cards.splice(k, 1);
     cards.sort((a, b) => score(a) - score(b) || a.position - b.position);
 
     // 2. Store links for the best cards.
-    const listings: (StoreListing & { kind: "same" | "family" })[] = [];
-    const skipped: StoreListing[] = [];
-    const seenHosts = new Set([captureHost]);
     for (const card of cards.filter((c) => c.pageToken).slice(0, MAX_CARDS)) {
       if (timeLeft() < 15_000) {
         sum.stoppedForDeadline = true;
@@ -157,7 +184,7 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
         const kind = relevant(me, st.title || card.title, capture.price, st.serpPrice);
         if (!kind) continue;
         seenHosts.add(host);
-        if (!shouldFetchStore(st.url)) {
+        if (!storeAllowed(st.url)) {
           // Not on the supported store list: don't fetch it, show the Google Shopping price as unconfirmed.
           if (kind === "same") skipped.push(st);
           continue;
@@ -187,6 +214,8 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
       }
       const page = await fetchProductPage(l.url);
       if (!page.ok || page.notModified) {
+        // A site-search hit that isn't a product page (a category or blog page) is just noise.
+        if (l.fromSiteSearch) return;
         const reason = page.ok ? "not_modified" : `${page.reason}: ${page.detail}`;
         await db
           .insert(schema.unverifiedOffers)
@@ -206,7 +235,7 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
       if (confidence) {
         if ((await trackOffer(missionId, offerId, "exact", confidence)) === "created" && !existing.has(offerId)) sum.newStores++;
         sum.exact++;
-      } else if (sameFamily(me, p)) {
+      } else if (cfg.alternatives !== false && sameFamily(me, p)) {
         alternatives.push({ offerId, price: reading.price });
       }
     });
