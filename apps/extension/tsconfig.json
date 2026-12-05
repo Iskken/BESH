@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["chrome"] },
+  // The sources are JavaScript recovered from the v0.1.10 build: parsed and import-checked, not type-checked.
+  "compilerOptions": { "types": ["chrome"], "allowJs": true, "checkJs": false, "noEmit": true },
   "include": ["src"]
 }
