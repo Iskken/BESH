@@ -597,7 +597,15 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 | Notifications | Real in-app (bell); Telegram built, **untested against the real Bot API** | Telegram chat ID from env, no linking flow; sent only if both env vars are set | "Telegram linking is hardcoded" |
 | Preference memory | Not built | Corrections apply per mission only | — |
 
-**WP10 acceptance notes:** _to be filled in after the live run (steps 1–5)._
+**WP10 acceptance notes (5 Dec 2026, real keys, Neon `production` branch, mission `mis_a82316612f834b0b`):**
+
+1. **Save:** the Konzol Stúdió page for *Garmin Venu 3 okosóra – Fekete (010-02784-01)* was read with the server's fetcher (microdata: 131 990 Ft, GTIN 0753759314743) and saved through `POST /api/captures` (`scripts/live-capture.ts`) → 201. The saved page became a `captured` offer + first observation + tracked `original` row.
+2. **Other stores without the cron:** the pipeline's live search (in `after()`, ~25 s, 5 SerpApi calls: GTIN query, "Garmin Venu 3 okosóra", 3 Immersive store lists) tracked the original plus **5 other stores as the same product with prices read from their own pages**: oaziscomputer.hu 117 400, aqua.hu 120 290, patronbolt.hu 123 581 (+1 990 shipping), ipon.hu 134 990 (+1 990, GTIN match), futobolt.hu 160 900 (GTIN match); plus 3 Venu 3S alternatives. Alza.hu and garmin.hu answer bots with 403 / a challenge page: kept as unverified with the Google Shopping price labelled "not confirmed on the store page", never as offers. A notebook.hu leather-band edition was first taken as a likely match; the identity rules now treat band material as a variant and demote it.
+3. **Only changes are written:** Recheck now (≈20 s) checked 10 pages, 0 changed, **0 new observations**; `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` → `{"checked":11,"changed":0,"failed":1,…}`, again 0 new price rows. No header / wrong header → 401.
+4. **Broken store:** oaziscomputer.hu's URL was pointed at an unresolvable host → status `stale`, fail_count 1, **last price 117 400 kept**, no price row written; after restoring the URL, Recheck now set it back to `ok`.
+5. **Vercel:** project `lurk` (Hobby), Root Directory `apps/web`, functions in `fra1`, production `https://lurk-omega.vercel.app`. The project's crons list `/api/cron/daily` at `7 5 * * *`. Calling the production route with the bearer secret ran against Neon in 20 s: `{"checked":11,"changed":0,"failed":1,"newStores":0,"skippedForDeadline":0}` and updated `last_checked_at` on every tracked row. **Limitation found:** ipon.hu returns 403 to Vercel's datacenter IPs (not to a home connection), so from production it shows as stale with its last price; we don't work around it. Dashboard "Run" button: see the note below once clicked.
+
+SerpApi use for all of the above: 7 app calls (+6 manual calls while exploring the API), well inside the 250/month free plan.
 
 ---
 
@@ -615,7 +623,7 @@ Work packages in dependency order. Each one ends in something you can see workin
 | **WP6** Wishlist UI ✅ | Wishlist, mission detail, headline, feedback actions | Correcting an inferred requirement re-runs and changes the recommendation | WP5 |
 | **WP7** Cross-mission ✅ | Analyzer prompt, code verification, insights panel, confirm question, consolidation money | Two related missions → verified overlap insight; answering the question changes the label | WP5, WP6 |
 | **WP8** Notifications ✅ | In-app notifications, simulate-price admin, optional Telegram | Simulated drop → exactly one notification (and one Telegram message if enabled) | WP5 |
-| **WP10** Live search + tracking | Shared JSON-LD parser, polite page fetcher, `LiveProvider` (SerpApi), product identity rules, `tracked_offers`, `recheckDue` / `rediscover` / `runDaily`, `/api/cron/daily` + `vercel.json`, tracking UI | A real Garmin page saved → original + ≥2 other stores with prices from their own pages, without a cron call; Recheck now and the cron add observations only on change; a broken store goes stale and keeps its last price; Vercel Cron Jobs tab lists the job | WP4, WP5 |
+| **WP10** Live search + tracking ✅ | Shared JSON-LD parser, polite page fetcher, `LiveProvider` (SerpApi), product identity rules, `tracked_offers`, `recheckDue` / `rediscover` / `runDaily`, `/api/cron/daily` + `vercel.json`, tracking UI | A real Garmin page saved → original + ≥2 other stores with prices from their own pages, without a cron call; Recheck now and the cron add observations only on change; a broken store goes stale and keeps its last price; Vercel Cron Jobs tab lists the job | WP4, WP5 |
 | **WP9** Demo hardening | Pre-seeded demo missions, reset button, fallbacks verified, mock register filled, rehearsal | Full demo runs twice in a row from reset without touching code | all |
 
 **Suggested split for people:** one on WP2 (manual data collection) from the start of the morning; one on WP3 → WP5; one on WP4 → WP6; WP7 is the differentiator, so whoever finishes first takes it.
