@@ -4,7 +4,7 @@ import { runPrompt } from "../llm/run";
 import { chatPrompt, type ChatInput } from "../llm/prompts/agent-chat";
 import { loadContext, cheapestSame, savedOffer, type AgentContext } from "./context";
 import { learnPreference, remember, setMemoryStatus } from "./memory";
-import { prioritize, setPriorityByUser } from "./priority";
+import { setPriorityByUser } from "./priority";
 import { checkTemplate, offerIndex, renderTemplate } from "./render";
 import { gateWrites, type Rejection } from "./gate";
 import { logEvent } from "../log";
@@ -54,7 +54,6 @@ export interface ChatResult {
   forgot: number;
   learned: string[];
   moved: string[];
-  added: string[];
   rejected: Rejection[];
   fallbackUsed: boolean;
 }
@@ -70,7 +69,7 @@ export async function chat(userId: string, message: string, channel: "telegram" 
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "user", text: message, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
 
   const r = await runPrompt(chatPrompt, input, {
-    fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], addItems: [] }),
+    fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [] }),
     postCheck: (o) => checkTemplate(o.reply, offerIds),
   });
 
@@ -105,44 +104,17 @@ export async function chat(userId: string, message: string, channel: "telegram" 
     moved.push(`${ctx.items.find((i) => i.missionId === p.missionId)?.title ?? p.missionId} → ${p.bucket}`);
   }
 
-  const added: string[] = [];
-  for (const a of o.addItems) {
-    const title = a.title.trim().slice(0, 120);
-    await addWishlistItem(userId, title, a.comment.trim() || null, channel);
-    added.push(title);
-  }
-  // New items get a priority right away so they show up sorted.
-  if (added.length) await prioritize(await loadContext(userId));
 
   let reply = renderTemplate(o.reply, idx);
   // The model may have said it saved something the gate blocked: say so plainly.
   if (gate.rejected.length) reply += `\n\n(Not saved: ${gate.rejected.map((x) => `${x.what.replace(/^\w+: /, "")} — ${friendly(x.why)}`).join("; ")}.)`;
   await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "agent", text: reply, telegramMessageId: null, createdAt: nowIso() });
-  return { reply, remembered, forgot, learned, moved, added, rejected: gate.rejected, fallbackUsed: r.fallbackUsed };
-}
-
-/** A wishlist item added by talking to the agent: no product page yet, price unknown. */
-export async function addWishlistItem(userId: string, title: string, comment: string | null, channel: "telegram" | "web"): Promise<string> {
-  const db = await getDb();
-  const now = nowIso();
-  const captureId = newId("cap");
-  const missionId = newId("mis");
-  const url = `lurk://chat/${captureId}`;
-  await db.transaction(async (tx) => {
-    await tx.insert(schema.captures).values({
-      id: captureId, userId, url, canonicalUrl: url, title, brand: null, model: null, gtin: null, imageUrl: null,
-      price: null, currency: null, rawComment: comment, details: null, extraction: { source: channel },
-      idempotencyKey: `chat_${captureId}`, createdAt: now,
-    });
-    await tx.insert(schema.missions).values({ id: missionId, userId, captureId, state: "active", researchStatus: "idle", revision: 1, createdAt: now, updatedAt: now });
-  });
-  return missionId;
+  return { reply, remembered, forgot, learned, moved, rejected: gate.rejected, fallbackUsed: r.fallbackUsed };
 }
 
 function friendly(why: string): string {
   if (why.includes("concrete detail")) return "tell me what kind, plus a size, use, budget or deadline";
   if (why.includes("without a time")) return "tell me when to remind you";
   if (why.includes("past or over")) return "that time doesn't work";
-  if (why.includes("already on")) return "it's already on your list";
   return "I couldn't tie it to what you wrote";
 }

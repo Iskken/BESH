@@ -65,7 +65,8 @@ async function memoryText(userId: string): Promise<string> {
   return [`What I remember:\n${mem.join("\n") || "(nothing yet)"}`, `What I've learned you like:\n${prefs.join("\n") || "(nothing yet)"}`].join("\n\n");
 }
 
-const HELP = `I'm Lurk, your shopping agent. Just talk to me, e.g. "I want new winter clothes", "remind me on Friday to check the Kindle", "I never buy refurbished".
+const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. Save products with the Lurk browser extension; I can't add or remove them here.
+Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy refurbished", "move the lamp to someday".
 /list — your wishlist by priority
 /sort — re-sort the wishlist by urgency
 /memory — what I remember and have learned about you
@@ -129,7 +130,6 @@ async function handle(chatId: string, text: string, messageId: number, firstName
   await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
   const r = await chat(user.id, text, "telegram", messageId);
   const notes = [
-    ...r.added.map((t) => `🛒 Added to your list: ${t} (see /list or the Priorities page)`),
     ...r.remembered.map((m) => `🧠 Remembered: ${m}`),
     ...r.learned.map((p) => `✨ Learned: ${p}`),
     ...r.moved.map((m) => `↕️ Moved: ${m}`),
@@ -142,7 +142,7 @@ async function runTick() {
     for (const u of await listUsers()) await learnFromActions(u.id);
     const all = await tickAll();
     for (const [id, r] of Object.entries(all))
-      if (r.priceLows || r.reminders || r.goalNudges) console.log(`[tick] ${id}: price alerts ${r.priceLows}, goal nudges ${r.goalNudges}, reminders ${r.reminders}`);
+      if (r.priceLows || r.reminders || r.goalNudges || r.sorted) console.log(`[tick] ${id}: sorted ${r.sorted} new, price alerts ${r.priceLows}, goal nudges ${r.goalNudges}, reminders ${r.reminders}`);
   } catch (e) {
     console.error("[tick] failed:", (e as Error).message);
   }

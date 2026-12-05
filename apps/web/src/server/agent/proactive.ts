@@ -6,6 +6,7 @@ import { createNotification, sendTelegram, telegramEnabled } from "../notify";
 import { telegramChatFor } from "../user";
 import { loadContext, savedOffer, type AgentContext } from "./context";
 import { money } from "./render";
+import { prioritize } from "./priority";
 
 /** Cut at a word boundary with an ellipsis, so a clipped "30k" never reads as a different number. */
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "")}…`);
@@ -99,20 +100,26 @@ export async function checkGoalMatches(ctx: AgentContext): Promise<{ sent: numbe
   return { sent, missionIds };
 }
 
-export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number }> {
-  const ctx = await loadContext(userId);
+export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number }> {
+  let ctx = await loadContext(userId);
+  // New incoming products (saved with the extension since the last check) get a priority first.
+  const unsorted = ctx.items.filter((i) => !i.priority).length;
+  if (unsorted) {
+    await prioritize(ctx);
+    ctx = await loadContext(userId);
+  }
   // Goal nudges first: an item tied to a remembered goal gets that message instead of a plain price alert.
   const goals = await checkGoalMatches(ctx);
   const priceLows = await checkPriceLows(ctx, goals.missionIds);
   const goalNudges = goals.sent;
   const reminders = await sendDueReminders(userId);
-  return { priceLows, reminders, goalNudges };
+  return { priceLows, reminders, goalNudges, sorted: unsorted };
 }
 
 /** Proactive checks for every user. */
-export async function tickAll(): Promise<Record<string, { priceLows: number; reminders: number; goalNudges: number }>> {
+export async function tickAll(): Promise<Record<string, Awaited<ReturnType<typeof tick>>>> {
   const db = await getDb();
-  const out: Record<string, { priceLows: number; reminders: number; goalNudges: number }> = {};
+  const out: Record<string, Awaited<ReturnType<typeof tick>>> = {};
   for (const u of await db.select().from(schema.users)) out[u.id] = await tick(u.id);
   return out;
 }

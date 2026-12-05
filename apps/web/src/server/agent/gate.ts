@@ -5,7 +5,8 @@ import type { ChatOutput } from "../llm/prompts/agent-chat";
  * The model proposes writes; only writes that pass these checks reach the database. Pure function.
  *
  *  - every write must quote the user: `evidence` must appear in the user's recent messages
- *  - goals and added items need at least one concrete detail that the user actually said
+ *  - the agent can never add, remove or edit wishlist items (there is no such write at all)
+ *  - goals need at least one concrete detail that the user actually said
  *  - reminders need a valid time in the future (within a year)
  *  - forget / complete / move only touch ids that exist
  */
@@ -71,16 +72,6 @@ export function gateWrites(o: ChatOutput, g: GateContext): { allowed: ChatOutput
     return [m];
   });
 
-  const existing = new Set(g.wishlistTitles.map(norm));
-  const addItems = o.addItems.flatMap((a) => {
-    const what = `add: ${a.title}`;
-    if (!a.title.trim()) return keep(what, false, "empty title", a);
-    if (!quoted(a.evidence)) return keep(what, false, "evidence is not the user's words", a);
-    if (!detailsFromUser(a.details, g.userTexts)) return keep(what, false, "item without a concrete detail the user stated", a);
-    if (!tokens(a.title).some((t) => g.userTexts.some((u) => tokens(u).includes(t)))) return keep(what, false, "title not in the user's words", a);
-    if (existing.has(norm(a.title))) return keep(what, false, "already on the wishlist", a);
-    return [a];
-  });
 
   const preferences = o.preferences.flatMap((p) =>
     keep(`prefers: ${p.direction} ${p.key}=${p.value}`, quoted(p.evidence) && !!p.key.trim() && !!p.value.trim(), "evidence is not the user's words", { ...p, strength: Math.min(0.9, Math.max(0.6, p.strength)) }),
@@ -91,5 +82,5 @@ export function gateWrites(o: ChatOutput, g: GateContext): { allowed: ChatOutput
   const forget = o.forget.filter((id) => g.memoryIds.has(id) || (rejected.push({ what: `forget ${id}`, why: "unknown memory" }), false));
   const completeReminders = o.completeReminders.filter((id) => g.memoryIds.has(id) || (rejected.push({ what: `complete ${id}`, why: "unknown memory" }), false));
 
-  return { allowed: { ...o, remember, addItems, preferences, priorities, forget, completeReminders }, rejected };
+  return { allowed: { ...o, remember, preferences, priorities, forget, completeReminders }, rejected };
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { gateWrites, quotesUser, detailsFromUser } from "./gate";
-import type { ChatOutput } from "../llm/prompts/agent-chat";
+import { ChatOutput } from "../llm/prompts/agent-chat";
 
 const NOW = Date.parse("2026-12-05T13:00:00Z");
-const empty: ChatOutput = { reply: "", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], addItems: [] };
+const empty: ChatOutput = { reply: "", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [] };
 const ctx = (userTexts: string[]) => ({ userTexts, nowMs: NOW, memoryIds: new Set(["mem_1"]), missionIds: new Set(["mis_1"]), wishlistTitles: ["Winter boots, size 42"] });
 const mem = (kind: "fact" | "goal" | "reminder", content: string, evidence: string, details: string[] = [], remindAt: string | null = null) => ({
   kind, content, evidence, details, remindAt, missionId: null,
@@ -15,20 +15,17 @@ describe("chat write gate (allow-list)", () => {
     expect(r.allowed.remember).toHaveLength(0);
     expect(r.rejected[0].why).toMatch(/concrete detail/);
   });
-  it("blocks 'add shoes' without details, allows it once the user gives them", () => {
-    const vague = gateWrites({ ...empty, addItems: [{ title: "Shoes", comment: "", evidence: "add shoes", details: [] }] }, ctx(["add shoes for me to buy"]));
-    expect(vague.allowed.addItems).toHaveLength(0);
-    const ok = gateWrites(
-      { ...empty, addItems: [{ title: "Running shoes, size 39", comment: "", evidence: "running ones, size 39", details: ["running", "size 39"] }] },
-      ctx(["running ones, size 39", "add shoes for me to buy"]),
-    );
-    expect(ok.allowed.addItems).toHaveLength(1);
+  it("has no way to add, remove or edit wishlist items", () => {
+    expect(Object.keys(ChatOutput.shape).sort()).toEqual(["completeReminders", "forget", "preferences", "priorities", "remember", "reply"]);
+    // Anything extra the model sends is dropped by the schema.
+    const parsed = ChatOutput.parse({ ...empty, addItems: [{ title: "Shoes" }], removeItems: ["mis_1"] });
+    expect(parsed).not.toHaveProperty("addItems");
+    expect(parsed).not.toHaveProperty("removeItems");
   });
-  it("blocks invented evidence, invented details and duplicates", () => {
+  it("blocks invented evidence and invented details", () => {
     expect(gateWrites({ ...empty, remember: [mem("fact", "Size M", "I am size M")] }, ctx(["hello there"])).allowed.remember).toHaveLength(0);
-    expect(detailsFromUser(["Nike Pegasus"], ["add running shoes size 39"])).toBe(false);
-    const dup = gateWrites({ ...empty, addItems: [{ title: "Winter boots, size 42", comment: "", evidence: "winter boots size 42", details: ["size 42"] }] }, ctx(["add winter boots size 42"]));
-    expect(dup.rejected[0].why).toMatch(/already/);
+    expect(detailsFromUser(["Nike Pegasus"], ["I want running shoes size 39"])).toBe(false);
+    expect(gateWrites({ ...empty, remember: [mem("goal", "Running shoes", "running shoes size 39", ["running", "size 39"])] }, ctx(["I want running shoes size 39"])).allowed.remember).toHaveLength(1);
   });
   it("reminders need a valid future time", () => {
     const none = gateWrites({ ...empty, remember: [mem("reminder", "Check jacket", "remind me about the jacket")] }, ctx(["remind me about the jacket"]));
