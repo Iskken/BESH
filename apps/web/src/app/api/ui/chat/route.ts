@@ -5,6 +5,11 @@ import { sendTelegram, telegramEnabled } from "@/server/notify";
 import { desc, eq } from "drizzle-orm";
 import { chat } from "@/server/agent/chat";
 import { getDb, schema } from "@/server/db";
+import { newId, nowIso } from "@/server/ids";
+import { findLink, readSharedLink, saveSharedProduct, textBesidesLink } from "@/server/agent/share";
+import { prioritize } from "@/server/agent/priority";
+import { loadContext } from "@/server/agent/context";
+import { money } from "@/server/agent/render";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +21,21 @@ const Body = z.object({ message: z.string().min(1).max(1000) });
 export const POST = handle(async (req: Request) => {
   const { message } = await parseBody(req, Body);
   const userId = await currentUserId();
+  // A product link pasted here is saved like the extension does (same as sharing it to the Telegram bot).
+  const link = findLink(message);
+  if (link) {
+    const db = await getDb();
+    const log = (role: "user" | "agent", text: string) =>
+      db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel: "web", role, text, telegramMessageId: null, createdAt: nowIso() });
+    await log("user", message);
+    const product = await readSharedLink(link);
+    const missionId = await saveSharedProduct(userId, product, textBesidesLink(message) || null);
+    await prioritize(await loadContext(userId));
+    const p = (await loadContext(userId)).items.find((i) => i.missionId === missionId)?.priority;
+    const reply = `Saved to your wishlist: ${product.title}${product.price != null ? ` · ${money(product.price)}` : ""}${p ? ` · section: ${p.bucket}` : ""}.${product.readOk ? "" : " (The shop didn't let me read the page, so I saved the link as is.)"}`;
+    await log("agent", reply);
+    return json({ reply, showItems: [missionId], remembered: [], learned: [], moved: [], rejected: [], fallbackUsed: false }, { req });
+  }
   const r = await chat(userId, message, "web");
   // Mirror the exchange into the user's Telegram chat so both places show the same conversation.
   // (A bot can't post as the user, so the user's message is quoted.)

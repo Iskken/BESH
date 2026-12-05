@@ -3,7 +3,7 @@ import { gateWrites, quotesUser, detailsFromUser } from "./gate";
 import { ChatOutput } from "../llm/prompts/agent-chat";
 
 const NOW = Date.parse("2026-12-05T13:00:00Z");
-const empty: ChatOutput = { reply: "", showItems: [], remember: [], forget: [], completeReminders: [], preferences: [], priorities: [] };
+const empty: ChatOutput = { reply: "", showItems: [], remember: [], forget: [], completeReminders: [], preferences: [], priorities: [], addItems: [], removeItems: [], editItems: [] };
 const ctx = (userTexts: string[]) => ({ userTexts, nowMs: NOW, memoryIds: new Set(["mem_1"]), missionIds: new Set(["mis_1"]), wishlistTitles: ["Winter boots, size 42"] });
 const mem = (kind: "fact" | "goal" | "reminder", content: string, evidence: string, details: string[] = [], remindAt: string | null = null) => ({
   kind, content, evidence, details, remindAt, missionId: null,
@@ -15,12 +15,19 @@ describe("chat write gate (allow-list)", () => {
     expect(r.allowed.remember).toHaveLength(0);
     expect(r.rejected[0].why).toMatch(/concrete detail/);
   });
-  it("has no way to add, remove or edit wishlist items", () => {
-    expect(Object.keys(ChatOutput.shape).sort()).toEqual(["completeReminders", "forget", "preferences", "priorities", "remember", "reply", "showItems"]);
-    // Anything extra the model sends is dropped by the schema.
-    const parsed = ChatOutput.parse({ ...empty, addItems: [{ title: "Shoes" }], removeItems: ["mis_1"] });
-    expect(parsed).not.toHaveProperty("addItems");
-    expect(parsed).not.toHaveProperty("removeItems");
+  it("wishlist edits need the user's words and real items", () => {
+    const r = gateWrites(
+      {
+        ...empty,
+        addItems: [{ title: "Running shoes", comment: "", evidence: "add running shoes" }, { title: "Winter boots, size 42", comment: "", evidence: "add boots" }],
+        removeItems: [{ missionId: "mis_1", evidence: "delete the lamp" }, { missionId: "mis_x", evidence: "delete the lamp" }],
+        editItems: [{ missionId: "mis_1", note: null, deadline: "Jan 10", evidence: "delete the lamp" }],
+      },
+      ctx(["add running shoes and delete the lamp"]),
+    );
+    expect(r.allowed.addItems.map((a) => a.title)).toEqual(["Running shoes"]); // boots: not quoted, and already listed
+    expect(r.allowed.removeItems.map((x) => x.missionId)).toEqual(["mis_1"]);
+    expect(r.allowed.editItems).toHaveLength(0); // bad date format
   });
   it("blocks invented evidence and invented details", () => {
     expect(gateWrites({ ...empty, remember: [mem("fact", "Size M", "I am size M")] }, ctx(["hello there"])).allowed.remember).toHaveLength(0);

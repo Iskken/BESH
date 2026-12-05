@@ -17,6 +17,9 @@ const msg = process.argv.slice(2).join(" ").trim();
 if (msg) {
   const r = await chat(userId, msg, "web");
   console.log(`\nyou:   ${msg}\nagent: ${r.reply}`);
+  for (const t of r.added) console.log(`  added: ${t}`);
+  for (const t of r.removed) console.log(`  removed: ${t}`);
+  for (const t of r.edited) console.log(`  edited: ${t}`);
   for (const m of r.remembered) console.log(`  remembered: ${m}`);
   for (const p of r.learned) console.log(`  learned: ${p}`);
   for (const m of r.moved) console.log(`  moved: ${m}`);
