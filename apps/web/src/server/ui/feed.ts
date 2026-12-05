@@ -1,0 +1,275 @@
+import { eq, inArray } from "drizzle-orm";
+import { format, huf } from "@lurk/shared";
+import { getDb, schema } from "../db";
+import { newId, nowIso } from "../ids";
+import { loadContext, cheapestSame, savedOffer, type Bucket, type WishItem } from "../agent/context";
+
+export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", deals: "Good deals", later: "For later", upcoming: "Upcoming", unsorted: "Unsorted" };
+
+/**
+ * Backend for the gallery UI (lurk-seven-product-gallery). Maps live wishlist data to the UI's
+ * `WishlistItem` contract. All money is integer HUF computed in code; 0 means "unknown" in the UI.
+ * UI-only fields (order, target price, occasion, budget, toggles) live in the settings table.
+ */
+
+export type StatusKind = "deal" | "watching" | "deadline" | "later" | "alternative" | "saved";
+
+export interface UiItem {
+  id: string;
+  name: string;
+  brand: string;
+  image: string | null;
+  url: string | null;
+  price: number;
+  savedPrice: number;
+  note: string;
+  status: StatusKind;
+  priority: boolean;
+  bucket: string;
+  deadline?: string;
+  occasion?: string;
+  targetPrice?: number;
+  timing: string;
+  recommendation: { title: string; reasoning: string };
+  offers: { retailer: string; price: number; delivery: string; availability: string }[];
+  alternatives: { name: string; brand: string; image: string | null; price: number; why: string }[];
+  history: number[];
+  simulated: boolean;
+}
+
+export interface UiProfile {
+  name: string;
+  email: string;
+  monthlyBudget: number | null;
+  country: string;
+  currency: string;
+  preferences: string[];
+  retailers: string[];
+  notifications: { deals: boolean; deadlines: boolean; weekly: boolean };
+  /** What the agent learned from chat and actions (read-only in the UI). */
+  learned: { text: string; strength: number }[];
+  memory: { kind: string; content: string; remindAt: string | null }[];
+}
+
+type Meta = { targetPrice?: number; occasion?: string };
+type ProfileExtra = Pick<UiProfile, "email" | "monthlyBudget" | "preferences" | "retailers" | "notifications">;
+
+const ft = (n: number) => format(huf(n));
+const isChat = (url: string) => url.startsWith("lurk://");
+
+async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const db = await getDb();
+  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1);
+  try {
+    return row ? (JSON.parse(row.value) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+async function putSetting(key: string, value: unknown) {
+  const db = await getDb();
+  const v = JSON.stringify(value);
+  await db.insert(schema.settings).values({ key, value: v }).onConflictDoUpdate({ target: schema.settings.key, set: { value: v } });
+}
+
+function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string | null): UiItem {
+  const saved = savedOffer(i);
+  const best = cheapestSame(i);
+  const savedPrice = saved?.total ?? saved?.price ?? 0;
+  const price = best?.total ?? savedPrice;
+  const bucket = i.priority?.bucket ?? "unsorted";
+  const subs = i.offers.filter((o) => o.kind === "substitute");
+  const atLow = i.offers.some((o) => o.kind !== "substitute" && o.stats?.isNew60Low);
+  const saving = savedPrice > 0 && price > 0 && price < savedPrice ? savedPrice - price : 0;
+  const tracked = i.offers.some((o) => o.stats);
+
+  let status: StatusKind = "saved";
+  if (bucket === "later") status = "later";
+  else if (i.priority?.deadline) status = "deadline";
+  else if (saving > 0) status = "deal";
+  else if (subs.length) status = "alternative";
+  else if (tracked) status = "watching";
+
+  const stats = (best ?? saved)?.stats;
+  const timing = atLow
+    ? "Lowest price in 60 days right now"
+    : stats
+      ? `60-day low was ${ft(stats.low60)}`
+      : saved && isChat(saved.url)
+        ? "No product picked yet"
+        : "Not tracked yet";
+
+  const titles: Record<string, string> = {
+    priority: "Needed now.",
+    upcoming: "Mind the date.",
+    deals: "Waiting for the right price.",
+    later: "Parked for now.",
+    unsorted: "Tell me why you want it.",
+  };
+  const facts: string[] = [];
+  if (saving > 0 && best) facts.push(`The same product is ${ft(saving)} cheaper at ${best.retailer}${best.condition !== "new" ? ` (${best.condition})` : ""}.`);
+  if (atLow) facts.push("That's the lowest price in the last 60 days.");
+  const reasoning = [i.priority?.reason ?? (i.comment ? "Not sorted yet." : "You didn't say why you saved it, so I can't judge how urgent it is."), ...facts].join(" ");
+
+  const sameOffers = i.offers.filter((o) => o.kind !== "substitute" && o.price != null).sort((a, b) => (a.total ?? a.price!) - (b.total ?? b.price!));
+  const historySource = saved?.history.length ? saved : best;
+
+  return {
+    id: i.missionId,
+    name: i.title,
+    brand: brand ?? "",
+    image,
+    url: saved && !isChat(saved.url) ? saved.url : null,
+    price,
+    savedPrice,
+    note: i.comment ?? "",
+    status,
+    priority: bucket === "priority",
+    bucket,
+    ...(i.priority?.deadline ? { deadline: i.priority.deadline } : {}),
+    ...(meta.occasion ? { occasion: meta.occasion } : {}),
+    ...(meta.targetPrice != null ? { targetPrice: meta.targetPrice } : {}),
+    timing,
+    recommendation: { title: saving > 0 ? "Same product, lower price." : (titles[bucket] ?? "Saved."), reasoning },
+    offers: sameOffers.map((o) => ({
+      retailer: o.retailer,
+      price: o.total ?? o.price ?? 0,
+      delivery: o.shipping == null ? "Shipping not shown" : o.shipping === 0 ? "Free delivery" : `${ft(o.shipping)} delivery`,
+      availability: o.inStock === false ? "Out of stock" : o.condition !== "new" ? o.condition[0].toUpperCase() + o.condition.slice(1) : "In stock",
+    })),
+    alternatives: subs.map((o) => ({
+      name: o.title,
+      brand: o.retailer,
+      image: null,
+      price: o.total ?? o.price ?? 0,
+      why: (o.note ?? "").replace(/^MOCK\.?\s*/, "") || "A different product that may meet the same need.",
+    })),
+    history: historySource?.history.slice(-12) ?? [],
+    simulated: i.offers.some((o) => o.simulated),
+  };
+}
+
+export async function uiState(userId: string): Promise<{ items: UiItem[]; profile: UiProfile; userId: string }> {
+  const ctx = await loadContext(userId);
+  const db = await getDb();
+  const ids = ctx.items.map((i) => i.missionId);
+  const missions = ids.length ? await db.select().from(schema.missions).where(inArray(schema.missions.id, ids)) : [];
+  const captures = missions.length ? await db.select().from(schema.captures).where(inArray(schema.captures.id, missions.map((m) => m.captureId))) : [];
+  const capOf = (missionId: string) => captures.find((c) => c.id === missions.find((m) => m.id === missionId)?.captureId);
+  const metas = await getSetting<Record<string, Meta>>(`ui_meta:${userId}`, {});
+  const order = await getSetting<string[]>(`ui_order:${userId}`, []);
+
+  let items = ctx.items.map((i) => {
+    const c = capOf(i.missionId);
+    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null);
+  });
+  // The user's own order wins; new items go on top.
+  const pos = new Map(order.map((id, n) => [id, n]));
+  items = items.sort((a, b) => (pos.get(a.id) ?? -1) - (pos.get(b.id) ?? -1));
+
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  const extra = await getSetting<Partial<ProfileExtra>>(`ui_profile:${userId}`, {});
+  const learnedRetailers = ctx.preferences.filter((p) => p.key === "retailer" && p.direction === "likes").map((p) => p.value);
+  const profile: UiProfile = {
+    name: user?.name ?? "You",
+    email: extra.email ?? "",
+    monthlyBudget: extra.monthlyBudget ?? null,
+    country: "Hungary",
+    currency: "HUF",
+    preferences: extra.preferences ?? [],
+    retailers: extra.retailers ?? learnedRetailers,
+    notifications: extra.notifications ?? { deals: true, deadlines: true, weekly: false },
+    learned: ctx.preferences.sort((a, b) => b.strength - a.strength).map((p) => ({ text: `${p.direction === "likes" ? "Likes" : "Avoids"} ${p.key.replace(/_/g, " ")}: ${p.value}`, strength: p.strength })),
+    memory: ctx.memory.map((m) => ({ kind: m.kind, content: m.content, remindAt: m.remindAt })),
+  };
+  return { items, profile, userId };
+}
+
+/** The user adds something from the UI (no extension): stored like a capture with an unknown price unless they typed one. */
+export async function addUiItem(userId: string, input: { name: string; url?: string | null; price?: number | null; note?: string | null; deadline?: string | null; brand?: string | null }) {
+  const db = await getDb();
+  const now = nowIso();
+  const captureId = newId("cap");
+  const missionId = newId("mis");
+  const url = input.url?.trim() || `lurk://ui/${captureId}`;
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.captures).values({
+      id: captureId, userId, url, canonicalUrl: url, title: input.name.trim().slice(0, 200), brand: input.brand?.trim() || null, model: null, gtin: null,
+      imageUrl: null, price: input.price && input.price > 0 ? Math.round(input.price) : null, currency: input.price ? "HUF" : null,
+      rawComment: input.note?.trim() || null, details: null, extraction: { source: "ui" }, idempotencyKey: `ui_${captureId}`, createdAt: now,
+    });
+    await tx.insert(schema.missions).values({ id: missionId, userId, captureId, state: "active", researchStatus: "idle", revision: 1, createdAt: now, updatedAt: now });
+    if (input.deadline && /^\d{4}-\d{2}-\d{2}$/.test(input.deadline))
+      await tx.insert(schema.itemPriorities).values({ missionId, bucket: "upcoming", reason: `You need it by ${input.deadline}.`, deadline: input.deadline, setBy: "user", updatedAt: now });
+  });
+  return missionId;
+}
+
+async function assertOwn(userId: string, missionId: string) {
+  const db = await getDb();
+  const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
+  if (!m || m.userId !== userId) throw Object.assign(new Error("Item not found"), { status: 404 });
+  return m;
+}
+
+async function setBucket(missionId: string, bucket: Bucket, reason: string, deadline?: string | null) {
+  const db = await getDb();
+  const [cur] = await db.select().from(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, missionId)).limit(1);
+  const row = { missionId, bucket, reason, deadline: deadline === undefined ? (cur?.deadline ?? null) : deadline, setBy: "user" as const, updatedAt: nowIso() };
+  await db.insert(schema.itemPriorities).values(row).onConflictDoUpdate({ target: schema.itemPriorities.missionId, set: row });
+}
+
+export type UiAction =
+  | { action: "remove"; id: string }
+  | { action: "restore"; id: string }
+  | { action: "priority"; id: string; on: boolean }
+  | { action: "later"; id: string; on: boolean }
+  | { action: "bucket"; id: string; bucket: Bucket }
+  | { action: "note"; id: string; note: string }
+  | { action: "deadline"; id: string; deadline: string | null }
+  | { action: "meta"; id: string; targetPrice?: number | null; occasion?: string | null }
+  | { action: "order"; ids: string[] }
+  | { action: "profile"; patch: Partial<ProfileExtra> & { name?: string } };
+
+export async function applyUiAction(userId: string, a: UiAction): Promise<void> {
+  const db = await getDb();
+  if (a.action === "order") return putSetting(`ui_order:${userId}`, a.ids.slice(0, 500));
+  if (a.action === "profile") {
+    const { name, ...rest } = a.patch;
+    if (name?.trim()) await db.update(schema.users).set({ name: name.trim().slice(0, 60) }).where(eq(schema.users.id, userId));
+    const cur = await getSetting<Partial<ProfileExtra>>(`ui_profile:${userId}`, {});
+    return putSetting(`ui_profile:${userId}`, { ...cur, ...rest });
+  }
+  const m = await assertOwn(userId, a.id);
+  switch (a.action) {
+    case "remove":
+      await db.update(schema.missions).set({ state: "done", resolution: "not_needed", updatedAt: nowIso() }).where(eq(schema.missions.id, m.id));
+      return;
+    case "restore":
+      await db.update(schema.missions).set({ state: "active", resolution: null, updatedAt: nowIso() }).where(eq(schema.missions.id, m.id));
+      return;
+    case "priority":
+      return setBucket(m.id, a.on ? "priority" : "deals", a.on ? "Marked as a priority by you." : "Unmarked as a priority by you.");
+    case "later":
+      return setBucket(m.id, a.on ? "later" : "deals", a.on ? "Saved for later by you." : "Back on your active list.");
+    case "bucket":
+      return setBucket(m.id, a.bucket, `Moved to ${BUCKET_LABELS[a.bucket]} by you.`);
+    case "note":
+      await db.update(schema.captures).set({ rawComment: a.note.trim().slice(0, 1000) || null }).where(eq(schema.captures.id, m.captureId));
+      return;
+    case "deadline": {
+      const [cur] = await db.select().from(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, m.id)).limit(1);
+      if (cur) await db.update(schema.itemPriorities).set({ deadline: a.deadline, updatedAt: nowIso() }).where(eq(schema.itemPriorities.missionId, m.id));
+      else await setBucket(m.id, a.deadline ? "upcoming" : "unsorted", a.deadline ? `You need it by ${a.deadline}.` : "No reason given yet.", a.deadline);
+      return;
+    }
+    case "meta": {
+      const metas = await getSetting<Record<string, Meta>>(`ui_meta:${userId}`, {});
+      const cur = metas[m.id] ?? {};
+      if (a.targetPrice !== undefined) cur.targetPrice = a.targetPrice ?? undefined;
+      if (a.occasion !== undefined) cur.occasion = a.occasion?.trim() || undefined;
+      metas[m.id] = cur;
+      return putSetting(`ui_meta:${userId}`, metas);
+    }
+  }
+}

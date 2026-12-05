@@ -261,7 +261,8 @@ export interface ConsolidationMoney {
 
 export interface NotificationView {
   id: string;
-  missionId: string;
+  /** null for agent reminders not tied to a wishlist item. */
+  missionId: string | null;
   channel: "in_app" | "telegram";
   title: string;
   body: string;

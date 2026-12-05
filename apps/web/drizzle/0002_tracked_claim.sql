@@ -1,1 +1,0 @@
-ALTER TABLE "tracked_offers" ADD COLUMN "claimed_until" text;

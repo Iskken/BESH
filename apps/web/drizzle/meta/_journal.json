@@ -12,22 +12,43 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1796472628479,
-      "tag": "0001_live_tracking",
+      "when": 1796472519638,
+      "tag": "0001_agent_tables",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1796473180048,
-      "tag": "0002_tracked_claim",
+      "when": 1796475719944,
+      "tag": "0002_multi_user",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1796480893200,
-      "tag": "0003_track_config",
+      "when": 1796481852528,
+      "tag": "0003_user_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796486182054,
+      "tag": "0004_buckets_ui_sections",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796497291796,
+      "tag": "0005_telegram_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796499533215,
+      "tag": "0006_live_tracking",
       "breakpoints": true
     }
   ]

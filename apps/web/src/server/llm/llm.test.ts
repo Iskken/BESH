@@ -27,6 +27,8 @@ describe("provider choice", () => {
     expect(chooseProvider({ OPENAI_API_KEY: "x" }).provider).toBe("openai");
     expect(chooseProvider({ LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "x" }).provider).toBe("anthropic");
     expect(chooseProvider({ LLM_PROVIDER: "fake", ANTHROPIC_API_KEY: "x" }).provider).toBe("fake");
+    expect(chooseProvider({ GEMINI_API_KEY: "x" }).provider).toBe("gemini");
+    expect(chooseProvider({ LLM_PROVIDER: "gemini" }).provider).toBe("fake");
   });
 });
 

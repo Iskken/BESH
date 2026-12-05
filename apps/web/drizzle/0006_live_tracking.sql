@@ -23,6 +23,7 @@ CREATE TABLE "tracked_offers" (
 	"last_error" text,
 	"etag" text,
 	"last_modified" text,
+	"claimed_until" text,
 	"created_at" text NOT NULL
 );
 --> statement-breakpoint
@@ -38,6 +39,8 @@ CREATE TABLE "unverified_offers" (
 );
 --> statement-breakpoint
 ALTER TABLE "missions" ADD COLUMN "live_searched_at" text;--> statement-breakpoint
+ALTER TABLE "missions" ADD COLUMN "tracking" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "missions" ADD COLUMN "track_config" jsonb;--> statement-breakpoint
 ALTER TABLE "offers" ADD COLUMN "canonical_url" text;--> statement-breakpoint
 ALTER TABLE "offers" ADD COLUMN "variant" jsonb;--> statement-breakpoint
 ALTER TABLE "tracked_offers" ADD CONSTRAINT "tracked_offers_mission_id_missions_id_fk" FOREIGN KEY ("mission_id") REFERENCES "public"."missions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

@@ -4,24 +4,37 @@ import { toOpenAiStrictSchema } from "./json-schema";
 import { withValidationRetry } from "./validate";
 import { logEvent } from "../log";
 
-/** OpenAI: structured outputs with a strict JSON Schema response format. */
+/** Gemini's OpenAI-compatible endpoint (https://ai.google.dev/gemini-api/docs/openai). */
+export const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
+
+/**
+ * OpenAI: structured outputs with a strict JSON Schema response format.
+ * Also serves Gemini through its OpenAI-compatible endpoint (provider "gemini").
+ */
 export class OpenAiAdapter implements LlmAdapter {
-  readonly provider = "openai" as const;
+  readonly provider: "openai" | "gemini";
   private client: OpenAI;
+  /** Tried in order when a model is out of quota (HTTP 429). */
+  private fallbackModels: string[];
+  /** Models that returned 429, and until when to skip them. */
+  private exhausted = new Map<string, number>();
 
   constructor(
     apiKey: string,
     readonly model: string,
+    opts: { provider?: "openai" | "gemini"; baseURL?: string; fallbackModels?: string[] } = {},
   ) {
-    this.client = new OpenAI({ apiKey });
+    this.provider = opts.provider ?? "openai";
+    this.fallbackModels = opts.fallbackModels ?? [];
+    // Fail fast instead of hanging the agent: 45 s per request, no SDK retries (429s go to fallback models).
+    this.client = new OpenAI({ apiKey, baseURL: opts.baseURL, timeout: 45_000, maxRetries: 0 });
   }
 
   async generateStructured<T>(args: GenerateArgs<T>): Promise<T> {
     const schema = toOpenAiStrictSchema(args.schema);
     return withValidationRetry(args.schema, args.user, async (user) => {
       const started = Date.now();
-      const res = await this.client.chat.completions.create({
-        model: this.model,
+      const res = await this.createWithFallback({
         max_completion_tokens: args.maxTokens ?? 2048,
         messages: [
           { role: "system", content: args.system },
@@ -34,15 +47,36 @@ export class OpenAiAdapter implements LlmAdapter {
       });
       logEvent("llm.call", {
         provider: this.provider,
-        model: this.model,
+        model: res.model ?? this.model,
         schema: args.schemaName,
         latencyMs: Date.now() - started,
         inputTokens: res.usage?.prompt_tokens,
         outputTokens: res.usage?.completion_tokens,
       });
       const content = res.choices[0]?.message?.content;
-      if (!content) throw new Error("OpenAI response had no content");
+      if (!content) throw new Error(`${this.provider} response had no content`);
       return JSON.parse(content);
     });
+  }
+
+  /** Call the primary model; on 429 (quota) or 5xx (overloaded) try the fallback models in order. */
+  private async createWithFallback(body: Omit<OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, "model">) {
+    const now = Date.now();
+    const models = [this.model, ...this.fallbackModels].filter((m) => (this.exhausted.get(m) ?? 0) <= now);
+    if (!models.length) models.push(this.model);
+    let last: unknown;
+    for (const model of models) {
+      try {
+        return await this.client.chat.completions.create({ ...body, model });
+      } catch (e) {
+        last = e;
+        const status = (e as { status?: number }).status ?? 0;
+        // 429 = out of quota (skip 10 min); 5xx = model overloaded (skip 1 min). Anything else is a real error.
+        if (status !== 429 && !(status >= 500 && status < 600)) throw e;
+        this.exhausted.set(model, Date.now() + (status === 429 ? 10 : 1) * 60_000);
+        logEvent("llm.quota", { provider: this.provider, model, next: models[models.indexOf(model) + 1] ?? null });
+      }
+    }
+    throw last;
   }
 }

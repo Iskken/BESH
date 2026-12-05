@@ -587,7 +587,7 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 | Component | Status | Limitation | Demo disclosure |
 |---|---|---|---|
 | Extension capture | Real (built, smoke-tested on a local JSON-LD page only) | Supported retailer not yet picked or tested | "Works on [retailer] today" |
-| Mission persistence | Real | Neon Postgres, single user | — |
+| Mission persistence | Real | Neon Postgres; many users (`users` table, no auth: user picked by cookie / `X-Lurk-User` / Telegram chat). Agent branch uses the separate `lurk_agent` database | — |
 | Intent interpretation | Real adapter (Anthropic/OpenAI), **never run against a live API yet**; deterministic **fake** used when no key is set | Cached for repeated identical inputs | If the fake is used: "AI step is simulated" |
 | Live offer research | **Real** (WP10) with `OFFER_PROVIDER=live`: SerpApi Google Shopping (gl=hu) + Immersive Product for store links, then each store page is fetched and parsed; only verified pages become `live` offers | SerpApi free plan (250 searches/month, capped by `SERPAPI_MONTHLY_BUDGET`); stores whose page can't be read are shown as unverified with "price from Google Shopping, not confirmed on the store page". `OFFER_PROVIDER=fixture` falls back to the catalog, labelled in the UI | — (fixture mode: "Offers are a manual snapshot") |
 | Ranking & explanation | Real adapter (LLM) with code post-checks; fake when no key | Explanation text can't contain prices/URLs/savings; fallbacks labelled "LLM fallback used" | — |
@@ -595,8 +595,9 @@ DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 | Cross-mission analysis | Real adapter (LLM) + code verification; fake when no key | Only bundles/tool sets proposed | — |
 | Scheduled monitoring | **Real** (WP10): daily Vercel Cron `GET /api/cron/daily` + "Recheck now" | Checked once a day on the Vercel Hobby plan (fires any time within 05:00–05:59 UTC); "Recheck now" runs the same code on demand | "Prices are rechecked automatically once a day" |
 | Price drop | Real from live rechecks; `/admin` can still write a `simulated` observation | Simulated ones carry a "simulated price" badge and say so in notifications | "This price change is simulated" (admin only) |
-| Notifications | Real in-app (bell); Telegram built, **untested against the real Bot API** | Telegram chat ID from env, no linking flow; sent only if both env vars are set | "Telegram linking is hardcoded" |
-| Preference memory | Not built | Corrections apply per mission only | — |
+| Notifications | Real in-app (bell) and Telegram (@lurkagentbot, tested live) | Each Telegram chat links to a user with `/iam <name>`; agent checks (60-day lows, goal nudges, reminders, check-ins) run only while `pnpm agent:bot` is running | "Checks run while the bot process is up; no cloud scheduler" |
+| Preference memory | Real (agent branch): `user_memory`, `user_preferences`, learned from Telegram chat and accepted/rejected offers; allow-listed writes checked in code (`agent/gate.ts`) | Free-tier Gemini quota can run out (falls back to other Gemini models) | — |
+| Price history for agent alerts | **Simulated** | `pnpm seed:agent` writes 60 days of simulated observations for the four mock personas (archived now); real items have no history yet | Badge "some prices simulated" in the gallery UI; alert text says "Simulated price history" |
 
 **WP10 acceptance notes (5 Dec 2026, real keys, Neon `production` branch, mission `mis_a82316612f834b0b`):**
 

@@ -1,0 +1,273 @@
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { StoreContext, type AddMode, type Store } from "./store-context";
+
+import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
+
+// Single seam for data: everything is loaded from, and every action is sent to, the Lurk app
+// (apps/web) and its Neon database. The same agent that runs the Telegram bot sorts the list.
+export const API = (import.meta.env["VITE_LURK_API"] as string | undefined) ?? "http://localhost:3000";
+const POLL_MS = 5000;
+
+export type { AddMode } from "./store-context";
+
+
+/** Which Lurk user to act as: ?user=usr_… once (remembered in this browser), else the app's default user. */
+function userHeader(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get("user");
+    if (fromUrl) window.localStorage.setItem("lurk_user", fromUrl);
+    const id = window.localStorage.getItem("lurk_user");
+    return id ? { "X-Lurk-User": id } : {};
+  } catch {
+    return {};
+  }
+}
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const init: RequestInit =
+    body === undefined
+      ? { cache: "no-store", headers: userHeader() }
+      : { method: "POST", headers: { "Content-Type": "application/json", ...userHeader() }, body: JSON.stringify(body), cache: "no-store" };
+  const res = await fetch(`${API}${path}`, init);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error?.message ?? `Lurk app answered ${res.status}`);
+  return json as T;
+}
+
+type State = { items: WishlistItem[]; profile: Profile };
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<WishlistItem[]>([]);
+  const [profile, setProfile] = useState<Profile>(emptyProfile);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addMode, setAddMode] = useState<AddMode>("link");
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const removed = useRef(new Set<string>());
+  // While the user is editing, polls don't overwrite what they're typing.
+  const editingUntil = useRef(0);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const apply = useCallback((s: State) => {
+    setItems(s.items);
+    setProfile({ ...emptyProfile, ...s.profile });
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const s = await call<State>("/api/ui/state");
+      if (Date.now() >= editingUntil.current) apply(s);
+      setError(null);
+    } catch (e) {
+      setError(`Can't reach the Lurk app at ${API}. Is \`pnpm dev\` running? (${(e as Error).message})`);
+    } finally {
+      setLoaded(true);
+    }
+  }, [apply]);
+
+  useEffect(() => {
+    void refresh();
+    const t = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  /** Send an action; the server answers with the fresh state. */
+  const send = useCallback(
+    async (body: unknown) => {
+      try {
+        const s = await call<State>("/api/ui/actions", body);
+        if (Date.now() >= editingUntil.current) apply(s);
+        setError(null);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    },
+    [apply],
+  );
+  /** Debounced send for text fields (one request after typing stops). */
+  const sendLater = useCallback(
+    (key: string, body: unknown) => {
+      editingUntil.current = Date.now() + 1500;
+      const old = timers.current.get(key);
+      if (old) clearTimeout(old);
+      timers.current.set(
+        key,
+        setTimeout(() => {
+          timers.current.delete(key);
+          void send(body);
+        }, 700),
+      );
+    },
+    [send],
+  );
+
+  const addItem = useCallback(
+    (item: WishlistItem) => {
+      // Undo of a removal brings the same item back.
+      if (removed.current.has(item.id)) {
+        removed.current.delete(item.id);
+        setItems((prev) => [item, ...prev.filter((i) => i.id !== item.id)]);
+        void send({ action: "restore", id: item.id });
+        return;
+      }
+      setItems((prev) => [item, ...prev]);
+      void call("/api/ui/items", {
+        name: item.name,
+        url: item.url ?? null,
+        brand: item.brand || null,
+        price: item.price > 0 ? Math.round(item.price) : null,
+        note: item.note || null,
+        deadline: item.deadline ?? null,
+      })
+        .then(() => refresh())
+        .catch((e) => setError((e as Error).message));
+    },
+    [refresh, send],
+  );
+
+  const updateItem = useCallback(
+    (id: string, patch: Partial<WishlistItem>) => {
+      const before = itemsRef.current.find((i) => i.id === id);
+      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+      if (!before) return;
+      if (patch.note !== undefined) sendLater(`note:${id}`, { action: "note", id, note: patch.note });
+      if (patch.priority !== undefined && patch.priority !== before.priority) {
+        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, bucket: patch.priority ? "priority" : "deals" } : i)));
+        void send({ action: "priority", id, on: patch.priority });
+      }
+      if (patch.status !== undefined && (patch.status === "later") !== (before.status === "later")) {
+        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, bucket: patch.status === "later" ? "later" : "deals" } : i)));
+        void send({ action: "later", id, on: patch.status === "later" });
+      }
+      if (patch.deadline !== undefined && patch.deadline !== before.deadline) void send({ action: "deadline", id, deadline: patch.deadline });
+      if (patch.targetPrice !== undefined) sendLater(`target:${id}`, { action: "meta", id, targetPrice: Math.round(patch.targetPrice) });
+      if (patch.occasion !== undefined) sendLater(`occasion:${id}`, { action: "meta", id, occasion: patch.occasion });
+    },
+    [send, sendLater],
+  );
+
+  const replaceItem = useCallback(
+    (item: WishlistItem) => {
+      const before = itemsRef.current.find((i) => i.id === item.id);
+      setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
+      if (!before) return;
+      if (before.deadline && !item.deadline) void send({ action: "deadline", id: item.id, deadline: null });
+      if (before.targetPrice != null && item.targetPrice == null) void send({ action: "meta", id: item.id, targetPrice: null });
+      if (before.occasion && !item.occasion) void send({ action: "meta", id: item.id, occasion: null });
+      if ((before.status === "later") !== (item.status === "later")) void send({ action: "later", id: item.id, on: item.status === "later" });
+    },
+    [send],
+  );
+
+  const removeItem = useCallback(
+    (id: string) => {
+      removed.current.add(id);
+      setItems((prev) => prev.filter((i) => i.id !== id));
+      void send({ action: "remove", id });
+    },
+    [send],
+  );
+
+  const moveItem = useCallback(
+    (id: string, toIndex: number) => {
+      const prev = itemsRef.current;
+      const from = prev.findIndex((i) => i.id === id);
+      const item = prev[from];
+      if (!item) return;
+      const next = prev.filter((i) => i.id !== id);
+      next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, item);
+      setItems(next);
+      void send({ action: "order", ids: next.map((i) => i.id) });
+    },
+    [send],
+  );
+
+  const moveToSection = useCallback(
+    (id: string, section: "priority" | "deals" | "later" | "upcoming") => {
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === id
+            ? { ...i, bucket: section, priority: section === "priority", status: section === "later" ? "later" : i.status === "later" ? "saved" : i.status }
+            : i,
+        ),
+      );
+      void send({ action: "bucket", id, bucket: section });
+    },
+    [send],
+  );
+
+  const updateProfile = useCallback(
+    (patch: Partial<Profile>) => {
+      setProfile((prev) => ({ ...prev, ...patch }));
+      // Country and currency are fixed (Hungary, HUF); learned data is read-only.
+      const { country: _c, currency: _cur, learned: _l, memory: _m, ...rest } = patch;
+      if (Object.keys(rest).length) sendLater(`profile:${Object.keys(rest).join(",")}`, { action: "profile", patch: rest });
+    },
+    [sendLater],
+  );
+
+  const openAdd = useCallback((mode: AddMode = "link") => {
+    setAddMode(mode);
+    setAddOpen(true);
+  }, []);
+  const closeAdd = useCallback(() => setAddOpen(false), []);
+
+  const value = useMemo(
+    () => ({
+      items,
+      profile,
+      loaded,
+      error,
+      refresh,
+      addItem,
+      updateItem,
+      replaceItem,
+      removeItem,
+      moveItem,
+      moveToSection,
+      updateProfile,
+      addOpen,
+      addMode,
+      openAdd,
+      closeAdd,
+    }),
+    [items, profile, loaded, error, refresh, addItem, updateItem, replaceItem, removeItem, moveItem, moveToSection, updateProfile, addOpen, addMode, openAdd, closeAdd],
+  );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore(): Store {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error("useStore must be used inside StoreProvider");
+  return store;
+}
+
+/** One turn with the real agent (same rules and memory as the Telegram bot). */
+export async function askAgent(message: string) {
+  return call<{ reply: string; showItems: string[]; remembered: string[]; learned: string[]; moved: string[]; rejected: string[]; fallbackUsed: boolean }>("/api/ui/chat", { message });
+}
+
+export interface ChatLine {
+  id: string;
+  role: "user" | "agent";
+  text: string;
+  channel: "telegram" | "web";
+  createdAt: string;
+}
+
+/** The shared conversation with the agent: Telegram and this website, oldest first. */
+export async function loadConversation() {
+  return call<{ messages: ChatLine[] }>("/api/ui/chat");
+}
+
+/** Clear the conversation on the website and in Telegram (memory and preferences stay). */
+export async function clearConversation() {
+  return call<{ messages: number; telegramDeleted: number; telegramTooOld: number }>("/api/ui/chat/clear", {});
+}

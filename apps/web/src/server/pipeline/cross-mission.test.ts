@@ -89,7 +89,7 @@ describe("cross-mission analysis", () => {
       },
     };
     setLlm(liar);
-    await runCrossMission();
+    await runCrossMission("usr_default");
     const row = (await (await getDb()).select().from(schema.insights)).find((i) => i.offerId === "ph_021");
     expect(row?.verified).toBe(false);
     expect((await listInsights()).some((i) => i.offer?.id === "ph_021")).toBe(false);
@@ -107,7 +107,7 @@ describe("cross-mission analysis", () => {
           : base.generateStructured(args),
     });
     await (await getDb()).delete(schema.insights);
-    await runCrossMission();
+    await runCrossMission("usr_default");
     expect((await (await getDb()).select().from(schema.insights))).toHaveLength(0);
   });
 
@@ -115,7 +115,7 @@ describe("cross-mission analysis", () => {
     await demoTrio();
     const overlap = (await listInsights()).find((i) => i.type === "overlap")!;
     await insightFeedback(overlap.id, { action: "dismiss" });
-    await runCrossMission();
+    await runCrossMission("usr_default");
     expect((await listInsights()).filter((i) => i.type === "overlap")).toHaveLength(0);
   });
 });

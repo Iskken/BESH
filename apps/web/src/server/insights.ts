@@ -6,6 +6,7 @@ import { loadOffers } from "./providers/fixture";
 import { toOfferView } from "./views";
 import { consolidationMoney } from "./pipeline/cross-mission";
 import { newId, nowIso } from "./ids";
+import { currentUserId } from "./user";
 
 type InsightRow = typeof schema.insights.$inferSelect;
 
@@ -39,7 +40,7 @@ async function toView(i: InsightRow): Promise<InsightView> {
 /** GET /api/insights — verified and open only (plus accepted, so the plan stays visible). */
 export async function listInsights(opts: { includeAccepted?: boolean } = {}): Promise<InsightView[]> {
   const db = await getDb();
-  const rows = await db.select().from(schema.insights).orderBy(desc(schema.insights.createdAt));
+  const rows = await db.select().from(schema.insights).where(eq(schema.insights.userId, await currentUserId())).orderBy(desc(schema.insights.createdAt));
   const active = new Set((await db.select().from(schema.missions)).filter((m) => m.state !== "done").map((m) => m.id));
   const shown = rows
     .filter((i) => i.verified && (i.status === "open" || (opts.includeAccepted && i.status === "accepted")))
@@ -58,7 +59,7 @@ export async function insightFeedback(id: string, f: InsightFeedbackInput): Prom
   const rerun: { missionId: string; revision: number }[] = [];
   const record = async (action: string, payload: object) => {
     for (const missionId of i.missionIds) {
-      await db.insert(schema.feedback).values({ id: newId("fb"), missionId, insightId: id, action: `insight_${action}`, payload, createdAt: nowIso() });
+      await db.insert(schema.feedback).values({ id: newId("fb"), userId: i.userId, missionId, insightId: id, action: `insight_${action}`, payload, createdAt: nowIso() });
     }
   };
   if (f.action === "answer") {

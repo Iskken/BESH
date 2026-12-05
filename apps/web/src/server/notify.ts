@@ -6,6 +6,8 @@ import type { RankingRecord } from "./pipeline/mission";
 import { getSetting } from "./settings";
 import { newId, nowIso } from "./ids";
 import { logEvent } from "./log";
+import { currentUserId, telegramChatFor } from "./user";
+import { logTelegramMessage } from "./agent/telegram-log";
 
 /** Notification policy (architecture §6.6). All text and money are built in code, never by the LLM. */
 
@@ -15,21 +17,27 @@ export function dedupeKey(missionId: string, type: string, offerId: string | nul
   return `${missionId}:${type}:${offerId ?? "-"}:${price ?? "-"}`;
 }
 
+/** The bot token is enough: each user's chat comes from users.telegram_chat_id (TELEGRAM_CHAT_ID = default user's). */
 export function telegramConfigured(): boolean {
-  return !!process.env.TELEGRAM_BOT_TOKEN?.trim() && !!process.env.TELEGRAM_CHAT_ID?.trim();
+  return !!process.env.TELEGRAM_BOT_TOKEN?.trim();
 }
 
 export async function telegramEnabled(): Promise<boolean> {
   return telegramConfigured() && (await getSetting("telegram_enabled")) !== "off";
 }
 
-async function sendTelegram(text: string): Promise<boolean> {
+export async function sendTelegram(text: string, chatId: string | null = process.env.TELEGRAM_CHAT_ID?.trim() || null): Promise<boolean> {
+  if (!chatId) return false;
   try {
     const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
     });
+    if (res.ok) {
+      const json = (await res.json().catch(() => null)) as { result?: { message_id?: number } } | null;
+      await logTelegramMessage(chatId, json?.result?.message_id);
+    }
     return res.ok;
   } catch {
     return false;
@@ -47,18 +55,22 @@ export async function createNotification(n: { missionId: string; type: string; o
   const key = dedupeKey(n.missionId, n.type, n.offerId, n.price);
   const inserted = await db
     .insert(schema.notifications)
-    .values({ id: newId("ntf"), missionId: n.missionId, dedupeKey: key, channel: "in_app", title: n.title, body: n.body, state: "sent", offerId: n.offerId, price: n.price, createdAt: nowIso(), sentAt: nowIso() })
+    .values({ id: newId("ntf"), userId: mission.userId, missionId: n.missionId, dedupeKey: key, channel: "in_app", title: n.title, body: n.body, state: "sent", offerId: n.offerId, price: n.price, createdAt: nowIso(), sentAt: nowIso() })
     .onConflictDoNothing()
     .returning({ id: schema.notifications.id });
   if (inserted.length === 0) return false;
   logEvent("notification.created", { missionId: n.missionId, type: n.type });
-  if (await telegramEnabled()) {
+  const chatId = await telegramChatFor(mission.userId);
+  if (chatId && (await telegramEnabled())) {
     const id = newId("ntf");
     await db
       .insert(schema.notifications)
-      .values({ id, missionId: n.missionId, dedupeKey: `${key}:telegram`, channel: "telegram", title: n.title, body: n.body, state: "queued", offerId: n.offerId, price: n.price, createdAt: nowIso() })
+      .values({ id, userId: mission.userId, missionId: n.missionId, dedupeKey: `${key}:telegram`, channel: "telegram", title: n.title, body: n.body, state: "queued", offerId: n.offerId, price: n.price, createdAt: nowIso() })
       .onConflictDoNothing();
-    const ok = await sendTelegram(`${n.title}\n\n${n.body}\n\nhttp://localhost:3000/missions/${n.missionId}`);
+    // A link only helps when the app is reachable from the phone: set PUBLIC_APP_URL (e.g. a deployed URL) to include one.
+    const base = process.env.PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+    const link = base ? `\n\n${base}/missions/${n.missionId}` : "";
+    const ok = await sendTelegram(`${n.title}\n\n${n.body}${link}`, chatId);
     await db.update(schema.notifications).set({ state: ok ? "sent" : "failed", sentAt: ok ? nowIso() : null }).where(eq(schema.notifications.id, id));
   }
   return true;
@@ -159,5 +171,6 @@ export async function notifyPriceDrop(missionId: string, baseline: number | null
 
 export async function listNotifications(): Promise<NotificationView[]> {
   const db = await getDb();
-  return (await db.select().from(schema.notifications).orderBy(desc(schema.notifications.createdAt))).map((n) => ({ id: n.id, missionId: n.missionId, channel: n.channel, title: n.title, body: n.body, state: n.state, createdAt: n.createdAt }));
+  const userId = await currentUserId();
+  return (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId)).orderBy(desc(schema.notifications.createdAt))).map((n) => ({ id: n.id, missionId: n.missionId, channel: n.channel, title: n.title, body: n.body, state: n.state, createdAt: n.createdAt }));
 }

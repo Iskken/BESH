@@ -37,9 +37,10 @@ async function bump(m: MissionRow, extra: Partial<MissionRow> = {}): Promise<num
 
 async function recordFeedback(missionId: string, action: string, payload: unknown, extra: { recommendationId?: string | null; insightId?: string | null } = {}) {
   const db = await getDb();
+  const [m] = await db.select({ userId: schema.missions.userId }).from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);
   await db
     .insert(schema.feedback)
-    .values({ id: newId("fb"), missionId, action, payload: payload as object, recommendationId: extra.recommendationId ?? null, insightId: extra.insightId ?? null, createdAt: nowIso() });
+    .values({ id: newId("fb"), userId: m?.userId, missionId, action, payload: payload as object, recommendationId: extra.recommendationId ?? null, insightId: extra.insightId ?? null, createdAt: nowIso() });
 }
 
 function assertOpen(m: MissionRow) {
