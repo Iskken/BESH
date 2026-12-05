@@ -21,7 +21,8 @@ export class OpenAiAdapter implements LlmAdapter {
     opts: { provider?: "openai" | "gemini"; baseURL?: string } = {},
   ) {
     this.provider = opts.provider ?? "openai";
-    this.client = new OpenAI({ apiKey, baseURL: opts.baseURL });
+    // Fail fast instead of hanging the agent: one retry, 45 s per request.
+    this.client = new OpenAI({ apiKey, baseURL: opts.baseURL, timeout: 45_000, maxRetries: 1 });
   }
 
   async generateStructured<T>(args: GenerateArgs<T>): Promise<T> {

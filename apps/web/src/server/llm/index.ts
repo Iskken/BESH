@@ -12,8 +12,8 @@ type Env = Record<string, string | undefined>;
 export const DEFAULT_MODELS = {
   anthropic: "claude-sonnet-5-5",
   openai: "gpt-5-mini",
-  // Google's rolling alias for the current Flash model; pin a specific id with LLM_MODEL.
-  gemini: "gemini-flash-latest",
+  // Stable Flash model. The rolling "gemini-flash-latest" alias hung on structured output (5 Dec 2026).
+  gemini: "gemini-3.5-flash",
 } as const;
 
 export interface ProviderChoice {
