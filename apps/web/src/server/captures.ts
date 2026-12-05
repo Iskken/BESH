@@ -5,6 +5,7 @@ export { canonicalizeUrl };
 import { getDb, isUniqueViolation, schema } from "./db";
 import { ensureSeeded } from "./seed";
 import { newId, nowIso } from "./ids";
+import { currentUserId } from "./user";
 
 export interface CaptureResult {
   created: boolean;
@@ -38,6 +39,7 @@ export async function createCapture(input: CaptureInput): Promise<CaptureResult>
   if (!input.brand && !input.model && !input.gtin) warnings.push("No brand, model or GTIN found; exact matching may be weak.");
 
   const now = nowIso();
+  const userId = await currentUserId();
   const captureId = newId("cap");
   const missionId = newId("mis");
   try {
@@ -58,6 +60,7 @@ export async function createCapture(input: CaptureInput): Promise<CaptureResult>
     await tx.insert(schema.captures)
       .values({
         id: captureId,
+        userId,
         url: input.url,
         canonicalUrl: canonicalizeUrl(input.url),
         title: input.title.trim(),
@@ -76,6 +79,7 @@ export async function createCapture(input: CaptureInput): Promise<CaptureResult>
     await tx.insert(schema.missions)
       .values({
         id: missionId,
+        userId,
         captureId,
         state: "active",
         researchStatus: "researching",

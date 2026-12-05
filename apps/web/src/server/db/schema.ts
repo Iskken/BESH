@@ -3,8 +3,29 @@ import type { ProductDetails } from "@lurk/shared";
 
 /** Tables per architecture §4.2. Extra columns are marked "(added)". */
 
+/** The user every row belongs to when nobody says otherwise (the extension, old rows). */
+export const DEFAULT_USER_ID = "usr_default";
+
+/** (agent branch) People using Lurk. Catalog tables (offers, price_observations) stay shared. */
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  persona: text("persona"),
+  about: text("about"),
+  /** Telegram chat this user talks to the bot from (unique when set). */
+  telegramChatId: text("telegram_chat_id").unique(),
+  createdAt: text("created_at").notNull(),
+});
+
+const userId = () =>
+  text("user_id")
+    .notNull()
+    .default(DEFAULT_USER_ID)
+    .references(() => users.id);
+
 export const captures = pgTable("captures", {
   id: text("id").primaryKey(),
+  userId: userId(),
   url: text("url").notNull(),
   canonicalUrl: text("canonical_url").notNull(),
   title: text("title").notNull(),
@@ -24,6 +45,7 @@ export const captures = pgTable("captures", {
 
 export const missions = pgTable("missions", {
   id: text("id").primaryKey(),
+  userId: userId(),
   captureId: text("capture_id")
     .notNull()
     .references(() => captures.id),
@@ -122,6 +144,7 @@ export const recommendations = pgTable(
 
 export const insights = pgTable("insights", {
   id: text("id").primaryKey(),
+  userId: userId(),
   type: text("type", { enum: ["overlap", "duplicate", "priority", "conflict", "shipping_combo"] }).notNull(),
   missionIds: jsonb("mission_ids").$type<string[]>().notNull(),
   offerId: text("offer_id"),
@@ -137,6 +160,7 @@ export const insights = pgTable("insights", {
 
 export const feedback = pgTable("feedback", {
   id: text("id").primaryKey(),
+  userId: userId(),
   missionId: text("mission_id"),
   recommendationId: text("recommendation_id"),
   insightId: text("insight_id"),
@@ -147,6 +171,7 @@ export const feedback = pgTable("feedback", {
 
 export const notifications = pgTable("notifications", {
   id: text("id").primaryKey(),
+  userId: userId(),
   /** Optional since the agent branch: memory reminders aren't tied to an item. */
   missionId: text("mission_id"),
   dedupeKey: text("dedupe_key").notNull().unique(),
@@ -197,6 +222,7 @@ export const userMemory = pgTable(
   "user_memory",
   {
     id: text("id").primaryKey(),
+    userId: userId(),
     kind: text("kind", { enum: ["fact", "goal", "reminder"] }).notNull(),
     content: text("content").notNull(),
     /** When to remind the user (reminders only), ISO timestamp. */
@@ -215,6 +241,7 @@ export const userPreferences = pgTable(
   "user_preferences",
   {
     id: text("id").primaryKey(),
+    userId: userId(),
     /** e.g. brand, condition, retailer, price_sensitivity, category */
     key: text("key").notNull(),
     value: text("value").notNull(),
@@ -232,6 +259,7 @@ export const chatMessages = pgTable(
   "chat_messages",
   {
     id: text("id").primaryKey(),
+    userId: userId(),
     channel: text("channel", { enum: ["telegram", "web"] }).notNull(),
     role: text("role", { enum: ["user", "agent"] }).notNull(),
     text: text("text").notNull(),

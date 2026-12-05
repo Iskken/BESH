@@ -1,4 +1,5 @@
 import { desc, eq, inArray } from "drizzle-orm";
+import { currentUserId } from "./user";
 import {
   huf,
   needsConfirmation,
@@ -179,7 +180,7 @@ export function moneyHeadline(missions: MissionRow[], captures: Map<string, Capt
 
 export async function listMissions(state?: string): Promise<{ missions: MissionSummary[]; headline: MoneyHeadline }> {
   const db = await getDb();
-  const all = await db.select().from(schema.missions).orderBy(desc(schema.missions.createdAt));
+  const all = await db.select().from(schema.missions).where(eq(schema.missions.userId, await currentUserId())).orderBy(desc(schema.missions.createdAt));
   const captures = new Map((await db.select().from(schema.captures)).map((c) => [c.id, c]));
   const recs = await latestRecommendations(all.map((m) => m.id));
   const offers = await offersById();

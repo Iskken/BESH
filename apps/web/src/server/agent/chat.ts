@@ -55,15 +55,15 @@ export interface ChatResult {
   fallbackUsed: boolean;
 }
 
-export async function chat(message: string, channel: "telegram" | "web" = "telegram", telegramMessageId?: number): Promise<ChatResult> {
+export async function chat(userId: string, message: string, channel: "telegram" | "web" = "telegram", telegramMessageId?: number): Promise<ChatResult> {
   const db = await getDb();
-  const ctx = await loadContext();
+  const ctx = await loadContext(userId);
   const input = chatInput(ctx, message);
   const idx = offerIndex(ctx);
   const offerIds = new Set(idx.keys());
   const memIds = new Set(ctx.memory.map((m) => m.id));
   const missionIds = new Set(ctx.items.map((i) => i.missionId));
-  await db.insert(schema.chatMessages).values({ id: newId("chat"), channel, role: "user", text: message, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
+  await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "user", text: message, telegramMessageId: telegramMessageId ?? null, createdAt: nowIso() });
 
   const r = await runPrompt(chatPrompt, input, {
     fallback: () => ({ reply: "Sorry, I couldn't think that through just now. Try again in a moment?", remember: [], forget: [], completeReminders: [], preferences: [], priorities: [] }),
@@ -80,7 +80,7 @@ export async function chat(message: string, channel: "telegram" | "web" = "teleg
   const remembered: string[] = [];
   for (const m of o.remember) {
     if (!m.content.trim()) continue;
-    await remember({ kind: m.kind, content: m.content.trim(), remindAt: m.remindAt ? new Date(m.remindAt).toISOString() : null, missionId: m.missionId, source: channel === "telegram" ? "telegram" : "action" });
+    await remember(userId, { kind: m.kind, content: m.content.trim(), remindAt: m.remindAt ? new Date(m.remindAt).toISOString() : null, missionId: m.missionId, source: channel === "telegram" ? "telegram" : "action" });
     remembered.push(m.content.trim());
   }
   let forgot = 0;
@@ -89,7 +89,7 @@ export async function chat(message: string, channel: "telegram" | "web" = "teleg
   const learned: string[] = [];
   for (const p of o.preferences) {
     if (!p.key.trim() || !p.value.trim()) continue;
-    await learnPreference({ ...p, source: channel, note: p.note.slice(0, 200) });
+    await learnPreference(userId, { ...p, source: channel, note: p.note.slice(0, 200) });
     learned.push(`${p.direction} ${p.key}=${p.value}`);
   }
   const moved: string[] = [];
@@ -99,6 +99,6 @@ export async function chat(message: string, channel: "telegram" | "web" = "teleg
   }
 
   const reply = renderTemplate(o.reply, idx);
-  await db.insert(schema.chatMessages).values({ id: newId("chat"), channel, role: "agent", text: reply, telegramMessageId: null, createdAt: nowIso() });
+  await db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel, role: "agent", text: reply, telegramMessageId: null, createdAt: nowIso() });
   return { reply, remembered, forgot, learned, moved, fallbackUsed: r.fallbackUsed };
 }

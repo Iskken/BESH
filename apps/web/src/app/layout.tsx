@@ -4,6 +4,8 @@ import "./globals.css";
 import { catalogHasPlaceholders } from "@/server/catalog-status";
 import { NotificationBell } from "@/components/notification-bell";
 import { chooseProvider } from "@/server/llm";
+import { UserSwitcher } from "@/components/user-switcher";
+import { currentUserId, listUsers } from "@/server/user";
 
 export const metadata: Metadata = {
   title: "Lurk",
@@ -24,6 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const placeholder = await catalogHasPlaceholders();
   const llm = chooseProvider();
+  const [users, me] = await Promise.all([listUsers(), currentUserId()]);
   return (
     <html lang="en">
       <body className="min-h-screen">
@@ -38,7 +41,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="text-[19px] font-bold tracking-[-0.02em]">
               lurk<span className="text-[var(--saffron)]">.</span>
             </Link>
-            <NotificationBell />
+            <div className="flex items-center gap-3">
+              <UserSwitcher users={users.map((u) => ({ id: u.id, name: u.name, persona: u.persona }))} current={me} />
+              <NotificationBell />
+            </div>
           </nav>
         </header>
         <div className="mx-auto max-w-5xl px-5 pb-20 pt-8">{children}</div>

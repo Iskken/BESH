@@ -1,4 +1,4 @@
-import { desc, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { priceStats, totalOf, type PriceStats } from "./prices";
 
@@ -52,6 +52,8 @@ export interface PreferenceFact {
 }
 
 export interface AgentContext {
+  userId: string;
+  userName: string;
   now: string;
   items: WishItem[];
   memory: MemoryFact[];
@@ -59,9 +61,10 @@ export interface AgentContext {
   history: { role: "user" | "agent"; text: string; createdAt: string }[];
 }
 
-export async function loadContext(nowMs = Date.now()): Promise<AgentContext> {
+export async function loadContext(userId: string, nowMs = Date.now()): Promise<AgentContext> {
   const db = await getDb();
-  const missions = await db.select().from(schema.missions).where(ne(schema.missions.state, "done"));
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  const missions = await db.select().from(schema.missions).where(and(eq(schema.missions.userId, userId), ne(schema.missions.state, "done")));
   const captureIds = missions.map((m) => m.captureId);
   const missionIds = missions.map((m) => m.id);
   const captures = captureIds.length ? await db.select().from(schema.captures).where(inArray(schema.captures.id, captureIds)) : [];
@@ -123,14 +126,14 @@ export async function loadContext(nowMs = Date.now()): Promise<AgentContext> {
   }
   items.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 
-  const memory = (await db.select().from(schema.userMemory)).filter((x) => x.status === "active")
+  const memory = (await db.select().from(schema.userMemory).where(eq(schema.userMemory.userId, userId))).filter((x) => x.status === "active")
     .map((x) => ({ id: x.id, kind: x.kind, content: x.content, remindAt: x.remindAt, missionId: x.missionId, createdAt: x.createdAt }));
-  const preferences = (await db.select().from(schema.userPreferences))
+  const preferences = (await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, userId)))
     .map((x) => ({ id: x.id, key: x.key, value: x.value, direction: x.direction, strength: x.strength }));
-  const history = (await db.select().from(schema.chatMessages).orderBy(desc(schema.chatMessages.createdAt)).limit(20))
+  const history = (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.userId, userId)).orderBy(desc(schema.chatMessages.createdAt)).limit(20))
     .reverse().map((x) => ({ role: x.role, text: x.text, createdAt: x.createdAt }));
 
-  return { now: new Date(nowMs).toISOString(), items, memory, preferences, history };
+  return { userId, userName: user?.name ?? "you", now: new Date(nowMs).toISOString(), items, memory, preferences, history };
 }
 
 function hostOf(url: string): string {

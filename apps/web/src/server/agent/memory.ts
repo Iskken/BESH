@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 
@@ -12,9 +12,9 @@ export interface MemoryInput {
   source: "telegram" | "comment" | "action" | "seed";
 }
 
-export async function remember(m: MemoryInput): Promise<string> {
+export async function remember(userId: string, m: MemoryInput): Promise<string> {
   const db = await getDb();
-  const existing = await db.select().from(schema.userMemory).where(eq(schema.userMemory.status, "active"));
+  const existing = await db.select().from(schema.userMemory).where(and(eq(schema.userMemory.userId, userId), eq(schema.userMemory.status, "active")));
   const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const dupe = existing.find((e) => norm(e.content) === norm(m.content));
   if (dupe) {
@@ -22,7 +22,7 @@ export async function remember(m: MemoryInput): Promise<string> {
     return dupe.id;
   }
   const id = newId("mem");
-  await db.insert(schema.userMemory).values({ id, ...m, status: "active", createdAt: nowIso(), updatedAt: nowIso() });
+  await db.insert(schema.userMemory).values({ id, userId, ...m, status: "active", createdAt: nowIso(), updatedAt: nowIso() });
   return id;
 }
 
@@ -63,15 +63,15 @@ export function mergePreference(old: PreferenceRow | null, u: PreferenceUpdate, 
 const round = (n: number) => Math.round(n * 100) / 100;
 const normKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
 
-export async function learnPreference(u: PreferenceUpdate): Promise<void> {
+export async function learnPreference(userId: string, u: PreferenceUpdate): Promise<void> {
   const db = await getDb();
   const key = normKey(u.key);
   const value = u.value.trim().toLowerCase();
-  const all = await db.select().from(schema.userPreferences);
+  const all = await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, userId));
   const old = all.find((p) => p.key === key && p.value === value) ?? null;
   const merged = mergePreference(old, { ...u, key, value }, nowIso());
   if (old) await db.update(schema.userPreferences).set({ ...merged, updatedAt: nowIso() }).where(eq(schema.userPreferences.id, old.id));
-  else await db.insert(schema.userPreferences).values({ id: newId("pref"), key, value, ...merged, updatedAt: nowIso() });
+  else await db.insert(schema.userPreferences).values({ id: newId("pref"), userId, key, value, ...merged, updatedAt: nowIso() });
 }
 
 /**
@@ -79,32 +79,33 @@ export async function learnPreference(u: PreferenceUpdate): Promise<void> {
  * accepted offer → likes that retailer/brand/condition; rejected offer → avoids that brand.
  * Each feedback row is learned from once (tracked in settings).
  */
-export async function learnFromActions(): Promise<number> {
+export async function learnFromActions(userId: string): Promise<number> {
   const db = await getDb();
-  const [mark] = await db.select().from(schema.settings).where(eq(schema.settings.key, "agent_learned_until"));
+  const markKey = `agent_learned_until:${userId}`;
+  const [mark] = await db.select().from(schema.settings).where(eq(schema.settings.key, markKey));
   const since = mark?.value ?? "";
-  const rows = (await db.select().from(schema.feedback)).filter((f) => f.createdAt > since).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const rows = (await db.select().from(schema.feedback).where(eq(schema.feedback.userId, userId))).filter((f) => f.createdAt > since).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const offers = await db.select().from(schema.offers);
   let n = 0;
   for (const f of rows) {
     const p = (f.payload ?? {}) as { offerId?: string; paidAmount?: number };
     const o = p.offerId ? offers.find((x) => x.id === p.offerId) : undefined;
     if (f.action === "reject_offer" && o?.brand) {
-      await learnPreference({ key: "brand", value: o.brand, direction: "avoids", strength: 0.3, source: "action", note: `Rejected ${o.title}` });
+      await learnPreference(userId, { key: "brand", value: o.brand, direction: "avoids", strength: 0.3, source: "action", note: `Rejected ${o.title}` });
       n++;
     }
     if (f.action === "accept_offer" && o) {
-      await learnPreference({ key: "retailer", value: o.retailer, direction: "likes", strength: 0.3, source: "action", note: `Chose ${o.title}` });
-      if (o.condition !== "new") await learnPreference({ key: "condition", value: o.condition, direction: "likes", strength: 0.4, source: "action", note: `Chose a ${o.condition} offer` });
-      if (o.brand) await learnPreference({ key: "brand", value: o.brand, direction: "likes", strength: 0.2, source: "action", note: `Chose ${o.title}` });
+      await learnPreference(userId, { key: "retailer", value: o.retailer, direction: "likes", strength: 0.3, source: "action", note: `Chose ${o.title}` });
+      if (o.condition !== "new") await learnPreference(userId, { key: "condition", value: o.condition, direction: "likes", strength: 0.4, source: "action", note: `Chose a ${o.condition} offer` });
+      if (o.brand) await learnPreference(userId, { key: "brand", value: o.brand, direction: "likes", strength: 0.2, source: "action", note: `Chose ${o.title}` });
       n++;
     }
     if (f.action === "not_interested") {
-      await learnPreference({ key: "impulse_saves", value: "often_dropped", direction: "likes", strength: 0.2, source: "action", note: "Marked an item as not interested" });
+      await learnPreference(userId, { key: "impulse_saves", value: "often_dropped", direction: "likes", strength: 0.2, source: "action", note: "Marked an item as not interested" });
       n++;
     }
   }
   const last = rows[rows.length - 1]?.createdAt;
-  if (last) await db.insert(schema.settings).values({ key: "agent_learned_until", value: last }).onConflictDoUpdate({ target: schema.settings.key, set: { value: last } });
+  if (last) await db.insert(schema.settings).values({ key: markKey, value: last }).onConflictDoUpdate({ target: schema.settings.key, set: { value: last } });
   return n;
 }

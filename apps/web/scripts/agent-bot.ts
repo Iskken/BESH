@@ -1,7 +1,9 @@
 // Lurk agent on Telegram: chat with the agent, plus a proactive check every minute
-// (price lows, goal nudges, due reminders). Run while demoing:  pnpm agent:bot
+// (price lows, goal nudges, due reminders) for every user. Run while demoing:  pnpm agent:bot
 //
-// Only messages from TELEGRAM_CHAT_ID are answered; anyone else is ignored.
+// Many users: each Telegram chat is linked to one Lurk user (users.telegram_chat_id).
+// An unlinked chat can pick a user with /iam <name> or start fresh with /new.
+// TELEGRAM_CHAT_ID (optional) is treated as the default user's chat.
 // Uses long polling (getUpdates). If the bot has a webhook set, or another process is
 // polling the same bot, Telegram returns 409 and this script says so.
 import "./env";
@@ -9,15 +11,19 @@ import { dbLabel } from "../src/server/db";
 import { chat } from "../src/server/agent/chat";
 import { loadContext } from "../src/server/agent/context";
 import { prioritize } from "../src/server/agent/priority";
-import { tick } from "../src/server/agent/proactive";
+import { tick, tickAll } from "../src/server/agent/proactive";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "../src/server/db";
+import { newId, nowIso } from "../src/server/ids";
+import { DEFAULT_USER_ID, listUsers, userByTelegramChat } from "../src/server/user";
 import { learnFromActions } from "../src/server/agent/memory";
 import { money } from "../src/server/agent/render";
 import { chooseProvider } from "../src/server/llm";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim();
-const CHAT_ID = process.env.TELEGRAM_CHAT_ID?.trim();
-if (!TOKEN || !CHAT_ID) {
-  console.error("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in apps/web/.env.local.");
+const DEFAULT_CHAT = process.env.TELEGRAM_CHAT_ID?.trim() || null;
+if (!TOKEN) {
+  console.error("Set TELEGRAM_BOT_TOKEN in apps/web/.env.local (the whole string, digits:letters).");
   process.exit(1);
 }
 const API = `https://api.telegram.org/bot${TOKEN}`;
@@ -29,12 +35,12 @@ async function tg(method: string, body: object): Promise<any> {
   if (!res.ok) throw Object.assign(new Error(`${method} ${res.status}: ${json.description ?? ""}`), { status: res.status });
   return json.result;
 }
-const send = (text: string) => tg("sendMessage", { chat_id: CHAT_ID, text, disable_web_page_preview: true });
+const send = (chatId: string, text: string) => tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
 
 const BUCKET_LABEL = { urgent: "🔴 Urgent", planned: "🟡 Planned", someday: "🟢 Someday", unsorted: "⚪ Unsorted" } as const;
 
-async function listText(): Promise<string> {
-  const ctx = await loadContext();
+async function listText(userId: string): Promise<string> {
+  const ctx = await loadContext(userId);
   if (!ctx.items.length) return "Your wishlist is empty.";
   const lines: string[] = [];
   for (const b of ["urgent", "planned", "someday", "unsorted"] as const) {
@@ -52,8 +58,8 @@ async function listText(): Promise<string> {
   return lines.join("\n").trim();
 }
 
-async function memoryText(): Promise<string> {
-  const ctx = await loadContext();
+async function memoryText(userId: string): Promise<string> {
+  const ctx = await loadContext(userId);
   const mem = ctx.memory.map((m) => `• [${m.kind}] ${m.content}${m.remindAt ? ` (remind ${new Date(m.remindAt).toLocaleString("en-GB", { timeZone: "Europe/Budapest" })})` : ""}`);
   const prefs = ctx.preferences.sort((a, b) => b.strength - a.strength).map((p) => `• ${p.direction} ${p.key}: ${p.value} (${Math.round(p.strength * 100)}%)`);
   return [`What I remember:\n${mem.join("\n") || "(nothing yet)"}`, `What I've learned you like:\n${prefs.join("\n") || "(nothing yet)"}`].join("\n\n");
@@ -63,36 +69,79 @@ const HELP = `I'm Lurk, your shopping agent. Just talk to me, e.g. "I want new w
 /list — your wishlist by priority
 /sort — re-sort the wishlist by urgency
 /memory — what I remember and have learned about you
-/check — run price and reminder checks now`;
+/check — run price and reminder checks now
+/whoami — which Lurk user this chat is linked to`;
 
-async function handle(text: string, messageId: number) {
+async function resolveUser(chatId: string) {
+  const u = await userByTelegramChat(chatId);
+  if (u) return u;
+  if (chatId === DEFAULT_CHAT) return (await listUsers()).find((x) => x.id === DEFAULT_USER_ID) ?? null;
+  return null;
+}
+
+async function linkChat(chatId: string, userId: string) {
+  const db = await getDb();
+  await db.update(schema.users).set({ telegramChatId: null }).where(eq(schema.users.telegramChatId, chatId));
+  await db.update(schema.users).set({ telegramChatId: chatId }).where(eq(schema.users.id, userId));
+}
+
+/** Unlinked chat: choose an existing (unlinked) user, or create a new one. */
+async function onboard(chatId: string, text: string, firstName: string) {
+  const [cmd, ...rest] = text.trim().split(/\s+/);
+  const users = await listUsers();
+  const free = users.filter((u) => !u.telegramChatId);
+  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (cmd.toLowerCase() === "/iam" && rest.length) {
+    const want = norm(rest.join(" "));
+    const u = users.find((x) => norm(x.name) === want || x.id === `usr_${want}`);
+    if (!u) return send(chatId, `No user called "${rest.join(" ")}". Free users: ${free.map((x) => x.name).join(", ") || "none"}.`);
+    if (u.telegramChatId && u.telegramChatId !== chatId) return send(chatId, `${u.name} is already linked to another Telegram chat.`);
+    await linkChat(chatId, u.id);
+    return send(chatId, `Linked. You're ${u.name}${u.persona ? ` (${u.persona})` : ""}.\n\n${HELP}`);
+  }
+  if (cmd.toLowerCase() === "/new") {
+    const db = await getDb();
+    const id = newId("usr");
+    await db.insert(schema.users).values({ id, name: firstName || "New user", persona: null, about: null, telegramChatId: chatId, createdAt: nowIso() });
+    return send(chatId, `Welcome, ${firstName || "there"}! Your wishlist is empty for now.\n\n${HELP}`);
+  }
+  return send(chatId, `Hi! This chat isn't linked to a Lurk user yet.\nPick one: ${free.map((u) => `/iam ${u.name}`).join("  ") || "(none free)"}\nOr start fresh: /new`);
+}
+
+async function handle(chatId: string, text: string, messageId: number, firstName: string) {
+  const user = await resolveUser(chatId);
+  if (!user) return onboard(chatId, text, firstName);
+  const send1 = (t: string) => send(chatId, t);
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
-  if (cmd === "/start" || cmd === "/help") return send(HELP);
-  if (cmd === "/list") return send(await listText());
-  if (cmd === "/memory") return send(await memoryText());
+  if (cmd === "/start" || cmd === "/help") return send1(`Hi ${user.name}!\n\n${HELP}`);
+  if (cmd === "/whoami") return send1(`This chat is ${user.name}${user.persona ? ` (${user.persona})` : ""}. Switch with /iam <name>.`);
+  if (cmd === "/iam") return onboard(chatId, text, firstName);
+  if (cmd === "/list") return send1(await listText(user.id));
+  if (cmd === "/memory") return send1(await memoryText(user.id));
   if (cmd === "/sort") {
-    const r = await prioritize(await loadContext());
-    return send(`${r.fallbackUsed ? "Sorted with simple rules (AI unavailable).\n\n" : ""}${await listText()}`);
+    const r = await prioritize(await loadContext(user.id));
+    return send1(`${r.fallbackUsed ? "Sorted with simple rules (AI unavailable).\n\n" : ""}${await listText(user.id)}`);
   }
   if (cmd === "/check") {
-    const r = await tick();
-    return send(`Checked. Price alerts: ${r.priceLows}, goal nudges: ${r.goalNudges}, reminders: ${r.reminders}.`);
+    const r = await tick(user.id);
+    return send1(`Checked. Price alerts: ${r.priceLows}, goal nudges: ${r.goalNudges}, reminders: ${r.reminders}.`);
   }
-  await tg("sendChatAction", { chat_id: CHAT_ID, action: "typing" }).catch(() => {});
-  const r = await chat(text, "telegram", messageId);
+  await tg("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+  const r = await chat(user.id, text, "telegram", messageId);
   const notes = [
     ...r.remembered.map((m) => `🧠 Remembered: ${m}`),
     ...r.learned.map((p) => `✨ Learned: ${p}`),
     ...r.moved.map((m) => `↕️ Moved: ${m}`),
   ];
-  await send([r.reply, notes.join("\n")].filter(Boolean).join("\n\n"));
+  await send1([r.reply, notes.join("\n")].filter(Boolean).join("\n\n"));
 }
 
 async function runTick() {
   try {
-    await learnFromActions();
-    const r = await tick();
-    if (r.priceLows || r.reminders || r.goalNudges) console.log(`[tick] price alerts ${r.priceLows}, goal nudges ${r.goalNudges}, reminders ${r.reminders}`);
+    for (const u of await listUsers()) await learnFromActions(u.id);
+    const all = await tickAll();
+    for (const [id, r] of Object.entries(all))
+      if (r.priceLows || r.reminders || r.goalNudges) console.log(`[tick] ${id}: price alerts ${r.priceLows}, goal nudges ${r.goalNudges}, reminders ${r.reminders}`);
   } catch (e) {
     console.error("[tick] failed:", (e as Error).message);
   }
@@ -100,11 +149,11 @@ async function runTick() {
 
 console.log(`Lurk agent bot · database ${dbLabel()} · AI ${chooseProvider().provider} (${chooseProvider().reason}) · checks every ${TICK_MS / 1000}s`);
 // Sort anything that has no priority yet, then start.
-{
-  const ctx = await loadContext();
+for (const u of await listUsers()) {
+  const ctx = await loadContext(u.id);
   if (ctx.items.some((i) => !i.priority)) {
     const r = await prioritize(ctx);
-    console.log(`Sorted ${r.output.items.length} items${r.fallbackUsed ? " (rule fallback)" : ""}.`);
+    console.log(`Sorted ${r.output.items.length} items for ${u.name}${r.fallbackUsed ? " (rule fallback)" : ""}.`);
   }
 }
 await runTick();
@@ -118,14 +167,12 @@ for (;;) {
       offset = u.update_id + 1;
       const msg = u.message;
       if (!msg?.text) continue;
-      if (String(msg.chat.id) !== CHAT_ID) {
-        console.warn(`Ignored a message from chat ${msg.chat.id} (not TELEGRAM_CHAT_ID).`);
-        continue;
-      }
-      console.log(`> ${msg.text}`);
-      await handle(msg.text, msg.message_id).catch(async (e) => {
+      if (msg.chat.type !== "private") continue;
+      const chatId = String(msg.chat.id);
+      console.log(`> [${chatId}] ${msg.text}`);
+      await handle(chatId, msg.text, msg.message_id, msg.from?.first_name ?? "").catch(async (e) => {
         console.error("handle failed:", e);
-        await send("Something went wrong on my side. Try again?").catch(() => {});
+        await send(chatId, "Something went wrong on my side. Try again?").catch(() => {});
       });
     }
   } catch (e) {

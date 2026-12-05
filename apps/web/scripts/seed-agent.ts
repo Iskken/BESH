@@ -1,8 +1,9 @@
-// Load one mock persona from data/mock/wishlists.json into the AGENT database, with
-// 60 days of simulated price history per offer. Wipes Lurk's tables first.
+// Load the mock personas from data/mock/wishlists.json into the AGENT database as separate users,
+// with 60 days of simulated price history per offer. Wipes Lurk's data first; users are upserted
+// so Telegram links survive a re-seed.
 //
-//   pnpm seed:agent            # loads Anna
-//   pnpm seed:agent gergo      # loads Gergő (anna | bence | dora | gergo)
+//   pnpm seed:agent            # all four users (Anna, Bence, Dóra, Gergő)
+//   pnpm seed:agent gergo      # only Gergő
 //
 // Refuses to run unless DATABASE_URL points at a database whose name contains "agent",
 // so it can never wipe the shared team database.
@@ -10,6 +11,7 @@ import "./env";
 import fs from "node:fs";
 import path from "node:path";
 import { closeDb, getDb, schema } from "../src/server/db";
+import { nowIso } from "../src/server/ids";
 
 type Product = {
   title: string; brand: string; model: string; category: string; retailer: string;
@@ -30,9 +32,9 @@ if (!dbName.includes("agent")) {
 
 const file = path.resolve(import.meta.dirname, "../../../data/mock/wishlists.json");
 const data: Data = JSON.parse(fs.readFileSync(file, "utf8"));
-const want = (process.argv[2] ?? "anna").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const user = data.users.find((u) => u.id === `usr_${want}`);
-if (!user) {
+const want = process.argv[2]?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const users = want ? data.users.filter((u) => u.id === `usr_${want}`) : data.users;
+if (!users.length) {
   console.error(`Unknown persona "${process.argv[2]}". Pick one of: ${data.users.map((u) => u.id.slice(4)).join(", ")}`);
   process.exit(1);
 }
@@ -103,18 +105,22 @@ await db.transaction(async (tx) => {
     }
   }
 
+  for (const user of users) {
+  await tx.insert(schema.users)
+    .values({ id: user.id, name: user.name, persona: user.persona, about: user.about, telegramChatId: null, createdAt: nowIso() })
+    .onConflictDoUpdate({ target: schema.users.id, set: { name: user.name, persona: user.persona, about: user.about } });
   for (const item of user.wishlist) {
     const capId = `cap_${item.id}`;
     const misId = `mis_${item.id}`;
     const origOffer = `off_${item.id}`;
     await tx.insert(schema.captures).values({
-      id: capId, url: item.product.url, canonicalUrl: item.product.url, title: item.product.title,
+      id: capId, userId: user.id, url: item.product.url, canonicalUrl: item.product.url, title: item.product.title,
       brand: item.product.brand, model: item.product.model, gtin: null, imageUrl: null,
       price: item.product.price, currency: "HUF", rawComment: item.comment, details: null,
       extraction: { source: "mock" }, idempotencyKey: `mock_${item.id}`, createdAt: item.savedAt,
     });
     await tx.insert(schema.missions).values({
-      id: misId, captureId: capId, state: "active", researchStatus: "ready", revision: 1, intent: null,
+      id: misId, userId: user.id, captureId: capId, state: "active", researchStatus: "ready", revision: 1, intent: null,
       intentRevision: null, priority: null, resolution: null, paidAmount: null, alternativesOptIn: false,
       createdAt: item.savedAt, updatedAt: item.savedAt,
     });
@@ -134,9 +140,10 @@ await db.transaction(async (tx) => {
       ranking: { mock: true }, fallbackUsed: [], coolOffUntil: null, createdAt: item.savedAt,
     });
   }
+  }
 });
 
-const alts = user.wishlist.reduce((s, i) => s + i.alternatives.length, 0);
-console.log(`Loaded ${user.name} (${user.persona}) into "${dbName}": ${user.wishlist.length} items, ${alts} alternatives, ${seq} price observations.`);
+for (const u of users) console.log(`Loaded ${u.name} (${u.persona}) as ${u.id}: ${u.wishlist.length} items, ${u.wishlist.reduce((s, i) => s + i.alternatives.length, 0)} alternatives.`);
+console.log(`Database "${dbName}": ${seq} simulated price observations.`);
 console.log(`Price patterns: ${Object.entries(patterns).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 await closeDb();

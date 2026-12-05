@@ -42,6 +42,10 @@ export async function seedDatabase(): Promise<{ offers: number; placeholder: boo
   const db = await getDb();
   const { catalog, file, placeholder } = loadCatalog();
   await db.transaction(async (tx) => {
+    await tx.delete(schema.itemPriorities);
+    await tx.delete(schema.chatMessages);
+    await tx.delete(schema.userMemory);
+    await tx.delete(schema.userPreferences);
     await tx.delete(schema.notifications);
     await tx.delete(schema.feedback);
     await tx.delete(schema.insights);

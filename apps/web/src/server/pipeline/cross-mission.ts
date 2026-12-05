@@ -37,9 +37,9 @@ interface MissionContext {
   needs: string[];
 }
 
-async function loadContext(): Promise<MissionContext[]> {
+async function loadContext(userId: string): Promise<MissionContext[]> {
   const db = await getDb();
-  const missions = (await db.select().from(schema.missions).orderBy(schema.missions.createdAt)).filter((m) => ACTIVE.has(m.state));
+  const missions = (await db.select().from(schema.missions).orderBy(schema.missions.createdAt)).filter((m) => ACTIVE.has(m.state) && m.userId === userId);
   if (!missions.length) return [];
   const captures = new Map((await db.select().from(schema.captures)).map((c) => [c.id, c]));
   const reqs = await db.select().from(schema.requirements).where(inArray(schema.requirements.missionId, missions.map((m) => m.id)));
@@ -128,8 +128,9 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].so
  * Run cross-mission analysis over active missions; replaces open, unanswered insights.
  * Triggered after any recommendation is written and on demand from the insights panel.
  */
-export async function runCrossMission(): Promise<{ created: number }> {
-  const contexts = await loadContext();
+/** Cross-mission analysis for one user (insights never mix two people's wishlists). */
+export async function runCrossMission(userId: string): Promise<{ created: number }> {
+  const contexts = await loadContext(userId);
   if (contexts.length < 2) return { created: 0 };
   const offers = new Map((await loadOffers()).map((o) => [o.id, o]));
   const recs = await latestRecommendations(contexts.map((c) => c.mission.id));
@@ -170,7 +171,7 @@ export async function runCrossMission(): Promise<{ created: number }> {
 
   const ctx = new Map(contexts.map((c) => [c.mission.id, c]));
   const db = await getDb();
-  const existing = await db.select().from(schema.insights);
+  const existing = await db.select().from(schema.insights).where(eq(schema.insights.userId, userId));
   // Keep insights the user acted on; replace open, unanswered ones.
   const kept = existing.filter((i) => i.status !== "open" || i.answer != null);
   let created = 0;
@@ -184,6 +185,7 @@ export async function runCrossMission(): Promise<{ created: number }> {
       await tx.insert(schema.insights)
         .values({
           id: newId("ins"),
+          userId,
           type: p.type,
           missionIds: ids,
           offerId: p.offerId,

@@ -3,6 +3,7 @@ import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
 import { createNotification, sendTelegram, telegramEnabled } from "../notify";
+import { telegramChatFor } from "../user";
 import { loadContext, savedOffer, type AgentContext } from "./context";
 import { money } from "./render";
 
@@ -47,20 +48,21 @@ export async function checkPriceLows(ctx: AgentContext, skip: ReadonlySet<string
 }
 
 /** Due reminders from memory → Telegram + in-app, then marked done. */
-export async function sendDueReminders(nowIsoStr = nowIso()): Promise<number> {
+export async function sendDueReminders(userId: string, nowIsoStr = nowIso()): Promise<number> {
   const db = await getDb();
   const due = await db
     .select()
     .from(schema.userMemory)
-    .where(and(eq(schema.userMemory.status, "active"), isNotNull(schema.userMemory.remindAt), lte(schema.userMemory.remindAt, nowIsoStr)));
+    .where(and(eq(schema.userMemory.userId, userId), eq(schema.userMemory.status, "active"), isNotNull(schema.userMemory.remindAt), lte(schema.userMemory.remindAt, nowIsoStr)));
   for (const m of due) {
     const title = "Reminder from Lurk";
     const body = m.content;
     await db.insert(schema.notifications).values({
-      id: newId("ntf"), missionId: m.missionId, dedupeKey: `memory:${m.id}`, channel: "in_app", title, body,
+      id: newId("ntf"), userId, missionId: m.missionId, dedupeKey: `memory:${m.id}`, channel: "in_app", title, body,
       state: "sent", offerId: null, price: null, createdAt: nowIso(), sentAt: nowIso(),
     }).onConflictDoNothing();
-    if (await telegramEnabled()) await sendTelegram(`⏰ ${body}`);
+    const chatId = await telegramChatFor(userId);
+    if (chatId && (await telegramEnabled())) await sendTelegram(`⏰ ${body}`, chatId);
     await db.update(schema.userMemory).set({ status: "done", updatedAt: nowIso() }).where(eq(schema.userMemory.id, m.id));
     logEvent("agent.reminder_sent", { memoryId: m.id });
   }
@@ -97,12 +99,20 @@ export async function checkGoalMatches(ctx: AgentContext): Promise<{ sent: numbe
   return { sent, missionIds };
 }
 
-export async function tick(): Promise<{ priceLows: number; reminders: number; goalNudges: number }> {
-  const ctx = await loadContext();
+export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number }> {
+  const ctx = await loadContext(userId);
   // Goal nudges first: an item tied to a remembered goal gets that message instead of a plain price alert.
   const goals = await checkGoalMatches(ctx);
   const priceLows = await checkPriceLows(ctx, goals.missionIds);
   const goalNudges = goals.sent;
-  const reminders = await sendDueReminders();
+  const reminders = await sendDueReminders(userId);
   return { priceLows, reminders, goalNudges };
+}
+
+/** Proactive checks for every user. */
+export async function tickAll(): Promise<Record<string, { priceLows: number; reminders: number; goalNudges: number }>> {
+  const db = await getDb();
+  const out: Record<string, { priceLows: number; reminders: number; goalNudges: number }> = {};
+  for (const u of await db.select().from(schema.users)) out[u.id] = await tick(u.id);
+  return out;
 }
