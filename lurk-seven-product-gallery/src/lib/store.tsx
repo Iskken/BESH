@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { StoreContext, type AddMode, type Store } from "./store-context";
 
 import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
 
@@ -7,32 +9,8 @@ import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
 export const API = (import.meta.env["VITE_LURK_API"] as string | undefined) ?? "http://localhost:3000";
 const POLL_MS = 5000;
 
-export type AddMode = "link" | "photo" | "describe";
+export type { AddMode } from "./store-context";
 
-interface Store {
-  items: WishlistItem[];
-  profile: Profile;
-  /** First load finished (successfully or not). */
-  loaded: boolean;
-  /** Last error talking to the Lurk app, if any. */
-  error: string | null;
-  refresh: () => Promise<void>;
-  addItem: (item: WishlistItem) => void;
-  updateItem: (id: string, patch: Partial<WishlistItem>) => void;
-  /** Swaps the whole item, so optional fields can be cleared. */
-  replaceItem: (item: WishlistItem) => void;
-  removeItem: (id: string) => void;
-  moveItem: (id: string, toIndex: number) => void;
-  /** Move an item to another section (priority, deals, later, upcoming). */
-  moveToSection: (id: string, section: "priority" | "deals" | "later" | "upcoming") => void;
-  updateProfile: (patch: Partial<Profile>) => void;
-  addOpen: boolean;
-  addMode: AddMode;
-  openAdd: (mode?: AddMode) => void;
-  closeAdd: () => void;
-}
-
-const StoreContext = createContext<Store | null>(null);
 
 /** Which Lurk user to act as: ?user=usr_… once (remembered in this browser), else the app's default user. */
 function userHeader(): Record<string, string> {
