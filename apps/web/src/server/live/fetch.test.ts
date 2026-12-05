@@ -77,6 +77,22 @@ describe("fetchProductPage", () => {
     expect(net.calls.some((c) => /arukereso|argep/.test(c.url))).toBe(false);
   });
 
+  it("resolves Google search-source redirects without reading them; the store's robots.txt still applies", async () => {
+    const redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQabc";
+    const net = fakeNet({
+      "https://vertexaisearch.cloud.google.com/robots.txt": html("User-agent: *\nDisallow: /"),
+      [redirect]: status(302, { location: page }),
+      ...robotsOk,
+      [page]: html(fixture("page-www.notebook.hu.html")),
+    });
+    setFetchDeps({ fetch: net.fetch, gapMs: 0 });
+    expect(await fetchProductPage(redirect)).toMatchObject({ ok: true, finalUrl: page });
+    expect(net.calls.some((c) => c.url === "https://vertexaisearch.cloud.google.com/robots.txt")).toBe(false);
+    const blockedStore = fakeNet({ [redirect]: status(302, { location: page }), "https://www.notebook.hu/robots.txt": html("User-agent: *\nDisallow: /") });
+    setFetchDeps({ fetch: blockedStore.fetch, gapMs: 0 });
+    expect(await fetchProductPage(redirect)).toMatchObject({ ok: false, reason: "blocked", detail: "disallowed by robots.txt" });
+  });
+
   it("respects robots.txt", async () => {
     const net = fakeNet({ "https://www.notebook.hu/robots.txt": html("User-agent: *\nDisallow: /garmin"), [page]: html("never") });
     setFetchDeps({ fetch: net.fetch, gapMs: 0 });

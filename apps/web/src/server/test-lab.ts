@@ -213,3 +213,49 @@ export async function startTracking(missionId: string, cfg: TrackConfig): Promis
   const left = await db.select({ id: schema.trackedOffers.id }).from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, missionId));
   return { tracked: left.length };
 }
+
+export interface ResolvedAnchor {
+  anchor: { title: string; brand: string | null; model: string | null; gtin: string | null; price: number | null; url: string | null; category: string | null };
+  /** Photo and store of the pasted link, for display. */
+  imageUrl: string | null;
+  store: string;
+  /** Where the name came from. */
+  nameSource: "page" | "url" | "you";
+  /** Whether the price came from the page (HUF, structured). */
+  priceRead: boolean;
+}
+
+/**
+ * The saved product for a search: read from the page when we can (name, HUF price, brand, GTIN),
+ * otherwise only its name (page titles → URL → typed). Without a link, the typed name is the product.
+ * Throws `name_needed` when there's no name at all.
+ */
+export async function resolveAnchor(url: string | null, typedName: string | null): Promise<ResolvedAnchor> {
+  const name = typedName?.trim() || null;
+  if (!url) {
+    if (!name) throw new HttpError(422, "name_needed", "Paste a product link or type a product name.");
+    return { anchor: { title: name, brand: null, model: null, gtin: null, price: null, url: null, category: null }, imageUrl: null, store: "", nameSource: "you", priceRead: false };
+  }
+  const page = await fetchProductPage(url.trim());
+  const host = hostOf(url);
+  if (page.ok && !page.notModified) {
+    const p = page.product;
+    return {
+      anchor: { title: name ?? p.title, brand: p.brand, model: p.model, gtin: p.gtin, price: p.price, url: page.finalUrl, category: p.details.category ?? null },
+      imageUrl: p.imageUrl,
+      store: host,
+      nameSource: name ? "you" : "page",
+      priceRead: true,
+    };
+  }
+  const pageTitle = !page.ok ? ((page.titles ?? []).map((t) => cleanTitle(t, host)).find((t) => t) ?? null) : null;
+  const title = name ?? pageTitle ?? nameFromUrl(url);
+  if (!title) throw new HttpError(422, "name_needed", `We can't read the product name from ${host}. Type the product name and search again.`);
+  return {
+    anchor: { title, brand: null, model: null, gtin: null, price: null, url, category: null },
+    imageUrl: null,
+    store: host,
+    nameSource: name ? "you" : pageTitle ? "page" : "url",
+    priceRead: false,
+  };
+}

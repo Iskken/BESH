@@ -91,6 +91,8 @@ const httpTransport: Transport = async (params) => {
   if (!key) throw new Error("SERPAPI_API_KEY is not set");
   const res = await fetch(`${ENDPOINT}?${new URLSearchParams({ ...params, api_key: key })}`, { signal: AbortSignal.timeout(30_000) });
   const body = (await res.json().catch(() => ({}))) as Json;
+  // "Google hasn't returned any results for this query" is an empty answer, not a failure.
+  if (res.ok && typeof body.error === "string" && /hasn't returned any results/i.test(body.error)) return { ...body, error: undefined };
   if (!res.ok || body.error) throw new Error(`SerpApi ${res.status}: ${String(body.error ?? "request failed")}`);
   return body;
 };
@@ -148,13 +150,14 @@ export async function productStores(pageToken: string): Promise<StoreListing[]> 
 export interface SiteResult {
   url: string;
   title: string;
+  snippet?: string;
 }
 
 /** Google web search results (organic). */
 export function mapOrganicResults(json: Json): SiteResult[] {
   const rows = Array.isArray(json.organic_results) ? (json.organic_results as Json[]) : [];
   return rows
-    .map((r) => ({ url: s(r.link) ?? "", title: (s(r.title) ?? "").replace(/\s+[-|–]\s+[^-|–]{2,40}$/, "") }))
+    .map((r) => ({ url: s(r.link) ?? "", title: (s(r.title) ?? "").replace(/\s+[-|–]\s+[^-|–]{2,40}$/, ""), snippet: s(r.snippet) ?? undefined }))
     .filter((r) => /^https?:\/\//.test(r.url) && r.title);
 }
 
@@ -165,4 +168,9 @@ export function mapOrganicResults(json: Json): SiteResult[] {
 export async function searchStoreSites(q: string, hosts: string[]): Promise<SiteResult[]> {
   const sites = hosts.map((h) => `site:${h}`).join(" OR ");
   return mapOrganicResults(await serpCall({ engine: "google", q: `${q} (${sites})`, ...HU, num: "20" }));
+}
+
+/** Plain Google web search for Hungary (no site filter), comparison sites excluded. */
+export async function searchWeb(q: string): Promise<SiteResult[]> {
+  return mapOrganicResults(await serpCall({ engine: "google", q: `${q} -site:arukereso.hu -site:argep.hu`, ...HU, num: "20" }));
 }

@@ -14,7 +14,7 @@ const MAX_REDIRECTS = 5;
 const ROBOTS_TTL_MS = 6 * 60 * 60 * 1000;
 
 /** Price-comparison sites: never fetched (CLAUDE.md). */
-const NEVER_FETCH = ["arukereso.hu", "argep.hu"];
+const NEVER_FETCH = ["arukereso.hu", "argep.hu", "themacindex.com"];
 
 export type FetchFailure = "blocked" | "not_found" | "no_product_data" | "currency_not_huf" | "timeout" | "error";
 
@@ -153,6 +153,23 @@ async function readCapped(res: Response): Promise<string | null> {
   return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
 }
 
+/** Google grounding redirect links: vertexaisearch.cloud.google.com/grounding-api-redirect/… */
+export function isSearchRedirect(u: URL): boolean {
+  return u.hostname === "vertexaisearch.cloud.google.com" && u.pathname.startsWith("/grounding-api-redirect/");
+}
+
+async function resolveSearchRedirect(url: string): Promise<string | null> {
+  const d = getDeps();
+  try {
+    const res = await d.fetch(url, { method: "GET", headers: { "User-Agent": USER_AGENT }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    await res.body?.cancel().catch(() => undefined);
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    return loc ? new URL(loc, url).href : null;
+  } catch {
+    return null;
+  }
+}
+
 const CHALLENGE = /just a moment|checking your browser|cf-chl|captcha|are you a robot|access denied/i;
 
 const fail = (reason: FetchFailure, detail: string, finalUrl: string, titles: string[] = []): PageResult => ({ ok: false, reason, detail, finalUrl, titles });
@@ -173,6 +190,14 @@ export async function fetchProductPage(url: string, validators: { etag?: string 
     }
     if (!/^https?:$/.test(u.protocol)) return fail("error", "unsupported URL scheme", current);
     if (isNeverFetchHost(u.hostname)) return fail("blocked", "price-comparison site: never fetched", current);
+    if (isSearchRedirect(u)) {
+      // Google's search-source redirect (what a click on a search result goes through): read only the
+      // redirect target, never content; the destination store's own robots.txt then applies as usual.
+      const target = await resolveSearchRedirect(current);
+      if (!target) return fail("error", "search redirect without a target", current);
+      current = target;
+      continue;
+    }
     const rules = await rulesFor(u.origin);
     if (rules === "unreachable") return fail("blocked", "robots.txt unreachable", current);
     if (!robotsAllows(rules, u.pathname + u.search)) return fail("blocked", "disallowed by robots.txt", current);

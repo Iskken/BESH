@@ -26,6 +26,8 @@ export interface ProductKey {
   family: string | null;
   sizeMm: number | null;
   colors: string[];
+  /** Storage, e.g. "256gb" (the largest size in the title: "8/256GB" is 256 GB storage). */
+  storage: string | null;
   /** Case/band materials that mark an edition (leather band, titanium bezel, sapphire glass). */
   materials: string[];
   partNumbers: string[];
@@ -56,6 +58,7 @@ const COLORS: Record<string, string> = {
   bezs: "beige", beige: "beige",
   lila: "purple", purple: "purple", orchid: "purple", orchidea: "purple", levendula: "purple", lavender: "purple",
   narancs: "orange", orange: "orange", sarga: "yellow", yellow: "yellow", barna: "brown", brown: "brown",
+  burgundi: "burgundy", burgundy: "burgundy", gleccser: "glacier", gleccserszin: "glacier", glacier: "glacier",
   korall: "coral", coral: "coral", menta: "mint", mint: "mint", zsalya: "sage", sage: "sage",
 };
 
@@ -78,6 +81,17 @@ const STOP = new Set([
 const MARKETING = new Set(["eredeti", "original", "genuine", "uj", "new", "gyari", "hivatalos", "official", "akcio", "akcios"]);
 
 const BUNDLE = /\b(bundle|szett|csomag|kit)\b|\+/i;
+/** Words after the model that make it a different model ("iPhone 18 Pro Max", "Galaxy S25 Ultra"). */
+const MODEL_SUFFIX = new Set(["max", "plus", "ultra", "mini", "lite", "se", "fe", "air"]);
+/** Product lines that name their brand ("iPhone" = Apple) when no brand is given. */
+const LINE_BRAND: Record<string, string> = { iphone: "apple", ipad: "apple", airpods: "apple", macbook: "apple", galaxy: "samsung", pixel: "google" };
+
+function storageOf(title: string): string | null {
+  const sizes = [...fold(title).matchAll(/(\d{1,4})\s?(gb|tb)\b/g)].map((m) => Number(m[1]) * (m[2] === "tb" ? 1024 : 1));
+  if (!sizes.length) return null;
+  const gb = Math.max(...sizes);
+  return gb >= 1024 && gb % 1024 === 0 ? `${gb / 1024}tb` : `${gb}gb`;
+}
 const PART_NUMBER = /\b[a-z0-9]{2,}(?:-[a-z0-9]{2,}){1,3}\b/gi;
 
 function partNumbersOf(...fields: (string | null | undefined)[]): string[] {
@@ -107,16 +121,18 @@ export function productKey(p: ProductIdentity): ProductKey {
   const brandAt = titleTokens.slice(i, i + 4).findIndex((t) => brandTokens.has(t));
   if (brandAt >= 0) i += brandAt;
   while (i < titleTokens.length && brandTokens.has(titleTokens[i])) i++;
-  // No brand known: titles start with it on most shops.
-  const effectiveBrand = brand ?? (titleTokens.length > i + 1 ? titleTokens[i] : null);
-  if (!brand && effectiveBrand) i += 1;
+  // No brand known: titles start with it on most shops ("iPhone 18 Pro": Apple, and the line stays in the model).
+  const lineBrand = !brand ? LINE_BRAND[titleTokens[i]] : undefined;
+  const effectiveBrand = brand ?? lineBrand ?? (titleTokens.length > i + 1 ? titleTokens[i] : null);
+  if (!brand && !lineBrand && effectiveBrand) i += 1;
   const family: string[] = [];
   for (; i < titleTokens.length && family.length < 3; i++) {
     const t = titleTokens[i];
     if (STOP.has(t) || COLORS[t] || /^\d{2,3}mm$/.test(t) || (/^\d{2,3}$/.test(t) && titleTokens[i + 1] === "mm")) break;
-    if (partNumbersOf(t).length) break;
+    if (partNumbersOf(t).length || /^\d+(gb|tb)$/.test(t)) break;
     family.push(t);
   }
+  if (family.length === 3 && MODEL_SUFFIX.has(titleTokens[i])) family.push(titleTokens[i]);
   // "AirPods Pro fülhallgató (3. generáció)" / "3rd Gen" / "(3. Gen)" = "AirPods Pro 3".
   const gen = fold(p.title).match(/(\d{1,2})\s*\.?\s*(?:gen\b|gen\.|generacio|generation)|(\d{1,2})(?:st|nd|rd|th)\s+gen/);
   const genNo = gen ? (gen[1] ?? gen[2]) : null;
@@ -134,6 +150,7 @@ export function productKey(p: ProductIdentity): ProductKey {
     family: family.length ? family.join(" ") : null,
     sizeMm: size ? Number(size[1]) : null,
     colors,
+    storage: storageOf(p.title),
     materials,
     partNumbers: partNumbersOf(p.model, p.sku, p.title),
     bundle: BUNDLE.test(p.title),
@@ -150,6 +167,7 @@ export function matchProducts(a: ProductIdentity, b: ProductIdentity): Exclude<M
   if (!ka.brand || !kb.brand || ka.brand !== kb.brand) return null;
   if (ka.bundle !== kb.bundle) return null;
   if (ka.sizeMm != null && kb.sizeMm != null && ka.sizeMm !== kb.sizeMm) return null;
+  if (ka.storage && kb.storage && ka.storage !== kb.storage) return null;
   if (ka.partNumbers.length && kb.partNumbers.length) {
     // Manufacturer part numbers encode the variant: overlap = same, disjoint = different.
     return ka.partNumbers.some((x) => kb.partNumbers.includes(x)) ? "model_variant" : null;
