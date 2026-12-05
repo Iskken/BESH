@@ -88,7 +88,12 @@ export async function discover(missionId: string, opts: { deadlineMs: number }):
   const cards: ShoppingCard[] = [];
   const seenCards = new Set<string>();
   const addCards = (list: ShoppingCard[]) => {
-    for (const c of list) if (!seenCards.has(c.productId ?? c.title) && relevant(me, c.title, capture.price, c.serpPrice)) (seenCards.add(c.productId ?? c.title), cards.push(c));
+    for (const c of list) {
+      const key = c.productId ?? c.title;
+      if (seenCards.has(key) || !relevant(me, c.title, capture.price, c.serpPrice)) continue;
+      seenCards.add(key);
+      cards.push(c);
+    }
   };
   try {
     const gtin = normalizeGtin(capture.gtin);
