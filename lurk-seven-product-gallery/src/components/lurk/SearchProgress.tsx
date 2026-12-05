@@ -1,4 +1,4 @@
-import { Check, RefreshCw } from "lucide-react";
+import { Check, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { ItemSearch } from "@/lib/demo-data";
@@ -137,44 +137,97 @@ export function SearchProgress({ search, className }: { search: ItemSearch; clas
   );
 }
 
-/** Placeholders where offers and alternatives will appear. */
-export function SearchSkeletons() {
+/** A section's title while its content is still being searched: a pulsing sparkle and the work in progress. */
+function LoadingTitle({ title, hint }: { title: string; hint: string }) {
   return (
-    <>
-      <section className="rounded-[2rem] bg-surface p-7 shadow-soft" aria-hidden="true">
-        <Skeleton className="h-6 w-32 rounded-full" />
-        <ul className="mt-5 space-y-4">
-          {[0, 1, 2].map((i) => (
-            <li
-              key={i}
-              className="flex items-center justify-between gap-4"
-              style={{ animationDelay: `${i * 120}ms` }}
-            >
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-28 rounded-full" />
-                <Skeleton className="h-3 w-40 rounded-full" />
-              </div>
-              <Skeleton className="h-4 w-20 rounded-full" />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="rounded-[2rem] bg-surface p-7 shadow-soft" aria-hidden="true">
-        <Skeleton className="h-6 w-36 rounded-full" />
-        <ul className="mt-5 space-y-3">
-          {[0, 1].map((i) => (
-            <li key={i} className="flex items-center gap-4 rounded-3xl bg-secondary/50 p-3">
-              <Skeleton className="size-16 shrink-0 rounded-2xl" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-3 w-16 rounded-full" />
-                <Skeleton className="h-4 w-3/4 rounded-full" />
-                <Skeleton className="h-3 w-24 rounded-full" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
+    <div>
+      <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+        <Sparkles className="size-4 shrink-0 animate-pulse text-brand" aria-hidden="true" />
+        <span>{title}</span>
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
+/** The Best offers section while other stores are being checked: rows shaped like store · delivery · price. */
+export function OffersLoading({ className }: { className?: string }) {
+  return (
+    <section
+      className={cn("rounded-[2rem] bg-surface p-7 shadow-soft", className)}
+      aria-busy="true"
+    >
+      <LoadingTitle
+        title="Checking other stores for a better price…"
+        hint="Every price is read from the store's own page."
+      />
+      <ul className="mt-4" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <li
+            key={i}
+            className="flex items-center justify-between gap-4 border-b py-3.5 last:border-b-0 last:pb-0"
+          >
+            <div className="space-y-2">
+              <Skeleton
+                className="h-4 w-28 rounded-full"
+                style={{ animationDelay: `${i * 150}ms` }}
+              />
+              <Skeleton
+                className="h-3 w-40 rounded-full"
+                style={{ animationDelay: `${i * 150 + 75}ms` }}
+              />
+            </div>
+            <Skeleton
+              className="h-4 w-20 rounded-full"
+              style={{ animationDelay: `${i * 150}ms` }}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The Alternatives section while the agent's picks are being searched: cards shaped like the real ones. */
+export function AlternativesLoading({ className }: { className?: string }) {
+  return (
+    <section
+      className={cn("rounded-[2rem] bg-surface p-7 shadow-soft", className)}
+      aria-busy="true"
+    >
+      <LoadingTitle
+        title="We are looking for better alternatives for you…"
+        hint="Specific models that fit what you told me, checked at real stores."
+      />
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i} className="flex items-center gap-4 rounded-3xl bg-secondary/50 p-3">
+            <Skeleton
+              className="size-24 shrink-0 rounded-2xl"
+              style={{ animationDelay: `${i * 150}ms` }}
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton
+                className="h-3 w-16 rounded-full"
+                style={{ animationDelay: `${i * 150 + 50}ms` }}
+              />
+              <Skeleton
+                className="h-4 w-4/5 rounded-full"
+                style={{ animationDelay: `${i * 150 + 100}ms` }}
+              />
+              <Skeleton
+                className="h-4 w-24 rounded-full"
+                style={{ animationDelay: `${i * 150 + 150}ms` }}
+              />
+              <Skeleton
+                className="h-3 w-3/5 rounded-full"
+                style={{ animationDelay: `${i * 150 + 200}ms` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

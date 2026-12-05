@@ -10,7 +10,8 @@ import {
   SearchOutcomeNote,
   SearchProgress,
   SearchRebuilding,
-  SearchSkeletons,
+  OffersLoading,
+  AlternativesLoading,
 } from "@/components/lurk/SearchProgress";
 import { StatusLine } from "@/components/lurk/StatusLine";
 import { eyebrow, field } from "@/components/lurk/ui";
@@ -78,7 +79,6 @@ function ProductDetails() {
   const photos = item.image ? [item.image] : [];
   const best = item.offers[0];
   const searching = item.search?.state === "searching";
-  const nothingYet = !hasResults;
 
   return (
     <AppShell>
@@ -288,8 +288,6 @@ function ProductDetails() {
           </section>
         )}
 
-        {searching && nothingYet ? <SearchSkeletons /> : null}
-
         {!searching && needsRebuild ? <SearchRebuilding className="md:col-span-2" /> : null}
         {!searching && !needsRebuild && item.search ? (
           <SearchOutcomeNote
@@ -300,7 +298,9 @@ function ProductDetails() {
           />
         ) : null}
 
-        {item.offers.length > 0 ? (
+        {/* While searching, each section shows its own loading state until its results arrive. */}
+        {searching && item.offers.length <= 1 ? <OffersLoading /> : null}
+        {item.offers.length > 0 && !(searching && item.offers.length <= 1) ? (
           <section id="offers" className="scroll-mt-28 rounded-[2rem] bg-surface p-7 shadow-soft">
             <h2 className="text-xl font-bold tracking-tight">Best offers</h2>
             <ul className="mt-4">
@@ -343,6 +343,9 @@ function ProductDetails() {
           </section>
         ) : null}
 
+        {searching && item.alternatives.length === 0 ? (
+          <AlternativesLoading className="md:col-span-2" />
+        ) : null}
         {item.alternatives.length > 0 ? (
           <section className="rounded-[2rem] bg-surface p-7 shadow-soft md:col-span-2">
             <h2 className="text-xl font-bold tracking-tight">Alternatives</h2>
