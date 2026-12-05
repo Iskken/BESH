@@ -1,9 +1,23 @@
-import { RefreshCw, Sparkles } from "lucide-react";
+import { Clock, RefreshCw, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import type { ItemSearch } from "@/lib/demo-data";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+
+/** "just now" / "1 min ago" since `startedAt`, refreshed on the client only (no server/browser mismatch). */
+function useStartedAgo(startedAt: string | null | undefined): string | null {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+  if (now == null || !startedAt) return null;
+  const min = Math.floor((now - Date.parse(startedAt)) / 60_000);
+  return min < 1 ? "just now" : `${min} min ago`;
+}
 
 /** A section's title while its content is still being searched: a pulsing sparkle and the work in progress. */
 function LoadingTitle({ title, hint }: { title: string; hint: string }) {
@@ -19,7 +33,15 @@ function LoadingTitle({ title, hint }: { title: string; hint: string }) {
 }
 
 /** The Alternatives section while the agent's picks are being searched: cards shaped like the real ones. */
-export function AlternativesLoading({ className }: { className?: string }) {
+export function AlternativesLoading({
+  startedAt,
+  className,
+}: {
+  /** When the search started, to show how long it has been running. */
+  startedAt?: string | null;
+  className?: string;
+}) {
+  const ago = useStartedAgo(startedAt);
   return (
     <section
       className={cn("rounded-[2rem] bg-surface p-7 shadow-soft", className)}
@@ -29,6 +51,18 @@ export function AlternativesLoading({ className }: { className?: string }) {
         title="We are looking for better alternatives for you…"
         hint="Specific models that fit what you told me, checked at real stores."
       />
+      {/* Set expectations: this is minutes, not seconds, and nobody has to watch it. */}
+      <div className="mt-4 flex items-start gap-3 rounded-2xl bg-brand-soft px-4 py-3">
+        <Clock className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+        <p className="text-sm text-foreground/80">
+          <span className="font-semibold text-foreground">
+            This takes a few minutes, usually 2–4.
+          </span>{" "}
+          I search the stores, then open every product page to read its real price. You don't have
+          to wait here: the results will be on this page when you come back.
+          {ago ? <span className="text-muted-foreground"> Started {ago}.</span> : null}
+        </p>
+      </div>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
           <li key={i} className="flex items-center gap-4 rounded-3xl bg-secondary/50 p-3">

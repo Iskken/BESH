@@ -306,7 +306,10 @@ function ProductDetails() {
 
         {/* While searching and nothing is found yet, the section shows its own loading state. */}
         {searching && options.length === 0 ? (
-          <AlternativesLoading className="md:col-span-2" />
+          <AlternativesLoading
+            startedAt={item.search?.startedAt ?? null}
+            className="md:col-span-2"
+          />
         ) : null}
         {options.length > 0 ? (
           <section
