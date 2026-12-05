@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
-import { currentUserId } from "@/server/user";
+import { currentUserId, telegramChatFor } from "@/server/user";
+import { sendTelegram, telegramEnabled } from "@/server/notify";
 import { desc, eq } from "drizzle-orm";
 import { chat } from "@/server/agent/chat";
 import { getDb, schema } from "@/server/db";
@@ -14,7 +15,16 @@ const Body = z.object({ message: z.string().min(1).max(1000) });
 /** POST /api/ui/chat — one turn with the real agent (same rules and memory as Telegram). */
 export const POST = handle(async (req: Request) => {
   const { message } = await parseBody(req, Body);
-  const r = await chat(await currentUserId(), message, "web");
+  const userId = await currentUserId();
+  const r = await chat(userId, message, "web");
+  // Mirror the exchange into the user's Telegram chat so both places show the same conversation.
+  // (A bot can't post as the user, so the user's message is quoted.)
+  const chatId = await telegramChatFor(userId);
+  if (chatId && (await telegramEnabled())) {
+    const notes = [...r.remembered.map((m) => `🧠 Remembered: ${m}`), ...r.learned.map((m) => `✨ Learned: ${m}`), ...r.moved.map((m) => `↕️ Moved: ${m}`)];
+    await sendTelegram(`🖥 You, on the website:\n${message}`, chatId);
+    await sendTelegram([r.reply, notes.join("\n")].filter(Boolean).join("\n\n"), chatId);
+  }
   return json(
     { reply: r.reply, showItems: r.showItems, remembered: r.remembered, learned: r.learned, moved: r.moved, rejected: r.rejected.map((x) => x.what), fallbackUsed: r.fallbackUsed },
     { req },
