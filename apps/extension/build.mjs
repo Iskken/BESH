@@ -18,4 +18,5 @@ await build({
 for (const f of ["manifest.json", "src/popup.html", "src/popup.css"]) {
   fs.copyFileSync(path.resolve(import.meta.dirname, f), path.join(out, path.basename(f)));
 }
+fs.cpSync(path.resolve(import.meta.dirname, "icons"), path.join(out, "icons"), { recursive: true });
 console.log(`Extension built → ${out} (load it unpacked from chrome://extensions)`);

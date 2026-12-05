@@ -7,6 +7,9 @@ const API = "http://localhost:3000";
 const app = document.getElementById("app")!;
 document.getElementById("close")!.addEventListener("click", () => window.close());
 
+const TAG_ICON =
+  '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.2V4.5A1.5 1.5 0 0 1 4.5 3h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-7.1 7.1a1.5 1.5 0 0 1-2.1 0z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg>';
+
 const draftKey = (p: ExtractedProduct) => `draft:${p.canonicalUrl}`;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -36,35 +39,56 @@ async function render(p: ExtractedProduct) {
   const draft = (stored[draftKey(p)] as string | undefined) ?? "";
 
   const titleInput = el("input", { value: p.title });
-  const comment = el("textarea", { placeholder: "e.g. Need to assemble my wardrobe but this seems expensive.", value: draft, maxLength: 1000 });
+  const comment = el("textarea", { id: "comment", placeholder: "e.g. Need to assemble my wardrobe but this seems expensive.", value: draft, maxLength: 1000 });
   const priceInput = el("input", { placeholder: "Price in Ft (optional)", inputMode: "numeric" });
   const button = el("button", { className: "primary", type: "button", textContent: "Add to wishlist" });
-  const status = el("div");
+  const status = el("div", { className: "status", role: "status" });
 
   comment.addEventListener("input", () => {
     void chrome.storage.local.set({ [draftKey(p)]: comment.value });
   });
 
-  const titleBlock =
-    p.extraction.title === "document"
-      ? [el("label", { textContent: "Product name" }), titleInput, el("p", { className: "hint", textContent: "We couldn't read product details here; check the name." })]
-      : [el("p", { className: "title", textContent: p.title })];
+  const thumb = el("div", { className: "thumb" });
+  if (p.imageUrl) {
+    const img = el("img", { src: p.imageUrl, alt: "" });
+    img.addEventListener("error", () => img.remove());
+    thumb.append(img);
+  } else {
+    thumb.innerHTML = TAG_ICON;
+  }
+  const price = p.price == null ? el("span", { textContent: "Price not found" }) : el("b", { textContent: priceLabel(p) });
+  const productCard = el(
+    "section",
+    { className: "glass card" },
+    el(
+      "div",
+      { className: "product" },
+      thumb,
+      el("div", {}, el("p", { className: "title", textContent: p.title }), el("p", { className: "meta" }, price, ` · ${p.retailer}`)),
+    ),
+    ...(p.extraction.title === "document"
+      ? [el("label", { textContent: "Product name" }), titleInput, el("p", { className: "hint", textContent: "We couldn't read product details here, so check the name." })]
+      : []),
+    ...(p.price == null ? [el("label", { textContent: "Price" }), priceInput] : []),
+  );
 
   app.replaceChildren(
-    ...titleBlock,
-    el("p", { className: "meta", textContent: `${priceLabel(p)} · ${p.retailer}` }),
-    ...(p.price == null ? [el("label", { textContent: "Price" }), priceInput] : []),
-    el("label", { textContent: "What made you want this?" }),
-    comment,
-    el("p", { className: "hint", textContent: "Optional" }),
-    button,
-    el("p", { className: "hint", textContent: "We'll take it from here." }),
+    productCard,
+    el(
+      "section",
+      { className: "glass card" },
+      el("label", { textContent: "What made you want this?", htmlFor: "comment" }),
+      comment,
+      el("p", { className: "hint", textContent: "Optional. The more you say, the better the advice." }),
+      button,
+    ),
     status,
   );
 
   button.addEventListener("click", async () => {
     button.disabled = true;
-    status.replaceChildren(el("p", { className: "muted", textContent: "Saving…" }));
+    button.textContent = "Saving…";
+    status.replaceChildren();
     const manualPrice = p.price == null ? parsePrice(priceInput.value) : null;
     const extraction: Record<string, string> = { ...p.extraction };
     if (manualPrice != null) extraction.price = "manual";
@@ -92,17 +116,26 @@ async function render(p: ExtractedProduct) {
       if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
       // Durable acceptance confirmed → only now drop the draft.
       await chrome.storage.local.remove(draftKey(p));
-      const link = el("a", { href: `${API}/missions/${data.missionId}`, target: "_blank", textContent: "Open in Lurk" });
+      const link = el("a", { className: "open", href: `${API}/missions/${data.missionId}`, target: "_blank", textContent: "Open in Lurk ›" });
       status.replaceChildren(
-        el("p", { className: "ok", textContent: "Saved. We'll take it from here." }),
-        link,
-        ...((data.warnings ?? []) as string[]).map((w) => el("p", { className: "warn", textContent: w })),
+        el(
+          "div",
+          { className: "notice ok" },
+          el("p", { className: "strong", textContent: "On your wishlist. We'll take it from here." }),
+          link,
+          ...((data.warnings ?? []) as string[]).map((w) => el("p", { className: "warn", textContent: w })),
+        ),
       );
       button.textContent = "Saved";
+      button.classList.add("done");
     } catch (e) {
       status.replaceChildren(
-        el("p", { className: "error", textContent: `Couldn't save: ${(e as Error).message}. Your comment is kept — try again.` }),
-        el("p", { className: "hint", textContent: "Is the Lurk app running on localhost:3000?" }),
+        el(
+          "div",
+          { className: "notice error" },
+          el("p", { className: "strong", textContent: `Couldn't save: ${(e as Error).message}` }),
+          el("p", { className: "hint", textContent: "Your comment is kept. Is the Lurk app running on localhost:3000?" }),
+        ),
       );
       button.disabled = false;
       button.textContent = "Retry";
@@ -116,8 +149,13 @@ async function render(p: ExtractedProduct) {
     await render(parseProduct(raw, canonicalizeUrl));
   } catch (e) {
     app.replaceChildren(
-      el("p", { className: "error", textContent: "Open a product page, then click lurk. again." }),
-      el("p", { className: "hint", textContent: (e as Error).message }),
+      el(
+        "div",
+        { className: "glass card" },
+        el("p", { className: "title", textContent: "This doesn't look like a product page" }),
+        el("p", { className: "meta", textContent: "Open a product in your shop, then click Lurk again." }),
+        el("p", { className: "hint", textContent: (e as Error).message }),
+      ),
     );
   }
 })();
