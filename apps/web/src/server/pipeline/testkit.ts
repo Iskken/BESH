@@ -3,7 +3,7 @@ import type { OfferWithLatestObservation } from "../providers/types";
 import type { Classified } from "./match";
 
 /** Test helper: build an offer. */
-export function offer(over: Partial<OfferWithLatestObservation> & { id: string; price?: number; ship?: number | null }): OfferWithLatestObservation {
+export function offer(over: Partial<Omit<OfferWithLatestObservation, "price" | "shipping" | "total">> & { id: string; price?: number; ship?: number | null }): OfferWithLatestObservation {
   const price = huf(over.price ?? 10000);
   const shipping = over.ship === undefined ? huf(0) : over.ship === null ? null : huf(over.ship);
   return {
@@ -23,7 +23,7 @@ export function offer(over: Partial<OfferWithLatestObservation> & { id: string; 
     inStock: true,
     observedAt: "2026-12-05T00:00:00Z",
     observationSource: "placeholder",
-    ...over,
+    ...(({ price: _p, ship: _s, ...rest }) => rest)(over),
     price,
     shipping,
     total: deliveredTotal(price, shipping),
