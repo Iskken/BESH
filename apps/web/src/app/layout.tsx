@@ -45,6 +45,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/priorities" className="text-[14px] font-semibold secondary hover:text-[var(--ink)]">
                 Priorities
               </Link>
+              <Link href="/agent" className="text-[14px] font-semibold secondary hover:text-[var(--ink)]">
+                Agent
+              </Link>
               <UserSwitcher users={users.map((u) => ({ id: u.id, name: u.name, persona: u.persona }))} current={me} />
               <NotificationBell />
             </div>
