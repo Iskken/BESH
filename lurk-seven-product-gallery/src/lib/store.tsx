@@ -253,3 +253,16 @@ export function useStore(): Store {
 export async function askAgent(message: string) {
   return call<{ reply: string; showItems: string[]; remembered: string[]; learned: string[]; moved: string[]; rejected: string[]; fallbackUsed: boolean }>("/api/ui/chat", { message });
 }
+
+export interface ChatLine {
+  id: string;
+  role: "user" | "agent";
+  text: string;
+  channel: "telegram" | "web";
+  createdAt: string;
+}
+
+/** The shared conversation with the agent: Telegram and this website, oldest first. */
+export async function loadConversation() {
+  return call<{ messages: ChatLine[] }>("/api/ui/chat");
+}

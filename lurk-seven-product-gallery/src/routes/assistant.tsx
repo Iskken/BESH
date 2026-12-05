@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUp } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/lurk/AppShell";
 import { Logo } from "@/components/lurk/Logo";
 import { MiniCard } from "@/components/lurk/MiniCard";
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
-import { askAgent, useStore } from "@/lib/store";
+import { askAgent, loadConversation, useStore, type ChatLine } from "@/lib/store";
 
 export const Route = createFileRoute("/assistant")({
   validateSearch: (search: Record<string, unknown>): { q?: string } => {
@@ -34,57 +34,78 @@ const STARTERS = [
   "Help me prioritize my wishlist.",
   "What's on sale right now?",
   "What should I wait to buy?",
-  "Remind me on Friday evening to check my list.",
   "What have you learned about me?",
 ];
 
-interface Message {
-  id: number;
-  from: "user" | "lurk";
-  text: string;
+const POLL_MS = 3000;
+
+/** Extra bits shown under an agent reply sent from this page (cards and "Remembered" chips). */
+interface Extras {
   items?: WishlistItem[];
   notes?: string[];
-  pending?: boolean;
 }
 
+const timeOf = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" });
+
+/**
+ * One conversation with the agent, shared with the Telegram bot: messages sent on Telegram show up here
+ * within a few seconds, and messages sent here go to the same agent with the same memory.
+ */
 function Assistant() {
   const { items, refresh } = useStore();
   const { q } = Route.useSearch();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [extras, setExtras] = useState<Record<string, Extras>>({});
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const nextId = useRef(0);
+  const [error, setError] = useState<string | null>(null);
   const asked = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
-  /** Every message goes to the real Lurk agent (the same one as the Telegram bot). */
+  const reload = useCallback(async () => {
+    try {
+      const r = await loadConversation();
+      setLines(r.messages);
+      setError(null);
+      return r.messages;
+    } catch (e) {
+      setError(`Couldn't load the conversation (${(e as Error).message}). Is the Lurk app running?`);
+      return null;
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void reload();
+    }, POLL_MS);
+    return () => clearInterval(t);
+  }, [reload]);
+
   async function send(text: string) {
     const question = text.trim();
     if (!question || busy) return;
-    const userId = nextId.current++;
-    const replyId = nextId.current++;
-    setMessages((prev) => [
-      ...prev,
-      { id: userId, from: "user", text: question },
-      { id: replyId, from: "lurk", text: "Thinking…", pending: true },
-    ]);
     setDraft("");
     setBusy(true);
+    setPending(question);
     try {
       const r = await askAgent(question);
+      const fresh = await reload();
+      // Attach cards and chips to the agent reply we just got.
+      const reply = [...(fresh ?? [])].reverse().find((m) => m.role === "agent" && m.channel === "web");
       const shown = r.showItems.map((id) => items.find((i) => i.id === id)).filter((i): i is WishlistItem => !!i);
-      const notes = [
-        ...r.remembered.map((m) => `Remembered: ${m}`),
-        ...r.learned.map((m) => `Learned: ${m}`),
-        ...r.moved.map((m) => `Moved: ${m}`),
-      ];
-      setMessages((prev) => prev.map((m) => (m.id === replyId ? { id: replyId, from: "lurk", text: r.reply, ...(shown.length ? { items: shown } : {}), notes } : m)));
+      const notes = [...r.remembered.map((m) => `Remembered: ${m}`), ...r.learned.map((m) => `Learned: ${m}`), ...r.moved.map((m) => `Moved: ${m}`)];
+      if (reply && (shown.length || notes.length)) setExtras((prev) => ({ ...prev, [reply.id]: { ...(shown.length ? { items: shown } : {}), notes } }));
       if (notes.length) void refresh();
     } catch (e) {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === replyId ? { id: replyId, from: "lurk", text: `I couldn't reach the Lurk app (${(e as Error).message}). Is it running?` } : m)),
-      );
+      setError(`I couldn't reach the Lurk app (${(e as Error).message}). Is it running?`);
     } finally {
+      setPending(null);
       setBusy(false);
     }
   }
@@ -98,9 +119,10 @@ function Assistant() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
+  const lastId = lines[lines.length - 1]?.id;
   useEffect(() => {
-    if (messages.length > 0) endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [lastId, pending]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -109,54 +131,87 @@ function Assistant() {
 
   return (
     <AppShell tone="white" width="narrow">
-      {messages.length === 0 ? (
-        <div className="pt-6 text-center sm:pt-14">
-          <Logo wordmark={false} className="justify-center [&_svg]:size-12" />
-          <h1 className="mt-6 text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">
-            How can I help?
-          </h1>
-          <p className="mt-3 text-lg text-muted-foreground">
-            Your Lurk agent knows your wishlist, prices and what you like.
+      <header className="flex flex-wrap items-end justify-between gap-3 pt-2">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">Your chat with Lurk</h1>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">
+            The same conversation as on Telegram (@lurkagentbot). Write here or there; it all lands in one place.
           </p>
         </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[12px] font-medium text-muted-foreground">
+          <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+          Live
+        </span>
+      </header>
+
+      {error ? <p role="alert" className="mt-5 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p> : null}
+
+      {loaded && lines.length === 0 && !pending ? (
+        <div className="pt-12 text-center">
+          <Logo wordmark={false} className="justify-center [&_svg]:size-12" />
+          <p className="mt-4 text-lg text-muted-foreground">No messages yet. Say hi here or on Telegram.</p>
+        </div>
       ) : (
-        <>
-          <h1 className="sr-only">Assistant</h1>
-          <ol className="space-y-5" aria-live="polite">
-            {messages.map((m) => (
-              <li key={m.id} className="animate-rise">
-                {m.from === "user" ? (
-                  <p className="ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-lg bg-secondary px-4 py-2.5 text-[15px]">
+        <ol className="mt-8 space-y-4" aria-live="polite">
+          {lines.map((m, i) => {
+            const prev = lines[i - 1];
+            const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+            const x = extras[m.id];
+            return (
+              <li key={m.id}>
+                {newDay ? (
+                  <p className="mb-4 text-center text-[12px] font-medium text-muted-foreground">
+                    {new Date(m.createdAt).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+                  </p>
+                ) : null}
+                <div className={m.role === "user" ? "flex flex-col items-end" : "flex flex-col items-start"}>
+                  <p
+                    className={
+                      m.role === "user"
+                        ? "w-fit max-w-[85%] whitespace-pre-line rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-[15px] text-brand-foreground"
+                        : "w-fit max-w-[90%] whitespace-pre-line rounded-3xl rounded-bl-lg bg-background px-4 py-2.5 text-[15px] leading-relaxed shadow-soft"
+                    }
+                  >
                     {m.text}
                   </p>
-                ) : (
-                  <div>
-                    <p className={`max-w-[92%] whitespace-pre-line text-[17px] leading-relaxed ${m.pending ? "animate-pulse text-muted-foreground" : ""}`}>{m.text}</p>
-                    {m.notes && m.notes.length > 0 ? (
-                      <ul className="mt-2 flex flex-wrap gap-1.5">
-                        {m.notes.map((n) => (
-                          <li key={n} className="rounded-full bg-brand-soft px-3 py-1 text-[12.5px] font-medium text-brand">
-                            {n}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {m.items ? (
-                      <div className="no-scrollbar -mx-5 mt-3 flex gap-3 overflow-x-auto px-5 pb-3">
-                        {m.items.map((item) => (
-                          <MiniCard key={item.id} item={item} className="bg-background shadow-none" />
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                )}
+                  <span className="mt-1 px-2 text-[11px] text-muted-foreground">
+                    {m.role === "user" ? "You" : "Lurk"} · {m.channel === "telegram" ? "Telegram" : "Web"} · {timeOf(m.createdAt)}
+                  </span>
+                  {x?.notes && x.notes.length > 0 ? (
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                      {x.notes.map((n) => (
+                        <li key={n} className="rounded-full bg-brand-soft px-3 py-1 text-[12.5px] font-medium text-brand">
+                          {n}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {x?.items ? (
+                    <div className="no-scrollbar -mx-5 mt-2 flex max-w-full gap-3 overflow-x-auto px-5 pb-3">
+                      {x.items.map((item) => (
+                        <MiniCard key={item.id} item={item} className="bg-background shadow-none" />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               </li>
-            ))}
-          </ol>
-        </>
+            );
+          })}
+          {pending ? (
+            <>
+              <li className="flex flex-col items-end">
+                <p className="w-fit max-w-[85%] whitespace-pre-line rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-[15px] text-brand-foreground opacity-80">{pending}</p>
+              </li>
+              <li className="flex flex-col items-start">
+                <p className="w-fit animate-pulse rounded-3xl rounded-bl-lg bg-background px-4 py-2.5 text-[15px] text-muted-foreground shadow-soft">Thinking…</p>
+              </li>
+            </>
+          ) : null}
+        </ol>
       )}
 
-      <div className={messages.length === 0 ? "mt-10" : "mt-8"}>
+      {lines.length === 0 ? (
+      <div className="mt-8">
         <ul className="flex flex-wrap justify-center gap-2">
           {STARTERS.map((starter) => (
             <li key={starter}>
@@ -172,6 +227,7 @@ function Assistant() {
           ))}
         </ul>
       </div>
+      ) : null}
       <div ref={endRef} className="h-24" />
 
       <div className="fixed inset-x-0 bottom-22 z-30 px-3 md:bottom-6">
@@ -186,7 +242,7 @@ function Assistant() {
             id="message"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask Lurk anything"
+            placeholder="Message Lurk"
             autoComplete="off"
             className="h-11 min-w-0 flex-1 bg-transparent text-base placeholder:text-muted-foreground focus-visible:outline-0"
           />
