@@ -74,7 +74,7 @@ export function patchMission(id: string, p: MissionPatch): Mutation {
       for (const r of p.requirements!) {
         const key = r.key.trim().toLowerCase();
         const value = r.value.trim();
-        const same = existing.find((e) => e.key === key && e.value === value && e.hard === r.hard);
+        const same = r.confirmed ? undefined : existing.find((e) => e.key === key && e.value === value && e.hard === r.hard);
         tx.insert(schema.requirements)
           .values({
             id: newId("req"),

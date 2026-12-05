@@ -27,6 +27,8 @@ export const RequirementEdit = z.object({
   key: z.string().min(1),
   value: z.string().min(1),
   hard: z.boolean(),
+  /** User explicitly confirmed this (inferred) requirement → becomes user_corrected. */
+  confirmed: z.boolean().optional(),
 });
 
 export const MissionPatch = z.object({

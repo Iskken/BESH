@@ -66,6 +66,7 @@ export function fakeRank(input: RankInput): RankOutput {
         .filter((c) => LABELS[c] && !caps.has(c) && c !== "size:precision")
         .map((c) => `no ${LABELS[c]}`);
       if (caps.has("power:manual") && !caps.has("power:electric") && input.original.capabilities.includes("power:electric")) {
+        tradeoffs.splice(tradeoffs.indexOf("no electric drive"), 1);
         tradeoffs.unshift("manual, not electric");
       }
       const unknowns = [...o.unverifiedRequirements.map((u) => `${u} not confirmed by the listing`)];

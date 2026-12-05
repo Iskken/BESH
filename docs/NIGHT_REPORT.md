@@ -13,7 +13,7 @@ were skipped on purpose.
 | WP3 LLM adapter + intent | ✅ done (fake-verified only) | `LlmAdapter` with Anthropic (forced tool call), OpenAI (strict JSON-schema output) and `FakeLlmAdapter`; one validation retry then fallback; SQLite response cache (`llm_cache`); `interpret-intent` prompt v1; code rules from §4.3; `pnpm --filter web eval:intent`. **Real providers have never been called** (no keys overnight). |
 | WP4 Capture API + extension | ✅ done | `POST /api/captures` (Zod-validated, idempotent on `idempotencyKey`, CORS for `chrome-extension://`, responds 201 then runs the pipeline via `after()`). MV3 extension in `apps/extension`: popup with JSON-LD → og → document-title extraction, editable title/price when metadata is missing, draft comment kept in `chrome.storage.local` until the API confirms, idempotency key = sha256(canonicalUrl + comment + minute). Smoke-tested in real headless Chromium against a local JSON-LD test page: one mission created, intent stored. **Not yet tried on a real Hungarian retailer page.** |
 | WP5 Match + recommend | ✅ done | `FixtureProvider` (SQL-loaded catalog, latest observation per offer), exact match (GTIN / brand+model / same URL), hard filter with a conflict table, `rank-candidates` + `explain-recommendation` prompts with code post-checks (no foreign offer IDs; no prices, savings or URLs in explanation text), decision table rows 1–7 in `decision.ts`, revision guard before every write, API: `GET /api/missions`, `GET/PATCH /api/missions/:id`, `POST …/actions`, `POST …/feedback`. With the fake LLM the six spec comments give: buy, buy, wait (cool-off), clarify, substitute, substitute. |
-| WP6 Wishlist UI | not started | |
+| WP6 Wishlist UI | ✅ done | `/` wishlist (money headline: Planned / Recommended / On hold (deferred, not saved); mission cards with reason in quotes, state + recommendation chips, best known total), `/missions/:id` (original + comment with edit, compare-mode selector, "What I understood" split into *what you said* / *what I inferred* with inline make-required / optional / remove / confirm / add, recommendation + explanation + assumptions, Exact matches and Alternatives groups with retailer, link, total breakdown, observed time, fit, trade-offs, unknowns, accept/reject; pause / resume / recheck / close / not interested). States: researching (auto-refresh), needs input (answer form), no suitable offer, unknown costs, LLM fallback used, updating. Global red PLACEHOLDER banner + per-offer red badge. Verified in headless Chromium: adding "furniture assembly: must have" flips *Consider buying now* → *Keep watching*. |
 | WP7 Cross-mission | not started | |
 | WP8 Notifications | not started | |
 | WP9 Demo hardening | ⏭ skipped | |
@@ -98,6 +98,12 @@ fake adapter automatically.
     `accept_offer` is only recorded (the user then closes the mission as bought). I added an
     `opt_in_alternatives` feedback action (decision row 5 needs a way to opt in).
 32. **`recheck` re-runs at the same revision**; `resume` bumps it.
+33. **No shadcn/ui**: plain Tailwind components (saves setup time; shadcn's CLI wants interactive init).
+34. **Pages are server components** reading the DB directly; client components call the JSON API and
+    `router.refresh()`. Pages poll (1.5 s) only while research is running.
+35. **Exact-mode missions hide alternatives** behind "Show me alternatives too" (→ `opt_in_alternatives`).
+36. "demo data · manual snapshot" badge on real fixture offers is controlled by `DEMO_BADGES` (default on);
+    the red PLACEHOLDER badge can't be turned off.
 9. Disabled Next 16's auto-generated `AGENTS.md` (`agentRules: false`) so `next dev` doesn't dirty the tree.
 
 ## What is mocked / placeholder right now
