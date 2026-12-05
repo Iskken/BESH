@@ -14,6 +14,8 @@ import {
   type RecommendationView,
   type RequirementView,
   type Total,
+  type TrackedView,
+  type UnverifiedView,
 } from "@lurk/shared";
 import { getDb, schema } from "./db";
 import { loadOffers } from "./providers/fixture";
@@ -207,6 +209,8 @@ export async function getMissionDetail(id: string): Promise<MissionDetail | null
   const offers = await offersById();
   const reqs = await db.select().from(schema.requirements).where(eq(schema.requirements.missionId, id));
   const fb = await db.select().from(schema.feedback).where(eq(schema.feedback.missionId, id)).orderBy(desc(schema.feedback.createdAt));
+  const trackedRows = await db.select().from(schema.trackedOffers).where(eq(schema.trackedOffers.missionId, id));
+  const confidence = new Map(trackedRows.map((t) => [t.offerId, t.role === "exact" ? t.matchConfidence : null]));
   const rk = ranking(rec);
   const candidates: CandidateView[] = (rk?.candidates ?? [])
     .map((cand) => {
@@ -222,6 +226,7 @@ export async function getMissionDetail(id: string): Promise<MissionDetail | null
         softFit: cand.softFit,
         tradeoffs: cand.tradeoffs,
         unknowns: cand.unknowns,
+        matchConfidence: confidence.get(cand.offerId) ?? null,
       } as CandidateView;
     })
     .filter((x): x is CandidateView => !!x);
@@ -245,5 +250,47 @@ export async function getMissionDetail(id: string): Promise<MissionDetail | null
     exactOffers: candidates.filter((x) => x.exact),
     alternatives: candidates.filter((x) => !x.exact),
     feedback: fb.map((f) => ({ id: f.id, action: f.action, payload: f.payload, createdAt: f.createdAt })),
+    tracking: await trackingViews(trackedRows),
+    unverified: (await db.select().from(schema.unverifiedOffers).where(eq(schema.unverifiedOffers.missionId, id))).map(
+      (u): UnverifiedView => ({ store: u.store, title: u.title, url: u.url, serpPrice: u.serpPrice == null ? null : huf(u.serpPrice), reason: u.reason }),
+    ),
   };
+}
+
+const ROLE_ORDER = { original: 0, exact: 1, alternative: 2 } as const;
+
+/** Tracked store pages with their last price read from the page (a failed check never changes it). */
+async function trackingViews(rows: (typeof schema.trackedOffers.$inferSelect)[]): Promise<TrackedView[]> {
+  if (!rows.length) return [];
+  const db = await getDb();
+  const ids = rows.map((r) => r.offerId);
+  const offers = new Map((await db.select().from(schema.offers).where(inArray(schema.offers.id, ids))).map((o) => [o.id, o]));
+  const latest = new Map<string, typeof schema.priceObservations.$inferSelect>();
+  for (const o of await db.select().from(schema.priceObservations).where(inArray(schema.priceObservations.offerId, ids)).orderBy(desc(schema.priceObservations.seq))) {
+    if (!latest.has(o.offerId)) latest.set(o.offerId, o);
+  }
+  return rows
+    .flatMap((t): TrackedView[] => {
+      const o = offers.get(t.offerId);
+      if (!o) return [];
+      const obs = latest.get(t.offerId);
+      return [
+        {
+          offerId: t.offerId,
+          retailer: o.retailer,
+          title: o.title,
+          url: o.url,
+          role: t.role,
+          matchConfidence: t.matchConfidence,
+          status: t.status,
+          lastCheckedAt: t.lastCheckedAt,
+          lastError: t.lastError,
+          price: obs ? huf(obs.price) : null,
+          shipping: obs?.shipping == null ? null : huf(obs.shipping),
+          inStock: obs?.inStock ?? null,
+          observedAt: obs?.observedAt ?? null,
+        },
+      ];
+    })
+    .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || (a.price?.amount ?? Infinity) - (b.price?.amount ?? Infinity));
 }

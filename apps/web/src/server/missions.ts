@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Intent, MissionActionInput, MissionFeedbackInput, MissionPatch } from "@lurk/shared";
 import { getDb, schema } from "./db";
 import { HttpError } from "./api/http";
@@ -162,6 +162,16 @@ export async function missionFeedback(id: string, f: MissionFeedbackInput): Prom
     case "not_interested":
       await recordFeedback(id, "not_interested", { reason: f.reason ?? null }, { recommendationId: recId });
       return { missionId: id, rerun: await bump(m) };
+    case "confirm_same_product": {
+      // "Likely the same product, confirm?" → the user's confirmation makes it an exact match.
+      if (!f.offerId) throw new HttpError(400, "offer_required", "offerId is required");
+      const where = and(eq(schema.trackedOffers.missionId, id), eq(schema.trackedOffers.offerId, f.offerId));
+      const [t] = await db.select().from(schema.trackedOffers).where(where).limit(1);
+      if (!t || t.role === "original") throw new HttpError(404, "not_tracked", "That store isn't tracked for this mission");
+      await db.update(schema.trackedOffers).set({ role: "exact", matchConfidence: "user_confirmed" }).where(where);
+      await recordFeedback(id, "confirm_same_product", { offerId: f.offerId, was: t.matchConfidence }, { recommendationId: recId });
+      return { missionId: id, rerun: await bump(m) };
+    }
     case "opt_in_alternatives":
       await recordFeedback(id, "opt_in_alternatives", {}, { recommendationId: recId });
       return { missionId: id, rerun: await bump(m, { alternativesOptIn: true }) };

@@ -64,7 +64,7 @@ export const MissionActionInput = z.object({
 export type MissionActionInput = z.infer<typeof MissionActionInput>;
 
 export const MissionFeedbackInput = z.object({
-  action: z.enum(["accept_offer", "reject_offer", "answer_question", "not_interested", "opt_in_alternatives"]),
+  action: z.enum(["accept_offer", "reject_offer", "answer_question", "not_interested", "opt_in_alternatives", "confirm_same_product"]),
   offerId: z.string().optional(),
   answer: z.string().max(1000).optional(),
   reason: z.string().max(1000).optional(),
@@ -111,8 +111,12 @@ export interface OfferView {
   notes: string | null;
 }
 
+export type MatchConfidence = "gtin" | "model_variant" | "user_confirmed";
+
 export interface CandidateView extends OfferView {
   exact: boolean;
+  /** Live offers: why it's the same product ("model_variant" = likely, awaiting the user's confirmation). */
+  matchConfidence?: MatchConfidence | null;
   fit: Fit;
   /** Fails a hard requirement (only exact matches are shown in that state). */
   unsuitable: boolean;
@@ -195,6 +199,37 @@ export interface MissionDetail {
   exactOffers: CandidateView[];
   alternatives: CandidateView[];
   feedback: { id: string; action: string; payload: unknown; createdAt: string }[];
+  /** WP10: store pages this mission keeps checking (live mode). */
+  tracking: TrackedView[];
+  /** WP10: stores found on Google Shopping whose own page couldn't be read. */
+  unverified: UnverifiedView[];
+}
+
+export interface TrackedView {
+  offerId: string;
+  retailer: string;
+  title: string;
+  url: string;
+  role: "original" | "exact" | "alternative";
+  matchConfidence: MatchConfidence | null;
+  status: "ok" | "stale" | "broken";
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  /** Last price read from the store page (null if never read). */
+  price: Money | null;
+  shipping: Money | null;
+  inStock: boolean | null;
+  /** When that price was last seen on the page. */
+  observedAt: string | null;
+}
+
+export interface UnverifiedView {
+  store: string;
+  title: string;
+  url: string;
+  /** From Google Shopping, NOT confirmed on the store page. */
+  serpPrice: Money | null;
+  reason: string;
 }
 
 export type InsightType = "overlap" | "duplicate" | "priority" | "conflict" | "shipping_combo";

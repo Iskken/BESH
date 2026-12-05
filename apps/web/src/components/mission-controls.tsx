@@ -42,7 +42,7 @@ export function MissionActions({ id, state }: { id: string; state: string }) {
           </button>
         ) : (
           <>
-            <button className="act" disabled={pending} onClick={() => act("recheck")} title="Runs the same research a scheduler would. No scheduler is running.">
+            <button className="act" disabled={pending} onClick={() => act("recheck")} title="Checks every tracked store page now and searches for new stores. The same job runs automatically once a day.">
               {pending ? "Working…" : "Recheck now"}
             </button>
             <button className="act" disabled={pending} onClick={() => act("pause")}>
@@ -290,5 +290,18 @@ export function ShowAlternatives({ id }: { id: string }) {
       </button>
       <ErrorText error={error} />
     </div>
+  );
+}
+
+/** "Likely the same product, confirm?" — the user's yes makes it an exact match. */
+export function ConfirmSameProduct({ id, offerId }: { id: string; offerId: string }) {
+  const { pending, error, run } = useAction();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <button className="act text-[13px]" disabled={pending} onClick={() => run(() => api(`/api/missions/${id}/feedback`, { action: "confirm_same_product", offerId }))}>
+        {pending ? "Confirming…" : "Confirm same product"}
+      </button>
+      <ErrorText error={error} />
+    </span>
   );
 }

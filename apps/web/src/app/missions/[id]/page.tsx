@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { CandidateView, MissionDetail } from "@lurk/shared";
+import type { CandidateView, MissionDetail, TrackedView } from "@lurk/shared";
 import { getMissionDetail } from "@/server/views";
 import { guessCategory } from "@/server/pipeline/match";
 import { MissionStatus, SourceBadges, Status } from "@/components/badges";
@@ -8,7 +8,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { day, money, observed, tagLabel } from "@/components/format";
 import { ProductTile } from "@/components/glyphs";
 import { ProductAbout, ProductFacts } from "@/components/product-facts";
-import { ClarifyForm, CommentEditor, MissionActions, OfferActions, RequirementsEditor, ShowAlternatives } from "@/components/mission-controls";
+import { ClarifyForm, CommentEditor, ConfirmSameProduct, MissionActions, OfferActions, RequirementsEditor, ShowAlternatives } from "@/components/mission-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +33,7 @@ function OfferRow({ o, missionId, primary, accepted, open }: { o: CandidateView;
             {o.title}
           </a>
           {primary && <span className="tag tag-cobalt ml-2 align-middle">Our pick</span>}
+          {o.matchConfidence && <MatchTag c={o.matchConfidence} />}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] muted">
           <span>{o.retailer}</span>
@@ -46,6 +47,12 @@ function OfferRow({ o, missionId, primary, accepted, open }: { o: CandidateView;
           </div>
         )}
         {notes.length > 0 && <div className="mt-0.5 text-[13px] secondary">{notes.join(". ")}</div>}
+        {open && o.matchConfidence === "model_variant" && (
+          <div className="mt-0.5 text-[13px]">
+            <span className="secondary">Likely the same product, confirm? </span>
+            <ConfirmSameProduct id={missionId} offerId={o.id} />
+          </div>
+        )}
         {open && !o.unsuitable && !primary && (
           <div className="row-actions mt-1">
             <OfferActions id={missionId} offerId={o.id} accepted={accepted} />
@@ -144,6 +151,92 @@ function Recommendation({ d, accepted }: { d: MissionDetail; accepted: Set<strin
   );
 }
 
+const MATCH: Record<string, { label: string; title: string }> = {
+  gtin: { label: "Same barcode", title: "The store page lists the same GTIN/EAN barcode." },
+  model_variant: { label: "Likely same", title: "Same brand, model and variant (size, colour, edition) on the store page, but no matching barcode." },
+  user_confirmed: { label: "You confirmed", title: "You confirmed this is the same product." },
+};
+
+function MatchTag({ c }: { c: string }) {
+  const m = MATCH[c];
+  return m ? (
+    <span className={`tag ml-2 align-middle ${c === "model_variant" ? "" : "tag-cobalt"}`} title={m.title}>
+      {m.label}
+    </span>
+  ) : null;
+}
+
+const ROLE: Record<TrackedView["role"], string> = { original: "Your page", exact: "Same product", alternative: "Alternative" };
+
+/** WP10: every store page this mission keeps checking, with the last price read from the page itself. */
+function Tracking({ d }: { d: MissionDetail }) {
+  if (!d.tracking.length && !d.unverified.length) return null;
+  return (
+    <Offers title={`Tracking ${d.tracking.length} ${d.tracking.length === 1 ? "store" : "stores"}`} note="Prices are rechecked automatically once a day. Recheck now checks immediately.">
+      <ul className="rows mt-2 border-y border-[var(--line)]">
+        {d.tracking.map((t) => (
+          <li key={t.offerId} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 py-2.5">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 leading-snug">
+                <a href={t.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                  {t.retailer}
+                </a>
+                <span className="text-[13px] muted">{ROLE[t.role]}</span>
+                {t.role === "exact" && t.matchConfidence && <MatchTag c={t.matchConfidence} />}
+                {t.status !== "ok" && (
+                  <Status tone={t.status === "broken" ? "red" : "rust"} title={t.lastError ?? undefined}>
+                    {t.status === "broken" ? "Page broken" : "Couldn't check"}
+                  </Status>
+                )}
+              </div>
+              <div className="mt-0.5 truncate text-[13px] muted" title={t.title}>
+                {t.title}
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="num font-semibold">{t.price ? money(t.price) : <span className="muted">no price yet</span>}</div>
+              <div className="num text-[13px] muted">
+                {t.status === "ok"
+                  ? t.lastCheckedAt
+                    ? `checked ${observed(t.lastCheckedAt)}`
+                    : "not checked yet"
+                  : t.observedAt
+                    ? `last seen ${observed(t.observedAt)}`
+                    : "never read"}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {d.unverified.length > 0 && (
+        <details className="mt-3">
+          <summary className="act cursor-pointer list-none text-[14px]">
+            {d.unverified.length} more {d.unverified.length === 1 ? "store" : "stores"} we couldn&apos;t read
+          </summary>
+          <ul className="mt-2 space-y-1.5 text-[13px]">
+            {d.unverified.map((u) => (
+              <li key={u.url} className="flex justify-between gap-4">
+                <span className="min-w-0">
+                  <a href={u.url} target="_blank" rel="noreferrer" className="hover:underline">
+                    {u.store}
+                  </a>{" "}
+                  <span className="muted" title={u.reason}>
+                    ({u.reason.split(":")[0].replace(/_/g, " ")})
+                  </span>
+                </span>
+                <span className="num shrink-0 text-right">
+                  {u.serpPrice ? money(u.serpPrice) : "?"}
+                  <span className="block muted">price from Google Shopping, not confirmed on the store page</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </Offers>
+  );
+}
+
 function Offers({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section>
@@ -217,7 +310,9 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="space-y-10">
           <Recommendation d={d} accepted={accepted} />
-          {noOffers && <p className="secondary">No offer in the catalog meets these requirements.</p>}
+          {noOffers && <p className="secondary">No offer we could verify meets these requirements yet.</p>}
+
+          <Tracking d={d} />
 
           {d.exactOffers.length > 0 && (
             <Offers title="Same product elsewhere">
