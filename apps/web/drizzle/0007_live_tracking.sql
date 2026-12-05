@@ -1,4 +1,4 @@
--- Idempotent: databases that ran the lurk branch's 0001-0003 already have these tables (merge of lurk + main).
+-- Idempotent: production ran these as 0006_live_tracking before main's 0006 (Telegram sign-in) landed; databases from either branch upgrade cleanly.
 CREATE TABLE IF NOT EXISTS "serp_cache" (
 	"key" text PRIMARY KEY NOT NULL,
 	"engine" text NOT NULL,

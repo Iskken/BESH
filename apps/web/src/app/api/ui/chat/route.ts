@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
-import { currentUserId, telegramChatFor } from "@/server/user";
+import { requireUser, telegramChatFor } from "@/server/user";
 import { sendTelegram, telegramEnabled } from "@/server/notify";
 import { desc, eq } from "drizzle-orm";
 import { chat } from "@/server/agent/chat";
@@ -20,7 +20,7 @@ const Body = z.object({ message: z.string().min(1).max(1000) });
 /** POST /api/ui/chat — one turn with the real agent (same rules and memory as Telegram). */
 export const POST = handle(async (req: Request) => {
   const { message } = await parseBody(req, Body);
-  const userId = await currentUserId();
+  const userId = await requireUser();
   // A product link pasted here is saved like the extension does (same as sharing it to the Telegram bot).
   const link = findLink(message);
   if (link) {
@@ -53,7 +53,7 @@ export const POST = handle(async (req: Request) => {
 
 /** GET /api/ui/chat — the shared conversation with the agent (Telegram and web), oldest first. */
 export const GET = handle(async (req: Request) => {
-  const userId = await currentUserId();
+  const userId = await requireUser();
   const db = await getDb();
   const rows = await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.userId, userId)).orderBy(desc(schema.chatMessages.createdAt)).limit(100);
   return json(

@@ -12,6 +12,73 @@ const TAG_ICON =
 
 const draftKey = (p: ExtractedProduct) => `draft:${p.canonicalUrl}`;
 
+/* Sign in with Telegram: the extension saves to YOUR account only after you prove it with a code from the bot. */
+const SESSION_KEY = "lurk_session";
+async function getSession(): Promise<string | null> {
+  return ((await chrome.storage.local.get(SESSION_KEY))[SESSION_KEY] as string | undefined) ?? null;
+}
+async function post<T>(path: string, body: unknown, token?: string | null): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { "X-Lurk-Session": token } : {}) },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    await chrome.storage.local.remove(SESSION_KEY);
+    throw Object.assign(new Error("Please sign in again."), { signIn: true });
+  }
+  if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
+  return data as T;
+}
+
+/** Shows the sign-in form; resolves once signed in. */
+function renderSignIn(): Promise<void> {
+  return new Promise((done) => {
+    const username = el("input", { placeholder: "@yourname", autocomplete: "username" });
+    const code = el("input", { placeholder: "6-digit code", inputMode: "numeric", autocomplete: "one-time-code" });
+    const msg = el("p", { className: "hint" });
+    const button = el("button", { className: "primary", type: "button", textContent: "Send me a code" });
+    const codeLabel = el("label", { className: "label", textContent: "Code from @lurkagentbot" });
+    codeLabel.hidden = true;
+    code.hidden = true;
+    let step: "username" | "code" = "username";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      msg.textContent = "";
+      try {
+        if (step === "username") {
+          const r = await post<{ sentTo: string }>("/api/auth/start", { username: username.value });
+          step = "code";
+          codeLabel.hidden = false;
+          code.hidden = false;
+          code.focus();
+          button.textContent = "Sign in";
+          msg.textContent = `Code sent to ${r.sentTo} in Telegram.`;
+        } else {
+          const r = await post<{ token: string }>("/api/auth/verify", { username: username.value, code: code.value.trim(), client: "extension" });
+          await chrome.storage.local.set({ [SESSION_KEY]: r.token });
+          done();
+          return;
+        }
+      } catch (e) {
+        msg.textContent = (e as Error).message;
+      }
+      button.disabled = false;
+    });
+    app.replaceChildren(
+      el("div", { className: "head" }, el("p", { className: "title", textContent: "Sign in with Telegram" }), el("p", { className: "meta", textContent: "Lurk saves to your own wishlist. New? Message @lurkagentbot on Telegram first." })),
+      el("label", { className: "label", textContent: "Your Telegram @username" }),
+      username,
+      codeLabel,
+      code,
+      button,
+      msg,
+    );
+    username.focus();
+  });
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = Object.assign(document.createElement(tag), props) as HTMLElementTagNameMap[K];
   e.append(...children);
@@ -136,13 +203,7 @@ async function render(p: ExtractedProduct) {
       idempotencyKey: await idempotencyKey(p.canonicalUrl, comment.value.trim()),
     };
     try {
-      const res = await fetch(`${API}/api/captures`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
+      const data = await post<{ missionId: string; warnings?: string[] }>("/api/captures", body, await getSession());
       // Durable acceptance confirmed → only now drop the draft.
       await chrome.storage.local.remove(draftKey(p));
       const link = el("a", { className: "open", href: `${API}/missions/${data.missionId}`, target: "_blank", textContent: "Open in lurk" });
@@ -158,6 +219,11 @@ async function render(p: ExtractedProduct) {
       button.textContent = "Saved";
       button.classList.add("done");
     } catch (e) {
+      if ((e as { signIn?: boolean }).signIn) {
+        await renderSignIn();
+        await render(p);
+        return;
+      }
       status.replaceChildren(
         el(
           "div",
@@ -174,6 +240,7 @@ async function render(p: ExtractedProduct) {
 
 (async () => {
   try {
+    if (!(await getSession())) await renderSignIn();
     const raw = await readActiveTab();
     await render(parseProduct(raw, canonicalizeUrl));
   } catch (e) {

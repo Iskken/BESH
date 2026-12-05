@@ -72,20 +72,15 @@ describe("gallery UI feed", () => {
     expect(it0.price).toBe(0);
     expect(it0.offers).toEqual([]);
   });
-  it("normalizes and persists telegramUsername and disconnects cleanly on null", async () => {
-    await applyUiAction(U, { action: "profile", patch: { telegramUsername: "Dizbalanser" } });
-    const linked = await uiState(U);
-    expect(linked.profile.telegramUsername).toBe("@Dizbalanser");
-    expect(linked.profile.telegramConnected).toBe(true);
-
+  it("the Telegram link can't be changed from the profile (it's the sign-in identity)", async () => {
+    // Before sign-in existed, typing someone's @username here linked their Telegram to this account.
+    await applyUiAction(U, { action: "profile", patch: { telegramUsername: "Dizbalanser", telegramChatId: "999" } });
+    const s = await uiState(U);
+    expect(s.profile.telegramUsername).toBeNull();
+    expect(s.profile.telegramChatId).toBeNull();
     const db = await getDb();
-    const [row] = await db.select().from(schema.settings).where((await import("drizzle-orm")).eq(schema.settings.key, "ui_tg_username_map"));
-    expect(JSON.parse(row.value)).toEqual({ dizbalanser: U });
-
-    await applyUiAction(U, { action: "profile", patch: { telegramUsername: null } });
-    const unlinked = await uiState(U);
-    expect(unlinked.profile.telegramUsername).toBeNull();
-    expect(unlinked.profile.telegramConnected).toBe(false);
+    const rows = await db.select().from(schema.settings).where((await import("drizzle-orm")).eq(schema.settings.key, "ui_tg_username_map"));
+    expect(rows).toHaveLength(0);
   });
 });
 

@@ -235,9 +235,9 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
     notifications: extra.notifications ?? { deals: true, deadlines: true, weekly: false },
     learned: ctx.preferences.sort((a, b) => b.strength - a.strength).map((p) => ({ text: `${p.direction === "likes" ? "Likes" : "Avoids"} ${p.key.replace(/_/g, " ")}: ${p.value}`, strength: p.strength })),
     memory: ctx.memory.map((m) => ({ kind: m.kind, content: m.content, remindAt: m.remindAt })),
-    telegramConnected: Boolean(user?.telegramChatId || extra.telegramUsername),
+    telegramConnected: Boolean(user?.telegramChatId),
     telegramChatId: user?.telegramChatId ?? null,
-    telegramUsername: extra.telegramUsername ?? null,
+    telegramUsername: user?.telegramUsername ? `@${user.telegramUsername}` : null,
     telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME?.trim() || "lurkagentbot").replace(/^@/, ""),
   };
   return { items, profile, userId };
@@ -294,32 +294,12 @@ export async function applyUiAction(userId: string, a: UiAction): Promise<void> 
   const db = await getDb();
   if (a.action === "order") return putSetting(`ui_order:${userId}`, a.ids.slice(0, 500));
   if (a.action === "profile") {
-    const { name, telegramChatId, telegramUsername, ...rest } = a.patch;
+    // The Telegram link is the sign-in identity now (set by the bot, proven with a code), so it can't be
+    // edited from the profile: telegramChatId / telegramUsername in the patch are ignored.
+    const { name, telegramChatId: _chat, telegramUsername: _tg, ...rest } = a.patch;
     if (name?.trim()) await db.update(schema.users).set({ name: name.trim().slice(0, 60) }).where(eq(schema.users.id, userId));
-    if (telegramChatId !== undefined) {
-      const cleaned = telegramChatId?.trim() || null;
-      if (cleaned) {
-        await db.update(schema.users).set({ telegramChatId: null }).where(eq(schema.users.telegramChatId, cleaned));
-      }
-      await db.update(schema.users).set({ telegramChatId: cleaned }).where(eq(schema.users.id, userId));
-    }
     const cur = await getSetting<Partial<ProfileExtra>>(`ui_profile:${userId}`, {});
     const nextExtra: Partial<ProfileExtra> = { ...cur, ...rest };
-    if (telegramUsername !== undefined) {
-      const normalized = normalizeTelegramUsername(telegramUsername);
-      nextExtra.telegramUsername = normalized;
-
-      const map = await getSetting<Record<string, string>>(TG_USERNAME_MAP_KEY, {});
-      for (const [handle, ownerId] of Object.entries(map)) {
-        if (ownerId === userId) delete map[handle];
-      }
-      if (normalized) {
-        map[normalized.slice(1).toLowerCase()] = userId;
-      } else if (telegramChatId === undefined) {
-        await db.update(schema.users).set({ telegramChatId: null }).where(eq(schema.users.id, userId));
-      }
-      await putSetting(TG_USERNAME_MAP_KEY, map);
-    }
     return putSetting(`ui_profile:${userId}`, nextExtra);
   }
   const m = await assertOwn(userId, a.id);

@@ -13,6 +13,10 @@ export interface Store {
   loaded: boolean;
   /** Last error talking to the Lurk app, if any. */
   error: string | null;
+  /** Not signed in: the app shows "Sign in with Telegram" instead of data. */
+  needsSignIn: boolean;
+  /** Called after a successful sign-in or sign-out. */
+  onAuthChange: () => void;
   refresh: () => Promise<void>;
   addItem: (item: WishlistItem) => void;
   updateItem: (id: string, patch: Partial<WishlistItem>) => void;

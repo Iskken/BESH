@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
-import { currentUserId } from "@/server/user";
+import { requireUser } from "@/server/user";
 import { addUiItem } from "@/server/ui/feed";
 import { loadContext } from "@/server/agent/context";
 import { prioritize } from "@/server/agent/priority";
@@ -22,7 +22,7 @@ const Body = z.object({
 /** POST /api/ui/items — the user adds an item from the UI; the agent sorts it right after. */
 export const POST = handle(async (req: Request) => {
   const b = await parseBody(req, Body);
-  const userId = await currentUserId();
+  const userId = await requireUser();
   const id = await addUiItem(userId, b);
   after(async () => {
     await prioritize(await loadContext(userId));
