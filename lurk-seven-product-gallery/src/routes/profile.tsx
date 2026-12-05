@@ -28,8 +28,8 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-const COUNTRIES = ["Austria", "France", "Germany", "Ireland", "Italy", "Netherlands", "Spain"];
-const CURRENCIES = ["EUR", "GBP", "USD", "CHF"];
+const COUNTRIES = ["Hungary"];
+const CURRENCIES = ["HUF"];
 const PREFERENCES = [
   "Free returns",
   "Buy to last",
@@ -104,7 +104,7 @@ function ProfilePage() {
         <Group title="Budget" hint="Leave it empty if you'd rather not set one.">
           <Row label="Monthly shopping budget" htmlFor="budget">
             <span className="flex items-center gap-1 text-muted-foreground">
-              €
+              Ft
               <input
                 id="budget"
                 inputMode="decimal"
@@ -229,6 +229,28 @@ function ProfilePage() {
           )}
         </Group>
 
+        <Group title="What Lurk has learned" hint="From your Telegram chats and the offers you pick. The agent updates this; you can ask it to forget things.">
+          {(profile.learned ?? []).length > 0 || (profile.memory ?? []).length > 0 ? (
+            <>
+              {(profile.learned ?? []).map((l) => (
+                <Row key={l.text} label={l.text}>
+                  <span className="text-[13px] tabular-nums text-muted-foreground">{Math.round(l.strength * 100)}%</span>
+                </Row>
+              ))}
+              {(profile.memory ?? []).map((m) => (
+                <Row key={m.content} label={m.content}>
+                  <span className="text-[13px] text-muted-foreground">
+                    {m.kind}
+                    {m.remindAt ? ` · ${new Date(m.remindAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
+                  </span>
+                </Row>
+              ))}
+            </>
+          ) : (
+            <p className="p-4 text-[15px] text-muted-foreground">Nothing yet. Chat with Lurk on Telegram or in Assistant.</p>
+          )}
+        </Group>
+
         <Group title="Notifications">
           <Row label="Better deals" htmlFor="n-deals">
             <Switch
@@ -269,7 +291,7 @@ function ProfilePage() {
                 <Puzzle className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 <span>
                   Browser extension
-                  <span className="block text-[13px] text-muted-foreground">Not connected</span>
+                  <span className="block text-[13px] text-muted-foreground">Saves straight to this wishlist</span>
                 </span>
               </span>
             }
@@ -284,7 +306,7 @@ function ProfilePage() {
                 <Send className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 <span>
                   Telegram
-                  <span className="block text-[13px] text-muted-foreground">Not connected</span>
+                  <span className="block text-[13px] text-muted-foreground">Chat with @lurkagentbot</span>
                 </span>
               </span>
             }
@@ -295,7 +317,7 @@ function ProfilePage() {
           </Row>
         </Group>
 
-        <Group title="Account" hint="Example account. Sign-in isn't connected in this preview.">
+        <Group title="Account" hint="Your name is saved to Lurk. Sign-in isn't part of this version.">
           <Row label="Name" htmlFor="name">
             <input
               id="name"

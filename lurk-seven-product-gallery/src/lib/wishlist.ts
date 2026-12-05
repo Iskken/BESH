@@ -97,9 +97,10 @@ export function formatDay(iso: string): string {
   return month ? `${month} ${Number(d)}` : iso;
 }
 
+/** Whole forints, Hungarian style: 32 990 Ft. */
 export function formatPrice(amount: number): string {
-  const whole = Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `€${whole}`;
+  const whole = Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  return `${whole}\u00a0Ft`;
 }
 
 export function statusLabel(item: WishlistItem): string {

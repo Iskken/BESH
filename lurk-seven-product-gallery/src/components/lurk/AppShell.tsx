@@ -24,7 +24,13 @@ interface Props {
 }
 
 export function AppShell({ children, tone = "default", width = "wide" }: Props) {
-  const { openAdd } = useStore();
+  const { openAdd, items, error } = useStore();
+  const simulated = items.some((i) => i.simulated);
+  const badge = simulated ? (
+    <DemoBadge label="Live data · some prices simulated" />
+  ) : (
+    <DemoBadge label="Live data" />
+  );
 
   return (
     <div className={cn("min-h-dvh", tone === "white" ? "bg-surface" : "bg-background")}>
@@ -50,14 +56,14 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
           </Button>
         </nav>
       </header>
-      <DemoBadge className="fixed right-5 top-7 z-40 hidden lg:inline-flex" />
+      <div className="fixed right-5 top-7 z-40 hidden lg:block">{badge}</div>
 
       {/* Phone: logo row on top, floating glass bar at the bottom */}
       <div className="flex items-center justify-between px-5 pt-5 md:hidden">
         <Link to="/" aria-label="Lurk, back to start">
           <Logo />
         </Link>
-        <DemoBadge />
+        {badge}
       </div>
 
       <main
@@ -66,6 +72,11 @@ export function AppShell({ children, tone = "default", width = "wide" }: Props) 
           width === "narrow" ? "max-w-2xl" : "max-w-5xl",
         )}
       >
+        {error ? (
+          <p role="alert" className="mb-6 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         {children}
       </main>
 

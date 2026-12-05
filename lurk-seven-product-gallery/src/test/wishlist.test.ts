@@ -1,49 +1,62 @@
 import { describe, expect, it } from "vitest";
 
-import { demoItems } from "@/lib/demo-data";
-import { filterItems, pickWithinBudget, statusLabel, totals } from "@/lib/wishlist";
+import type { WishlistItem } from "@/lib/demo-data";
+import { filterItems, formatPrice, pickWithinBudget, statusLabel, totals } from "@/lib/wishlist";
+
+// Test fixtures only (the app itself has no built-in data; it loads from the Lurk app).
+const item = (id: string, p: Partial<WishlistItem>): WishlistItem => ({
+  id,
+  name: id,
+  brand: "",
+  image: null,
+  price: 10000,
+  savedPrice: 10000,
+  note: "",
+  status: "saved",
+  priority: false,
+  timing: "",
+  recommendation: { title: "", reasoning: "" },
+  offers: [],
+  alternatives: [],
+  history: [],
+  ...p,
+});
+const items: WishlistItem[] = [
+  item("earbuds", { price: 29780, savedPrice: 32990, status: "deal", priority: true }),
+  item("lamp", { price: 13990, savedPrice: 14990, status: "deal" }),
+  item("watch", { price: 139990, savedPrice: 154990, status: "deadline", deadline: "2026-12-20", priority: true }),
+  item("kindle", { price: 61990, savedPrice: 64990, status: "later" }),
+  item("jacket", { price: 47990, savedPrice: 47990, status: "deadline", deadline: "2027-02-10" }),
+];
 
 describe("wishlist rules", () => {
   it("sums the wishlist value and the savings found", () => {
-    expect(totals(demoItems)).toEqual({ value: 3456, savings: 150 });
+    expect(totals(items)).toEqual({ value: 293740, savings: 3210 + 1000 + 15000 + 3000 });
   });
 
   it("Good deals shows only items below their saved price", () => {
-    expect(filterItems(demoItems, "deals").map((i) => i.id)).toEqual([
-      "aria-headphones",
-      "piccolo-espresso",
-    ]);
+    expect(filterItems(items, "deals").map((i) => i.id)).toEqual(["earbuds", "lamp", "watch", "kindle"]);
   });
 
   it("Upcoming lists deadlines soonest first", () => {
-    expect(filterItems(demoItems, "upcoming").map((i) => i.id)).toEqual([
-      "dome-lamp",
-      "weekender-bag",
-    ]);
+    expect(filterItems(items, "upcoming").map((i) => i.id)).toEqual(["watch", "jacket"]);
   });
 
   it("never spends more than the budget and skips items saved for later", () => {
-    const { picked, spent, left } = pickWithinBudget(demoItems, 300);
-    // Both priorities cost under €300; the one with a date on it comes first, the other no longer fits.
-    expect(picked.map((i) => i.id)).toEqual(["dome-lamp"]);
-    expect(spent).toBe(220);
-    expect(left).toBe(80);
-    expect(pickWithinBudget(demoItems, 500).picked.map((i) => i.id)).toEqual([
-      "dome-lamp",
-      "aria-headphones",
-    ]);
+    const { picked, spent, left } = pickWithinBudget(items, 50000);
+    expect(picked.map((i) => i.id)).toEqual(["earbuds", "lamp"]);
+    expect(spent).toBe(43770);
+    expect(left).toBe(6230);
   });
 
   it("leaves items without a price out of budget picks", () => {
-    const first = demoItems[0];
-    if (!first) throw new Error("demo data is empty");
-    const unpriced = { ...first, id: "unpriced", price: 0, savedPrice: 0, priority: true };
-    const { picked } = pickWithinBudget([unpriced, ...demoItems], 300);
-    expect(picked.map((i) => i.id)).not.toContain("unpriced");
+    const unpriced = item("unpriced", { price: 0, savedPrice: 0, priority: true });
+    expect(pickWithinBudget([unpriced, ...items], 300000).picked.map((i) => i.id)).not.toContain("unpriced");
   });
 
-  it("words a deadline as 'Buy before <day>'", () => {
-    const bag = demoItems.find((i) => i.id === "weekender-bag");
-    expect(bag && statusLabel(bag)).toBe("Buy before February 10");
+  it("words a deadline as 'Buy before <day>' and formats forints", () => {
+    const jacket = items.find((i) => i.id === "jacket");
+    expect(jacket && statusLabel(jacket)).toBe("Buy before February 10");
+    expect(formatPrice(32990)).toBe("32 990 Ft");
   });
 });

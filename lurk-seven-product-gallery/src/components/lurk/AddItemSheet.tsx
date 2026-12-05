@@ -122,6 +122,7 @@ export function AddItemSheet() {
       id: `saved-${Date.now()}`,
       name: cleanName,
       brand: mode === "link" ? (parseLink(link)?.hostname.replace(/^www\./, "") ?? "") : "",
+      url: mode === "link" ? (parseLink(link)?.toString() ?? null) : null,
       image: mode === "photo" && photo ? photo.url : null,
       price: amount,
       savedPrice: amount,
@@ -129,11 +130,7 @@ export function AddItemSheet() {
       status: deadline ? "deadline" : "saved",
       priority: false,
       timing: "Not tracked yet",
-      recommendation: {
-        title: "Saved.",
-        reasoning:
-          "Price tracking isn't connected yet, so there's no recommendation for this one.",
-      },
+      recommendation: { title: "Saved.", reasoning: "Your agent is sorting it into your list now." },
       offers: [],
       alternatives: [],
       history: [],
@@ -238,7 +235,7 @@ export function AddItemSheet() {
                   maxLength={200}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="A warm scarf for winter, under €60"
+                  placeholder="A warm scarf for winter, under 20 000 Ft"
                   className={field}
                 />
               </>
@@ -274,14 +271,14 @@ export function AddItemSheet() {
                 className="w-full rounded-lg bg-transparent px-1 text-[15px] font-semibold"
               />
               <label htmlFor="add-price" className="sr-only">
-                Price in euros (optional)
+                Price in forints (optional)
               </label>
               <input
                 id="add-price"
                 inputMode="decimal"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                placeholder="Price in € (optional)"
+                placeholder="Price in Ft (optional)"
                 className="w-full rounded-lg bg-transparent px-1 text-sm text-muted-foreground placeholder:text-muted-foreground"
               />
             </div>
@@ -318,7 +315,7 @@ export function AddItemSheet() {
           {more ? (
             <div className="mt-3 grid grid-cols-2 gap-2.5">
               <label className="grid gap-1 text-[13px] font-medium text-muted-foreground">
-                Target price (€)
+                Target price (Ft)
                 <input
                   inputMode="decimal"
                   value={target}

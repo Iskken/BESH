@@ -7,7 +7,7 @@ export function corsHeaders(req?: Request): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "http://localhost:3000",
     "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-Lurk-User",
     Vary: "Origin",
   };
 }

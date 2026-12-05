@@ -6,7 +6,7 @@ import { DemoBadge } from "@/components/lurk/DemoBadge";
 import { Logo } from "@/components/lurk/Logo";
 import { ProductImage } from "@/components/lurk/ProductImage";
 import { Button } from "@/components/ui/button";
-import { demoItems } from "@/lib/demo-data";
+import { useStore } from "@/lib/store";
 import { formatPrice, savingsOf } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
 
@@ -145,10 +145,11 @@ function Landing() {
 
 const STAGES = ["Saved", "Your note", "Recommendation"] as const;
 
-/** Click-through example of one saved item turning into a recommendation. */
+/** Click-through of one of your real saved items turning into a recommendation. */
 function Preview() {
   const [stage, setStage] = useState(0);
-  const item = demoItems[0];
+  const { items } = useStore();
+  const item = items.find((i) => i.note && i.price > 0) ?? items[0];
   if (!item) return null;
 
   return (
@@ -164,7 +165,7 @@ function Preview() {
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
           <div className="group relative">
             <ProductImage src={item.image} alt={item.name} priority className="rounded-[1.75rem]" />
-            <DemoBadge label="Example" className="absolute left-3 top-3 bg-surface/90" />
+            <DemoBadge label="From your wishlist" className="absolute left-3 top-3 bg-surface/90" />
           </div>
 
           <div className="flex flex-col px-2 pb-2 sm:py-4 sm:pr-4">

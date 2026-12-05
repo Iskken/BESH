@@ -145,7 +145,7 @@ function ProductDetails() {
                 </label>
               </dt>
               <dd className="flex items-center gap-1 text-muted-foreground">
-                €
+                Ft
                 <input
                   id="target"
                   inputMode="decimal"

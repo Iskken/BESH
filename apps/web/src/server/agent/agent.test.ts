@@ -45,7 +45,7 @@ describe("preference merging", () => {
 describe("reply templates", () => {
   const offer = (id: string, kind: OfferFact["kind"], price: number | null, shipping: number | null): OfferFact => ({
     id, kind, title: id, retailer: "eMAG", condition: "new", url: `https://x.test/${id}`, note: null, inStock: true,
-    price, shipping, total: totalOf(price, shipping), stats: null, simulated: true,
+    price, shipping, total: totalOf(price, shipping), stats: null, history: [], simulated: true,
   });
   const saved = offer("off_a", "saved", 32990, 0);
   const same = offer("off_b", "same_product", 28490, 1290);

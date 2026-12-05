@@ -6,6 +6,8 @@ import { BUCKETS } from "./agent-prioritize";
 
 export const ChatOutput = z.object({
   reply: z.string(),
+  /** Display only (not a write): wishlist missionIds the reply talks about, shown as cards in the web UI. */
+  showItems: z.array(z.string()),
   remember: z.array(
     z.object({
       kind: z.enum(["fact", "goal", "reminder"]),
@@ -71,6 +73,8 @@ Allowed writes:
 5. priorities: the user asks to move a specific wishlist item to urgent / planned / someday / unsorted.
 6. forget / completeReminders: the user asks you to forget something, or says a reminder is done. Use memory ids from the data.
 
+showItems (display only, not a write): the missionIds of up to 4 wishlist items your reply is about, in the order you mention them.
+
 Everything else: write nothing. If the message is a vague want, or a request missing the required detail, reply with ONE short
 question that would make it concrete, and write nothing yet. When the user answers, combine both messages and write then
 (the evidence may come from either message).
@@ -96,7 +100,7 @@ ${GUARDRAILS}`;
 
 export const chatPrompt: PromptDef<ChatInput, ChatOutput> = {
   name: "agent-chat",
-  version: "3",
+  version: "4",
   schemaName: "agent_chat_turn",
   schema: ChatOutput,
   system: SYSTEM,
@@ -117,6 +121,7 @@ export const chatPrompt: PromptDef<ChatInput, ChatOutput> = {
 export function fakeChat(_i: ChatInput): ChatOutput {
   return {
     reply: "I'm in offline mode without an AI key, so I can't act on messages right now.",
+    showItems: [],
     remember: [],
     forget: [],
     completeReminders: [],

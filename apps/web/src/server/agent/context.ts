@@ -20,6 +20,8 @@ export interface OfferFact {
   shipping: number | null;
   total: number | null;
   stats: PriceStats | null;
+  /** Observed prices, oldest first (for charts). */
+  history: number[];
   simulated: boolean;
 }
 
@@ -103,7 +105,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
       return {
         id, kind, title: o.title, retailer: o.retailer, condition: o.condition, url: o.url, note: o.notes,
         inStock: last?.inStock ?? null, price, shipping, total: totalOf(price, shipping),
-        stats: priceStats(list, nowMs), simulated: o.source !== "manual_snapshot" || last?.source === "simulated",
+        stats: priceStats(list, nowMs), history: list.map((x) => x.price), simulated: o.source !== "manual_snapshot" || last?.source === "simulated",
       };
     };
     const offerFacts = [
@@ -114,7 +116,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
       // Real captures have no offer row: the saved listing comes from the capture itself.
       offerFacts.unshift({
         id: `capture:${c.id}`, kind: "saved", title: c.title, retailer: hostOf(c.url), condition: "new", url: c.url, note: null,
-        inStock: null, price: c.price, shipping: null, total: null, stats: null, simulated: false,
+        inStock: null, price: c.price, shipping: null, total: null, stats: null, history: [], simulated: false,
       });
     }
     const p = prioBy.get(m.id);
