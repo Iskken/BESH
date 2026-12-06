@@ -107,7 +107,14 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").tri
 
 /** Keep only what the facts support, without amounts, and nothing the user rejected. */
 export function checkProfile(o: ProfileOutput, factIds: ReadonlySet<string>, rejected: string[]): ProfileOutput {
-  const cite = (ev: string[]) => ev.filter((id) => factIds.has(id));
+  // The model sometimes cites "mis_…" for "item:mis_…": accept a bare ID when exactly one fact carries it.
+  const byBare = new Map<string, string[]>();
+  for (const id of factIds) {
+    const bare = id.slice(id.indexOf(":") + 1);
+    byBare.set(bare, [...(byBare.get(bare) ?? []), id]);
+  }
+  const resolve = (id: string) => (factIds.has(id) ? id : byBare.get(id)?.length === 1 ? byBare.get(id)![0]! : null);
+  const cite = (ev: string[]) => [...new Set(ev.map(resolve).filter((x): x is string => x !== null))];
   const rej = rejected.map(norm).filter(Boolean);
   const isRejected = (s: string) => rej.some((r) => norm(s) === r || norm(s).includes(r) || r.includes(norm(s)));
   const clean = (s: string) => !MONEY.test(s) && !isRejected(s);

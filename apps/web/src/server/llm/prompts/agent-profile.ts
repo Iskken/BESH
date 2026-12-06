@@ -75,7 +75,8 @@ Write:
 - openQuestion: the single question that would help you most to serve them better (or null).
 
 Rules:
-- Every trait, brand and upcoming entry must cite at least one fact ID from the list. No ID, no claim.
+- Every trait, brand and upcoming entry must cite at least one fact ID from the list, copied exactly with its prefix
+  ("item:mis_…", "said:chat_…"). No ID, no claim.
 - Never write prices, amounts, savings or currencies in your text: speak in relative terms ("mid-range", "below
   where you saved it"). Code rejects text with amounts.
 - Never re-assert anything in "rejected" (the user told you it's wrong), not even in other words.
@@ -86,7 +87,7 @@ ${GUARDRAILS}`;
 
 export const profilePrompt: PromptDef<ProfileInput, ProfileOutput> = {
   name: "agent-profile",
-  version: "1",
+  version: "2",
   schemaName: "agent_profile",
   schema: ProfileOutput,
   system: SYSTEM,

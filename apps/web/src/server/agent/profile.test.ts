@@ -50,6 +50,7 @@ describe("checkProfile (code keeps only what the facts support)", () => {
           { area: "interests", statement: "You love gardening.", confidence: "low", evidence: ["item:nope"] },
           { area: "budget", statement: "You keep things under 20 000 Ft.", confidence: "medium", evidence: ["item:a"] },
           { area: "brands", statement: "You prefer Apple.", confidence: "medium", evidence: ["item:a"] },
+          { area: "timing", statement: "You act early.", confidence: "low", evidence: ["b"] },
         ],
         brands: { likes: [{ name: "Sony", evidence: ["said:c"] }, { name: "LG", evidence: [] }], avoids: [] },
         priceSensitivity: { level: "high", evidence: ["bought:b"] },
@@ -63,7 +64,9 @@ describe("checkProfile (code keeps only what the facts support)", () => {
       ids,
       ["You prefer Apple"],
     );
-    expect(out.traits.map((t) => t.statement)).toEqual(["You wait for price drops."]);
+    // A bare ID ("b" for "bought:b") still counts as a citation.
+    expect(out.traits.map((t) => t.statement)).toEqual(["You wait for price drops.", "You act early."]);
+    expect(out.traits[1]!.evidence).toEqual(["bought:b"]);
     expect(out.traits[0]!.evidence).toEqual(["bought:b"]);
     expect(out.brands.likes.map((b) => b.name)).toEqual(["Sony"]);
     expect(out.upcoming).toEqual([
