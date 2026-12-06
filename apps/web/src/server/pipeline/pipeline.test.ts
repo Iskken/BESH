@@ -36,6 +36,8 @@ describe("mission pipeline (placeholder catalog, fake LLM)", () => {
     // gift → clarify, mission needs input
     expect(results[3].recommendation?.type).toBe("clarify");
     expect(results[3].mission.state).toBe("needs_input");
+    // …and still shows what the stores have, next to the question.
+    expect(results[3].exactOffers.length + results[3].alternatives.length).toBeGreaterThan(0);
     // urgent wardrobe + expensive → substitute with a furniture-suitable, cheaper offer
     const wardrobe = results[4];
     expect(wardrobe.recommendation?.type).toBe("substitute");

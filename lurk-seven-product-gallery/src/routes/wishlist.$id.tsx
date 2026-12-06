@@ -51,13 +51,15 @@ function ProductDetails() {
     outcome?.status === "found" &&
     outcome.sameStores + outcome.alternatives > 0 &&
     !hasResults;
-  const rebuilt = useRef(false);
+  // Once only: if the rebuilt page still has nothing to show, say what the search found instead of spinning.
+  const [rebuilt, setRebuilt] = useState(false);
   useEffect(() => {
-    if (needsRebuild && !rebuilt.current) {
-      rebuilt.current = true;
+    if (needsRebuild && !rebuilt) {
+      setRebuilt(true);
       research(id, false);
     }
-  }, [needsRebuild, id, research]);
+  }, [needsRebuild, rebuilt, id, research]);
+  const rebuilding = needsRebuild && !rebuilt;
 
   if (!item) {
     return (
@@ -235,8 +237,8 @@ function ProductDetails() {
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        {!searching && needsRebuild ? <SearchRebuilding className="md:col-span-2" /> : null}
-        {!searching && !needsRebuild && item.search ? (
+        {!searching && rebuilding ? <SearchRebuilding className="md:col-span-2" /> : null}
+        {!searching && !rebuilding && item.search ? (
           <SearchOutcomeNote
             search={item.search}
             hasResults={hasResults}

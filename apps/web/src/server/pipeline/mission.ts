@@ -177,13 +177,15 @@ export async function runMission(missionId: string, revision: number, provider: 
     const blocking = isBlockingQuestion(intent);
     const coolOff = intent.intentType === "exploratory" && intent.urgency === "none";
 
-    // 3. Research (skipped for clarify and cool-off).
+    // 3. Research (skipped for cool-off and "not interested"). An open question doesn't skip it: the decision is
+    //    still "clarify", but the page shows what the stores have next to the question (otherwise results the
+    //    background search already found never reach the user).
     let exact: Classified[] = [];
     let alternatives: Classified[] = [];
     let category: string | null = null;
     let searched: string[] | null = null;
     let ranked = new Map<string, RankOutput["ranked"][number]>();
-    if (!blocking && !coolOff && !notInterested) {
+    if (!coolOff && !notInterested) {
       const r = await research(provider, missionId, capture, requirements, rejected);
       ({ exact, category, searched } = r);
       const original = { title: capture.title, capabilities: exact[0]?.offer.capabilities ?? [] };
