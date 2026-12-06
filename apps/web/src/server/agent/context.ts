@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { priceStats, totalOf, type PriceStats } from "./prices";
+import { loadAgentProfile, type AgentProfile } from "./profile";
 
 /** Everything the agent knows, loaded live from the database. Money is integer HUF; null = unknown. */
 
@@ -78,6 +79,8 @@ export interface AgentContext {
   /** The language set in the user's account (website profile); the agent replies in it. */
   language: string;
   profile: UserProfileFact;
+  /** The agent's own picture of the user, built from what they do (agent/profile.ts); null until built. */
+  agentProfile: AgentProfile | null;
   now: string;
   items: WishItem[];
   memory: MemoryFact[];
@@ -187,7 +190,8 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
   };
 
   const language = (typeof uiProfile.language === "string" && uiProfile.language.trim()) || DEFAULT_LANGUAGE;
-  return { userId, userName: user?.name ?? "you", language, profile, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
+  const agentProfile = await loadAgentProfile(userId);
+  return { userId, userName: user?.name ?? "you", language, profile, agentProfile, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
 }
 
 function parseJsonObject(raw: string | undefined): Record<string, unknown> {

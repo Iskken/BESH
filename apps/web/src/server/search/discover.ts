@@ -1,4 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
+import { loadAgentProfile, profileLines } from "../agent/profile";
 import type { ExtractedProduct, Intent } from "@lurk/shared";
 import { getDb, schema } from "../db";
 import { logEvent } from "../log";
@@ -102,7 +103,9 @@ export async function planForProduct(i: Omit<SearchPlanInput, "preferences"> & {
   const db = await getDb();
   const prefs = await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, i.userId));
   const { userId, ...rest } = i;
-  const input: SearchPlanInput = { ...rest, preferences: prefs.map((p) => `${p.direction} ${p.key}=${p.value} (${p.strength.toFixed(2)})`) };
+  // Learned preferences and the agent's own profile of the user (brands they like or avoid, price sensitivity, …).
+  const profile = profileLines(await loadAgentProfile(i.userId));
+  const input: SearchPlanInput = { ...rest, preferences: [...prefs.map((p) => `${p.direction} ${p.key}=${p.value} (${p.strength.toFixed(2)})`), ...profile] };
   const r = await runPrompt(searchPlanPrompt, input, {
     fallback: () => fakeSearchPlan(input),
     postCheck: (o) =>

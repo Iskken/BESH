@@ -139,6 +139,7 @@ describe("chatInput and chatPrompt", () => {
         favoriteRetailers: ["eMAG"],
         savingGoals: [{ name: "New bike", cost: 200000, currency: "HUF" }],
       },
+      agentProfile: null,
       now: "2026-12-05T12:34:56.789Z",
       items: [
         {

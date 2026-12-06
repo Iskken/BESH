@@ -8,8 +8,9 @@ import { prioritizePrompt } from "./agent-prioritize";
 import { chatPrompt } from "./agent-chat";
 import { checkinPrompt } from "./agent-checkin";
 import { searchPlanPrompt } from "./agent-search-plan";
+import { profilePrompt } from "./agent-profile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ALL_PROMPTS: PromptDef<any, any>[] = [interpretIntentPrompt, rankCandidatesPrompt, explainRecommendationPrompt, crossMissionPrompt, searchQueryPrompt, prioritizePrompt, chatPrompt, checkinPrompt, searchPlanPrompt];
+export const ALL_PROMPTS: PromptDef<any, any>[] = [interpretIntentPrompt, rankCandidatesPrompt, explainRecommendationPrompt, crossMissionPrompt, searchQueryPrompt, prioritizePrompt, chatPrompt, checkinPrompt, searchPlanPrompt, profilePrompt];
 
 export { interpretIntentPrompt, rankCandidatesPrompt, explainRecommendationPrompt, crossMissionPrompt, searchQueryPrompt };

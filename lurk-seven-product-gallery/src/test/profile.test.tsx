@@ -16,6 +16,8 @@ vi.mock("@/lib/store", () => ({
     updateProfile: mocks.updateProfile,
     items: [],
     onAuthChange: vi.fn(),
+    rejectLearned: vi.fn(),
+    refreshLearned: vi.fn(),
   }),
 }));
 vi.mock("@/components/lurk/AppShell", () => ({

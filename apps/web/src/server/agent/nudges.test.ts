@@ -13,7 +13,7 @@ const offer = (o: Partial<OfferFact> & Pick<OfferFact, "id" | "kind">): OfferFac
 const item = (o: Partial<WishItem> & Pick<WishItem, "missionId">): WishItem => ({
   title: `Item ${o.missionId}`, brand: null, category: null, comment: null, savedAt: ago(1), offers: [], priority: null, ...o,
 });
-const ctx = (items: WishItem[]): AgentContext => ({ userId: "u", userName: "U", language: "English", profile: { name: null, persona: null, about: null, country: null, currency: null, monthlyBudget: null, statedPreferences: [], favoriteRetailers: [], savingGoals: [] }, now: new Date(NOW).toISOString(), items, memory: [], preferences: [], history: [] });
+const ctx = (items: WishItem[]): AgentContext => ({ userId: "u", userName: "U", language: "English", profile: { name: null, persona: null, about: null, country: null, currency: null, monthlyBudget: null, statedPreferences: [], favoriteRetailers: [], savingGoals: [] }, agentProfile: null, now: new Date(NOW).toISOString(), items, memory: [], preferences: [], history: [] });
 const prio = (deadline: string | null, bucket: "priority" | "deals" | "later" | "upcoming" = "upcoming") => ({ bucket, reason: "r", deadline, setBy: "user" as const });
 
 describe("time helpers", () => {

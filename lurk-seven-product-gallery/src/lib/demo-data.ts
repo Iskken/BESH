@@ -154,6 +154,19 @@ export interface Profile {
   telegramChatId?: string | null;
   telegramUsername?: string | null;
   telegramBotUsername?: string;
+  /** What the agent has worked out about the user from what they do; null until it has looked. */
+  agentProfile?: AgentProfile | null;
+}
+
+export interface AgentProfile {
+  summary: string;
+  traits: { statement: string; area: string; confidence: "high" | "medium" | "low" }[];
+  brandsLiked: string[];
+  brandsAvoided: string[];
+  priceSensitivity: "low" | "medium" | "high" | "unknown";
+  upcoming: { what: string; date: string | null }[];
+  openQuestion: string | null;
+  builtAt: string;
 }
 
 export const emptyProfile: Profile = {

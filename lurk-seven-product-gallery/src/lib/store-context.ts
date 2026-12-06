@@ -47,6 +47,10 @@ export interface Store {
   dismissNudge: (id: string, kind: NudgeKind) => void;
   /** Hide the item's nudge until `until`; `remindAt` also asks the agent for a Telegram reminder. */
   snoozeNudge: (id: string, until: string, remindAt: string | null) => void;
+  /** "Not true" on something the agent learned: removed now and never asserted again. */
+  rejectLearned: (statement: string) => void;
+  /** Ask the agent to look at the user again now (the result arrives with a later refresh). */
+  refreshLearned: () => void;
   leaveDemo: () => void;
   restartDemo: () => void;
 }
