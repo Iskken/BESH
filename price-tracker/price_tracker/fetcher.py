@@ -49,6 +49,7 @@ class FetchOutcome:
     error_detail: str | None = None
     etag: str | None = None
     last_modified: str | None = None
+    raw_html: str | None = None
 
 
 # Per-event-loop rate-limiting and Playwright state
@@ -541,10 +542,12 @@ async def fetch_and_extract(
             error_detail="anti-bot challenge detected",
             etag=etag,
             last_modified=last_modified,
+            raw_html=html,
         )
 
     fetch_method = "http"
     final_extraction = tier1
+    final_html = html
 
     # Tier 2: Playwright fallback only on HTTP 200 when price or availability is missing
     if (
@@ -581,10 +584,12 @@ async def fetch_and_extract(
                     error_detail="anti-bot challenge detected in browser",
                     etag=etag,
                     last_modified=last_modified,
+                    raw_html=rendered_html,
                 )
             final_extraction, _ = _merge_extractions(tier1, tier2)
             current_url = rendered_url
             fetch_method = "playwright"
+            final_html = rendered_html
         except Exception as exc:
             warnings.append(f"playwright_fallback_failed: {exc}")
 
@@ -608,4 +613,5 @@ async def fetch_and_extract(
         warnings=warnings,
         etag=etag,
         last_modified=last_modified,
+        raw_html=final_html,
     )

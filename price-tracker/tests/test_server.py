@@ -48,13 +48,10 @@ class ServerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.client = TestClient(app)
 
-    def test_root_serves_html_ui(self) -> None:
+    def test_root_returns_status_json(self) -> None:
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("text/html", resp.headers.get("content-type", ""))
-        self.assertIn("Price &amp; Stock Checker", resp.text)
-        self.assertIn("/api/check", resp.text)
-        self.assertIn("Price not found", resp.text)
+        self.assertEqual(resp.json(), {"service": "price-tracker", "ok": True})
 
     def test_health_endpoint(self) -> None:
         resp = self.client.get("/api/health")
@@ -77,7 +74,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(data["currency"], "HUF")
         self.assertEqual(data["in_stock"], True)
         mock_check.assert_awaited_once_with(
-            stub.url, use_browser=False, respect_robots=True, use_api_fallback=True, known_title=None
+            stub.url, use_browser=False, respect_robots=True, use_api_fallback=True, known_title=None, check_coupons=False, verify_coupons_in_cart=False
         )
 
     def test_check_single_bad_scheme_no_network(self) -> None:
@@ -128,6 +125,8 @@ class ServerTests(unittest.TestCase):
             use_browser=True,
             respect_robots=False,
             use_api_fallback=True,
+            check_coupons=False,
+            verify_coupons_in_cart=False,
         )
 
     def test_check_batch_rejects_over_20_urls(self) -> None:

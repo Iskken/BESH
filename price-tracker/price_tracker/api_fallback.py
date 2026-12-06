@@ -247,6 +247,31 @@ def parse_serpapi_response(url: str, known_title: str | None, data: dict[str, An
 
     return None
 
+async def serpapi_search_raw(query: str, host: str) -> dict[str, Any] | None:
+    """Run a raw SerpApi search query using geo params for the given host."""
+    api_key = get_setting("SERPAPI_API_KEY")
+    if not api_key:
+        return None
+    geo = _get_geo_params(host)
+    params = {
+        "engine": "google",
+        "q": query,
+        "gl": geo["gl"],
+        "hl": geo["hl"],
+        "google_domain": geo["domain"],
+        "api_key": api_key,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            resp = await client.get("https://serpapi.com/search.json", params=params)
+            if resp.status_code == 200:
+                return resp.json()
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"serpapi_search_raw failed for '{query}': {e!r}")
+    return None
+
+
 async def fetch_via_api_fallback(url: str, known_title: str | None = None) -> ApiFallbackData | None:
     global _dataforseo_unverified
     parsed = urlparse(url)
@@ -267,7 +292,7 @@ async def fetch_via_api_fallback(url: str, known_title: str | None = None) -> Ap
 
     if da_login and da_pass and not _dataforseo_unverified:
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=8.0) as client:
                 resp = await client.post(
                     "https://api.dataforseo.com/v3/serp/google/organic/live/advanced",
                     auth=(da_login, da_pass),
@@ -298,12 +323,13 @@ async def fetch_via_api_fallback(url: str, known_title: str | None = None) -> Ap
                         parsed_da = parse_serpapi_response(url, known_title, {"organic_results": items}, provider="dataforseo")
                         if parsed_da:
                             return parsed_da
-        except Exception:
-            pass
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"DataForSEO fallback failed for '{query}': {e!r}")
 
     if serp_key:
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=25.0) as client:
                 params = {
                     "engine": "google",
                     "q": query,
@@ -318,7 +344,8 @@ async def fetch_via_api_fallback(url: str, known_title: str | None = None) -> Ap
                     parsed_serp = parse_serpapi_response(url, known_title, data, provider="serpapi")
                     if parsed_serp:
                         return parsed_serp
-        except Exception:
-            pass
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"SerpApi fallback failed for '{query}': {e!r}")
 
     return None

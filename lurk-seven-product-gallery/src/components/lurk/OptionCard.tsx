@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 
+import { OptionCouponPill, type StoreCouponsResult } from "@/components/lurk/CouponBadge";
 import { ProductImage } from "@/components/lurk/ProductImage";
 import { formatPrice, type ItemOption, type OptionTag } from "@/lib/wishlist";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,13 @@ const TAGS: Record<OptionTag, { label: string; className: string }> = {
 };
 
 /** One option for an item: the whole card opens the store's page (new tab) when there's a link. */
-export function OptionCard({ option }: { option: ItemOption }) {
+export function OptionCard({
+  option,
+  coupons,
+}: {
+  option: ItemOption;
+  coupons?: StoreCouponsResult | null | undefined;
+}) {
   const body = (
     <>
       <ProductImage src={option.image} alt={option.name} className="size-24 shrink-0 rounded-2xl" />
@@ -54,6 +61,7 @@ export function OptionCard({ option }: { option: ItemOption }) {
             <span className="text-sm text-muted-foreground">same price</span>
           ) : null}
         </p>
+        <OptionCouponPill result={coupons} />
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{option.detail}</p>
       </div>
       {option.url ? (

@@ -1,9 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, Star } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/lurk/AppShell";
+import {
+  MainCouponBanner,
+  fetchStoreCoupons,
+  storeKeyOf,
+  type StoreCouponsResult,
+} from "@/components/lurk/CouponBadge";
 import { DECISION, PlanOption, day } from "@/components/lurk/PlanPanel";
 import { PriceChart } from "@/components/lurk/PriceChart";
 import { ProductImage } from "@/components/lurk/ProductImage";
@@ -64,6 +70,53 @@ function ProductDetails() {
   }, [needsRebuild, rebuilt, id, research]);
   const rebuilding = needsRebuild && !rebuilt;
 
+  // Other stores' listings and alternatives, one list; tags (best price, best match…) computed in code.
+  const options = useMemo(() => (item ? itemOptions(item) : []), [item]);
+  const [couponsByStore, setCouponsByStore] = useState<Record<string, StoreCouponsResult>>({});
+  const lookupSignature = useMemo(() => {
+    if (!item) return "";
+    const raw = [
+      { url: item.url ?? null, store: siteOf(item.url), title: item.name, price: item.price },
+      ...options.map((o) => ({
+        url: o.url,
+        store: o.store || siteOf(o.url),
+        title: o.name,
+        price: o.price,
+      })),
+    ];
+    const seen = new Set<string>();
+    const deduped = raw.filter((entry) => {
+      const key = storeKeyOf(entry.url, entry.store);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return deduped.length > 0 ? JSON.stringify({ id: item.id, items: deduped }) : "";
+  }, [item, options]);
+
+  useEffect(() => {
+    if (!lookupSignature) {
+      setCouponsByStore({});
+      return;
+    }
+    const { items: payload } = JSON.parse(lookupSignature) as {
+      id: string;
+      items: Array<{
+        url?: string | null;
+        store?: string | null;
+        title?: string | null;
+        price?: number | null;
+      }>;
+    };
+    let cancelled = false;
+    fetchStoreCoupons(payload).then((byStore) => {
+      if (!cancelled) setCouponsByStore(byStore);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lookupSignature]);
+
   if (!item) {
     return (
       <AppShell width="narrow">
@@ -81,8 +134,6 @@ function ProductDetails() {
   const saving = savingsOf(item);
   // Only real photos are shown; extra angles appear once the backend provides them.
   const photos = item.image ? [item.image] : [];
-  // Other stores' listings and alternatives, one list; tags (best price, best match…) computed in code.
-  const options = itemOptions(item);
   const best = options[0];
   // "Best option" only when something beats the listing they saved; otherwise it's alternatives to compare.
   const beatsSaved = options.some((o) => o.tags.includes("best-price"));
@@ -144,6 +195,7 @@ function ProductDetails() {
               </>
             ) : null}
           </div>
+          <MainCouponBanner result={couponsByStore[storeKeyOf(item.url, siteOf(item.url))]} />
         </div>
 
         <div>
@@ -298,7 +350,10 @@ function ProductDetails() {
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {options.map((option) => (
                 <li key={option.key}>
-                  <OptionCard option={option} />
+                  <OptionCard
+                    option={option}
+                    coupons={couponsByStore[storeKeyOf(option.url, option.store)] ?? null}
+                  />
                 </li>
               ))}
             </ul>
