@@ -35,6 +35,24 @@ async function withSerpFallback(q: string): Promise<SiteResult[]> {
 /** Pages the engine reads per search, at most. */
 const MAX_CANDIDATES = 30;
 const NOT_A_STORE = /(^|\.)(facebook\.com|youtube\.com|wikipedia\.org|reddit\.com|instagram\.com|tiktok\.com)$/;
+/**
+ * Shops that refuse our bot (checked 6 Dec 2026: eMAG answers robots.txt with HTTP 511, Alza and Allegro with 403).
+ * We don't work around that, so their links would only use up the page budget.
+ */
+const BLOCKS_BOTS = /(^|\.)(emag\.hu|alza\.hu|allegro\.hu)$/;
+
+/**
+ * A Hungarian shop: a .hu site, or a site's Hungarian section (/hu/…). Foreign shops (Trendyol, idealo, eBay,
+ * Slovak and Czech stores Google mixes in) refuse bots or price in other currencies, so they never become offers.
+ */
+export function isHungarianShop(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return /\.hu$/.test(u.hostname) || /^\/hu([-_/]|$)/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
 
 let STAGGER_MS = 1000;
 /** Tests only. */
@@ -62,6 +80,8 @@ export async function searchFind(spec: SearchSpec, web: (q: string) => Promise<S
       const host = hostOf(r.url);
       if (!host || isNeverFetchHost(host)) skip("comparison_site");
       else if (NOT_A_STORE.test(host)) skip("not_a_store");
+      else if (BLOCKS_BOTS.test(host)) skip("blocks_bots");
+      else if (!isHungarianShop(r.url)) skip("foreign_site");
       else {
         const score = relevance(r, queries[qi], spec);
         if (score < MIN_RELEVANCE) skip("irrelevant");

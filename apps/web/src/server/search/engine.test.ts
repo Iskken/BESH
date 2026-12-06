@@ -6,7 +6,7 @@ import { setFetchDeps } from "../live/fetch";
 import { setDataForSeoTransport } from "../live/dataforseo";
 import { setSerpTransport } from "../live/serpapi";
 import { rank, searchProducts, settleTier } from "./engine";
-import { searchFind, setQueryStagger } from "./finder";
+import { isHungarianShop, searchFind, setQueryStagger } from "./finder";
 import { SearchSpec, type SearchResult } from "./spec";
 import { searchProductsTool } from "./tool";
 
@@ -64,6 +64,19 @@ describe("searchFind (queries in, ranked pages out, no model)", () => {
     // The strap has the agent's exclude word and the unrelated blog page no query word: both skipped.
     expect(r.candidates.map((c) => c.url)).toEqual([KONZOL, "https://www.polar-shop.hu/ignite-3"]);
     expect(r.candidates[0]).toMatchObject({ origin: "search", tier: "exact", reason: "" });
+  });
+  it("reads only Hungarian shops that let our bot in: foreign sites and eMAG/Alza/Allegro are skipped before any page is read", async () => {
+    const r = await searchFind(spec({ queries: ["Garmin Venu 3 okosóra"] }), async () => [
+      { url: "https://www.trendyol.com/ro/garmin/venu-3-p-1", title: "Garmin Venu 3 okosóra" },
+      { url: "https://www.idealo.at/preisvergleich/venu-3.html", title: "Garmin Venu 3 okosóra" },
+      { url: "https://www.emag.hu/garmin-venu-3/pd/X/", title: "Garmin Venu 3 okosóra" },
+      { url: "https://www.alza.hu/garmin-venu-3-d1.htm", title: "Garmin Venu 3 okosóra" },
+      { url: KONZOL, title: "Garmin Venu 3 okosóra" },
+      { url: "https://www.mi.com/hu/product/venu-3/", title: "Garmin Venu 3 okosóra" },
+    ]);
+    expect(r.candidates.map((c) => c.url)).toEqual([KONZOL, "https://www.mi.com/hu/product/venu-3/"]);
+    expect(isHungarianShop("https://shop.example.com/hu-hu/p/1")).toBe(true);
+    expect(isHungarianShop("https://www.pazaruvaj.com/p/1")).toBe(false);
   });
   it("without queries (no agent plan), searches the product by identifiers, by name and on the verified stores", async () => {
     const r = await searchFind(spec(), async () => []);

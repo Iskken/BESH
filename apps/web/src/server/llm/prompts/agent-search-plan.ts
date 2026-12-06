@@ -12,8 +12,8 @@ import { GUARDRAILS, productData, userComment, type PromptDef } from "../prompt"
 export const SearchPlanOutput = z.object({
   /** Google queries that find THIS product at other Hungarian stores (1–3). */
   sameProductQueries: z.array(z.string()).max(3),
-  /** Google queries for OTHER products worth comparing, each naming a specific model (0–3). */
-  alternativeQueries: z.array(z.string()).max(3),
+  /** Google queries for OTHER products worth comparing: widely sold models, or the key specs in quotes (0–4). */
+  alternativeQueries: z.array(z.string()).max(4),
   /** Words in a result's title that mean it's not what the user wants (accessories, spare parts, other kinds of product). */
   excludeWords: z.array(z.string()).max(12),
   /** Words that name this kind of product; an alternative's title should contain one of them. */
@@ -48,9 +48,15 @@ there and decides in code whether a page is the same product. You decide WHAT to
      okostelefon, aktivitásmérő…). Shops' Hungarian titles beat English ones.
    - Add Google minus words when they keep accessories or spare parts out for THIS product (e.g. -szíj -tok for a watch).
      Never exclude words that the product's own listings use (a fitness band's listings say "band"; AirPods' say "case").
-2. alternativeQueries (0 to 3): other products worth comparing, given the user's comment, goal and preferences.
-   - Each names ONE specific real model (brand + model + Hungarian product word), similar class or what the comment asks
-     for (cheaper, better for X). Never the saved model. Generic category queries return category pages: don't.
+2. alternativeQueries (up to 4): other products worth comparing, given the user's comment, goal and preferences.
+   Lurk can only read ordinary Hungarian webshops (not eMAG, Alza, Amazon, eBay, AliExpress), so aim at products
+   those shops carry. Write 3 or 4 queries, mixing two kinds:
+   - A widely sold model from a mainstream brand (brand + model + Hungarian product word), similar class or what the
+     comment asks for (cheaper, better for X). Pick models you'd expect in many Hungarian shops, not niche or
+     shop-own brands, and not the saved model.
+   - The defining specs in quotes plus the Hungarian product word, so product pages of any brand match
+     (e.g. "20000 mAh" powerbank "22.5 W"; "NEMA 17" léptetőmotor "1.7 A"). A bare category word alone
+     ("powerbank") returns category pages: always add a quoted spec.
    - Return none if the user clearly wants exactly this product (a gift asked for by name, "only this one").
 3. excludeWords: words that, in a result's title, mean it's NOT what the user wants: accessories and spare parts for
    this kind of product (Hungarian and English), other kinds of product. Words only, lowercase. Never a word the
@@ -67,7 +73,7 @@ ${GUARDRAILS}`;
 
 export const searchPlanPrompt: PromptDef<SearchPlanInput, SearchPlanOutput> = {
   name: "agent-search-plan",
-  version: "2",
+  version: "3",
   schemaName: "agent_search_plan",
   schema: SearchPlanOutput,
   system: SYSTEM,
