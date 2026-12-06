@@ -10,7 +10,8 @@ import { money } from "./render";
  *   deadline      buy-before date within 3 days
  *   cheaper       the identical product is ≥5% cheaper at another shop than where it was saved
  *   stock         saved listing is out of stock, the same product is in stock elsewhere (Priority/Upcoming only)
- *   alternatives  the search found alternatives (items saved in the last 7 days)
+ *   alternatives  the search found alternatives that cost less than where it was saved (or any, when that price
+ *                 is unknown), for items saved in the last 7 days
  *   stale         saved ≥14 days ago, no deadline, not in Priority: "still want it?" once
  *
  * Policy (sendable): quiet hours 22:00–08:00 Budapest, at most 2 proactive messages per user per day,
@@ -123,15 +124,23 @@ function stockNudge(i: WishItem, demo: boolean): Nudge | null {
 }
 
 function alternativesNudge(i: WishItem, nowMs: number, demo: boolean): Nudge | null {
-  const subs = i.offers.filter((o) => o.kind === "substitute");
-  if (!subs.length) return null;
   if (!demo && nowMs - Date.parse(i.savedAt) > ALTERNATIVES_MAX_AGE_DAYS * DAY) return null;
-  const priced = subs.filter((o) => o.total != null).sort((a, b) => a.total! - b.total!);
-  const top = priced[0] ?? subs[0];
+  // Judged against where they saved it: when that price is known, only alternatives that cost less are news.
+  const saved = savedOffer(i);
+  const mine = saved?.total ?? saved?.price ?? null;
+  const subs = i.offers.filter((o) => o.kind === "substitute" && o.inStock !== false);
+  const cheaper = mine != null ? subs.filter((o) => (o.total ?? o.price) != null && (o.total ?? o.price)! < mine).sort((a, b) => (a.total ?? a.price)! - (b.total ?? b.price)!) : [];
+  if (mine != null && !cheaper.length) return null;
+  if (!subs.length) return null;
+  const top = cheaper[0] ?? subs.filter((o) => o.total != null).sort((a, b) => a.total! - b.total!)[0] ?? subs[0]!;
+  const vs = cheaper.length && saved ? `, vs ${money(mine!)} at ${saved.retailer} where you saved it` : "";
+  const n = cheaper.length || subs.length;
   return {
     kind: "alternatives", missionId: i.missionId, type: "nudge_alternatives", offerId: null, price: null, rank: RANK.alternatives,
-    title: `${short(i.title)}: I found ${subs.length} alternative${subs.length === 1 ? "" : "s"}`,
-    body: `${priced[0] ? "Lowest priced" : "For example"}: ${short(top.title)} at ${top.retailer}, ${totalText(top)}. They're on the item's page.${sim(top)}`,
+    title: cheaper.length
+      ? `${short(i.title)}: ${n} alternative${n === 1 ? "" : "s"} for less`
+      : `${short(i.title)}: I found ${n} alternative${n === 1 ? "" : "s"}`,
+    body: `${cheaper.length ? "Lowest priced" : "For example"}: ${short(top.title)} at ${top.retailer}, ${totalText(top)}${vs}. They're on the item's page.${sim(top)}`,
   };
 }
 

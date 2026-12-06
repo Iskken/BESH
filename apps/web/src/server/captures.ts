@@ -5,7 +5,7 @@ export { canonicalizeUrl };
 import { getDb, isUniqueViolation, schema } from "./db";
 import { ensureSeeded } from "./seed";
 import { newId, nowIso } from "./ids";
-import { readingOf, recordObservation, trackOffer, upsertPageOffer } from "./live/store";
+import { plausiblePrice, readingOf, recordObservation, trackOffer, upsertPageOffer } from "./live/store";
 import { currentUserId } from "./user";
 
 export interface CaptureResult {
@@ -40,6 +40,10 @@ export async function createCapture(
   const currency = input.currency?.trim().toUpperCase() || null;
   if (price != null && currency && currency !== "HUF") {
     warnings.push(`Price was in ${currency}; only HUF is supported, so the captured price is stored as unknown.`);
+    price = null;
+  }
+  if (price != null && !plausiblePrice(price)) {
+    warnings.push("The page's price isn't a real price (a placeholder); it's stored as unknown.");
     price = null;
   }
   if (price == null && !warnings.length) warnings.push("No price was found on the page; it's stored as unknown.");

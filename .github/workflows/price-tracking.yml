@@ -1,0 +1,17 @@
+# Daily price tracking (19:00 CET): a backstop sweep of every tracked page that's due (the agent's 5-minute
+# tick rechecks pages as they come due, every 12 h). Needs the repository secret LURK_CRON_SECRET.
+name: Daily price tracking (19:00 CET)
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Recheck tracked prices
+        run: |
+          curl -fsS --max-time 300 \
+            -H "Authorization: Bearer ${{ secrets.LURK_CRON_SECRET }}" \
+            "${{ vars.LURK_APP_URL || 'https://lurk-omega.vercel.app' }}/api/cron/daily"

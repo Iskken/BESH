@@ -433,7 +433,7 @@ Label it exactly as above. Never present "on hold" as savings (product spec §12
 - **On capture:** the saved page becomes an offer (`source: "captured"`) with a first price observation and a `tracked_offers` row with role `original`. The mission pipeline then runs the live search, so other stores appear without waiting for the cron.
 - **What is tracked:** the original page, every exact or likely match, and at most the top 3 alternatives that passed the hard filter. Nothing for paused or done missions.
 - **Page fetcher** (`live/fetch.ts`): user agent `LurkBot/0.1`, 10 s timeout, 2 MB cap, robots.txt checked and cached per store, at most one request per store every ~3 s, conditional requests (`If-None-Match` / `If-Modified-Since`). Failures are typed: `blocked`, `not_found`, `no_product_data`, `currency_not_huf`, `timeout`. Page text is untrusted; only extracted fields ever reach an LLM, inside `<product_data>` tags.
-- **`recheckDue(limit, deadlineMs, missionId?)`** claims due rows atomically (`UPDATE … WHERE next_check_at <= now … RETURNING`), fetches each page and appends an observation only when price, stock or shipping changed or the last one is older than 24 h. `next_check_at = now + LIVE_RECHECK_HOURS (20) ± 30 min`. On failure: `fail_count++`, status `stale` after 1 failure and `broken` after 5, and **no price row is ever written**; the UI shows "last seen <time>". Affected missions are re-run through the normal pipeline (revision guard, decision table, notification dedupe, 10% rule).
+- **`recheckDue(limit, deadlineMs, missionId?)`** claims due rows atomically (`UPDATE … WHERE next_check_at <= now … RETURNING`), fetches each page and appends an observation only when price, stock or shipping changed or the last one is older than 24 h. `next_check_at = now + LIVE_RECHECK_HOURS (12) ± 30 min`; the agent's 5-minute tick (`/api/cron/agent`) rechecks rows as they come due, the daily cron is a backstop. On failure: `fail_count++`, status `stale` after 1 failure and `broken` after 5, and **no price row is ever written**; the UI shows "last seen <time>". Affected missions are re-run through the normal pipeline (revision guard, decision table, notification dedupe, 10% rule).
 - **`rediscover(limit, deadlineMs, missionId?)`** re-runs the live search for active missions not searched in the last 20 h.
 - **`runDaily(deadlineMs)`**: `recheckDue` first, then `rediscover` with the time left; both stop cleanly before the deadline. Because Hobby fires once a day, the daily run takes every row due before the *next* run (22 h look-ahead); otherwise a page checked mid-day would wait almost two days. Functions run in `fra1`, next to Neon (`eu-central-1`).
 - **Cron:** `apps/web/vercel.json` has exactly one cron, `/api/cron/daily` at `7 5 * * *` (05:07 UTC). Vercel Hobby allows at most one run per day and may fire any time within the hour. The route has `maxDuration = 300` (Hobby maximum) and uses 290 s as the deadline; it returns 401 unless `Authorization: Bearer $CRON_SECRET` matches (and when `CRON_SECRET` is unset).
@@ -574,7 +574,7 @@ OFFER_PROVIDER=live               # live | fixture
 SERPAPI_API_KEY=
 SERPAPI_MONTHLY_BUDGET=200
 CRON_SECRET=                      # Vercel sends it as "Authorization: Bearer …"
-LIVE_RECHECK_HOURS=20
+LIVE_RECHECK_HOURS=12
 DEMO_BADGES=on                    # show "demo data" badges on fixture offers
 ```
 

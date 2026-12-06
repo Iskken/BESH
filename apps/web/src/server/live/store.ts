@@ -6,11 +6,12 @@ import { productKey, type MatchConfidence } from "./identity";
 
 /** DB helpers for live tracking (architecture §6.8). price_observations stays append-only. */
 
-export const recheckHours = () => Number(process.env.LIVE_RECHECK_HOURS ?? 20);
+/** Tracked pages are rechecked every 12 h; the agent's 5-minute tick picks up rows as they come due. */
+export const recheckHours = () => Number(process.env.LIVE_RECHECK_HOURS ?? 12);
 const HOUR = 60 * 60 * 1000;
 export const OBSERVATION_REFRESH_MS = 24 * HOUR;
 
-/** now + LIVE_RECHECK_HOURS ± 30 min, so a once-a-day cron picks everything up and rows spread out. */
+/** now + LIVE_RECHECK_HOURS ± 30 min, so rows spread out over the agent's ticks. */
 export function nextCheckAt(now = Date.now(), random = Math.random): string {
   const jitter = (random() * 2 - 1) * 30 * 60 * 1000;
   return new Date(now + recheckHours() * HOUR + jitter).toISOString();
@@ -64,6 +65,13 @@ export async function upsertPageOffer(
   return id;
 }
 
+/**
+ * A price a store page could really show (whole units, below 1 billion). Placeholders like 9 999 999 999
+ * ("call for price") are no price at all, and would overflow the integer column.
+ */
+export const MAX_PRICE = 999_999_999;
+export const plausiblePrice = (n: number | null | undefined): n is number => n != null && Number.isSafeInteger(n) && n > 0 && n <= MAX_PRICE;
+
 export interface Reading {
   price: number;
   shipping: number | null;
@@ -75,6 +83,9 @@ export interface Reading {
  * Returns whether a row was written and whether anything changed.
  */
 export async function recordObservation(offerId: string, r: Reading, source: "live" | "captured", db?: Tx, now = Date.now()): Promise<{ written: boolean; changed: boolean }> {
+  if (!plausiblePrice(r.price)) return { written: false, changed: false };
+  // An unreadable delivery cost is unknown, not a reason to drop the price.
+  if (r.shipping != null && r.shipping !== 0 && !plausiblePrice(r.shipping)) r = { ...r, shipping: null };
   const d = db ?? (await getDb());
   const [last] = await d.select().from(schema.priceObservations).where(eq(schema.priceObservations.offerId, offerId)).orderBy(desc(schema.priceObservations.seq)).limit(1);
   const changed = !last || last.price !== r.price || last.shipping !== r.shipping || last.inStock !== r.inStock;
@@ -94,7 +105,7 @@ export async function recordObservation(offerId: string, r: Reading, source: "li
 }
 
 export const readingOf = (p: Pick<ExtractedProduct, "price" | "shipping" | "availability">): Reading | null =>
-  p.price == null
+  !plausiblePrice(p.price)
     ? null
     : { price: p.price, shipping: p.shipping, inStock: p.availability === "in_stock" || p.availability === "limited" ? true : p.availability === "out_of_stock" ? false : null };
 

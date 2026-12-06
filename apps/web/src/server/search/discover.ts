@@ -165,10 +165,13 @@ export async function discoverWithSearch(mission: Mission, capture: Capture, dea
     // Without the agent's plan there are no planned alternatives: related models of the same line (close matches
     // of the same-product search) stand in for them.
     const relatedFallback = !plan.fromAgent && from === "same" && result.tier === "generation";
-    if (!reading || (!result.inScope && !relatedFallback) || hostOf(page.canonicalUrl) === captureHost || !storeAllowed(page.canonicalUrl)) continue;
+    if (!reading || (!result.inScope && !relatedFallback) || page.canonicalUrl === capture.canonicalUrl || !storeAllowed(page.canonicalUrl)) continue;
+    const confidence = matchProducts(me, page);
+    // The store they saved it from: the same product there is their own listing; its other products are
+    // alternatives they can buy where they already shop.
+    if (confidence && hostOf(page.canonicalUrl) === captureHost) continue;
     const offerId = await upsertPageOffer(page, "live");
     await recordObservation(offerId, reading, "live");
-    const confidence = matchProducts(me, page);
     if (confidence) {
       if ((await trackOffer(mission.id, offerId, "exact", confidence)) === "created" && !existing.has(offerId)) sum.newStores++;
       sum.exact++;

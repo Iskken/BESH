@@ -175,6 +175,8 @@ export interface PlanItem {
     url: string | null;
     kind: "saved" | "same" | "alternative";
     inStock: boolean | null;
+    /** Total minus the listing they saved (negative = cheaper), when both are known. */
+    vsSaved?: number | null;
   } | null;
   price: number | null;
 }

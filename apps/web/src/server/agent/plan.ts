@@ -27,6 +27,8 @@ export interface PlanOption {
   url: string | null;
   kind: "saved" | "same" | "alternative";
   inStock: boolean | null;
+  /** Total minus the listing they saved (negative = cheaper), when both are known. Optional in older plans. */
+  vsSaved?: number | null;
 }
 export interface PlanItem {
   missionId: string;
@@ -72,8 +74,16 @@ const sameOffers = (i: WishItem) => i.offers.filter((o) => o.kind !== "substitut
 const alternatives = (i: WishItem) => i.offers.filter((o) => o.kind === "substitute" && o.total != null).sort((a, b) => a.total! - b.total!).slice(0, 4);
 const totalOf = (o: OfferFact) => o.total ?? o.price ?? null;
 
-function option(o: OfferFact): PlanOption {
+/** " That's 3 000 Ft less than where you saved it." (or more), from the numbers in code. */
+const vsSavedText = (d: number | null | undefined) =>
+  d == null || d === 0 ? "" : ` That's ${ft(Math.abs(d))} ${d < 0 ? "less" : "more"} than where you saved it.`;
+
+function option(o: OfferFact, i: WishItem): PlanOption {
+  const saved = savedOffer(i);
+  const mine = saved ? totalOf(saved) : null;
+  const total = totalOf(o);
   return {
+    vsSaved: o.kind !== "saved" && mine != null && total != null ? total - mine : null,
     offerId: o.id,
     title: o.title,
     store: o.retailer,
@@ -118,7 +128,17 @@ export function planInput(ctx: AgentContext, budget: PlanInput["budget"], goals:
           atSixtyDayLow: o.stats?.isNew60Low ?? false,
           belowSavedPrice: savedTotal != null && totalOf(o) != null ? totalOf(o)! < savedTotal : null,
         })),
-        alternatives: alternatives(i).map((o) => ({ offerId: o.id, title: o.title.slice(0, 100), store: o.retailer, total: o.total, inStock: o.inStock })),
+        savedAt: saved && !saved.url.startsWith("lurk://") ? saved.retailer : null,
+        // Each alternative against the listing they saved: cheaper or not, and whether it's the same store.
+        alternatives: alternatives(i).map((o) => ({
+          offerId: o.id,
+          title: o.title.slice(0, 100),
+          store: o.retailer,
+          total: o.total,
+          inStock: o.inStock,
+          cheaperThanSaved: savedTotal != null ? o.total! < savedTotal : null,
+          sameStoreAsSaved: saved != null && o.retailer === saved.retailer,
+        })),
       };
     }),
   };
@@ -145,13 +165,16 @@ export function checkPlan(o: PlanOutput, ctx: AgentContext): Omit<AgentPlan, "bu
     if (x.offerId) {
       const offer = i.offers.find((f) => f.id === x.offerId);
       const fits = offer && (decision === "consider_alternative" ? offer.kind === "substitute" : offer.kind !== "substitute");
-      if (fits) opt = option(offer);
+      if (fits) opt = option(offer, i);
     }
+    // Buying the same product: never at a store that costs more than the cheapest one in stock.
+    const cheapest = cheapestSame(i);
+    if ((decision === "buy_now" || decision === "buy_by") && opt && cheapest && (opt.total == null || opt.total > cheapest.total!)) opt = option(cheapest, i);
     // An alternative without a valid alternative isn't a recommendation: keep watching instead.
     if (decision === "consider_alternative" && !opt) decision = "wait";
     if ((decision === "buy_now" || decision === "buy_by") && !opt) {
-      const best = cheapestSame(i) ?? savedOffer(i);
-      opt = best ? option(best) : null;
+      const best = cheapest ?? savedOffer(i);
+      opt = best ? option(best, i) : null;
     }
     const buyBy = decision === "buy_by" && x.buyBy && /^\d{4}-\d{2}-\d{2}$/.test(x.buyBy) && !Number.isNaN(Date.parse(x.buyBy)) ? x.buyBy : null;
     const reason = x.reason.trim() && !MONEY.test(x.reason) ? x.reason.trim() : fallbackReason[decision];
@@ -250,9 +273,9 @@ export async function bringOptions(userId: string, plan: AgentPlan, previous: Ag
       price,
       title: it.decision === "buy_now" ? `Good time to buy: ${it.title.slice(0, 60)}` : `A better option for ${it.title.slice(0, 50)}`,
       body:
-        it.decision === "buy_now"
+        (it.decision === "buy_now"
           ? `${it.reason} ${it.option.store}${price != null ? `: ${ft(price)}` : ""}.`
-          : `${it.reason} ${it.option.title.slice(0, 80)} at ${it.option.store}${price != null ? `: ${ft(price)}` : ""}.`,
+          : `${it.reason} ${it.option.title.slice(0, 80)} at ${it.option.store}${price != null ? `: ${ft(price)}` : ""}.`) + vsSavedText(it.option.vsSaved),
     });
     if (ok) {
       sent++;

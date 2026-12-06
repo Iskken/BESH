@@ -63,7 +63,9 @@ For EVERY item, decide exactly one:
   (a few days before the occasion). offerId as for buy_now, or null.
 - wait: no time pressure and no good price yet; Lurk keeps watching.
 - consider_alternative: one of the item's alternatives fits what they want at least as well and is the better
-  choice (cheaper for the same need, or better for their stated purpose). offerId = that alternative's ID.
+  choice. Judge it against the listing they saved (savedAt, savedPrice): cheaperThanSaved true for the same need,
+  or clearly better for their stated purpose. Never one that costs more for no stated reason, never just because
+  it exists. Same store as they saved from (sameStoreAsSaved) is a plus. offerId = that alternative's ID.
 - drop: suggest not buying: it overlaps with another item serving the same need (keep the better one), it has sat
   untouched for weeks with no reason given, or it conflicts with a goal they care about more. Be kind; it's their call.
 
@@ -84,7 +86,7 @@ ${GUARDRAILS}`;
 
 export const planPrompt: PromptDef<PlanInput, PlanOutput> = {
   name: "agent-plan",
-  version: "1",
+  version: "2",
   schemaName: "agent_plan",
   schema: PlanOutput,
   system: SYSTEM,

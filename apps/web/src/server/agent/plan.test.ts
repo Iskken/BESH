@@ -92,6 +92,13 @@ describe("purchasing plan", () => {
     ]);
     expect(out.items[0]).toMatchObject({ option: { offerId: "o_same", store: "eMAG", total: 29780 }, price: 29780, reason: "This is a good moment to buy it." });
     expect(out.insights).toEqual([{ kind: "bundle", text: "Two from the same store.", missionIds: [buds] }]);
+    // Each option says how it compares with the listing they saved.
+    expect(out.items[0]!.option?.vsSaved).toBe(29780 - 32990);
+    // Buying at a store that costs more than the cheapest one in stock: code moves it to the cheapest.
+    const pricey = checkPlan({ headline: "", items: [{ missionId: buds, rank: 1, decision: "buy_now", buyBy: null, offerId: "o_saved", reason: "Now." }], insights: [] }, ctx);
+    expect(pricey.items[0]!.option).toMatchObject({ offerId: "o_same", vsSaved: -3210 });
+    const alt = (input.items as { missionId: string; alternatives: { cheaperThanSaved: boolean | null; sameStoreAsSaved: boolean }[] }[]).find((x) => x.missionId === buds)!.alternatives[0]!;
+    expect(alt).toMatchObject({ cheaperThanSaved: true, sameStoreAsSaved: false });
   });
 
   it("builds, computes the money in code, brings a new option once, and reaches the website", async () => {
@@ -117,7 +124,7 @@ describe("purchasing plan", () => {
     const db = await getDb();
     const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.missionId, buds));
     expect(notes.map((n) => n.title)).toEqual(["A better option for Soundcore buds"]);
-    expect(notes[0]!.body).toMatch(/Other buds at Alza: 21\s990\sFt\./);
+    expect(notes[0]!.body).toMatch(/Other buds at Alza: 21\s990\sFt\. That's 11\s000\sFt less than where you saved it\./);
     // Same decision on a rebuild: no second message.
     expect((await buildPlan(U, { force: true, nowMs: NOON + 60_000 })).sent).toBe(0);
     // Nothing changed: no new model call.

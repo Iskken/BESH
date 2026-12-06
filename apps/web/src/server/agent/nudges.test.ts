@@ -79,6 +79,17 @@ describe("findNudges", () => {
     expect(k(item({ missionId: "a", savedAt: ago(15), priority: prio("2027-01-10", "later") }), "stale")).toHaveLength(0);
   });
 
+  it("alternatives are judged against the saved listing: only cheaper ones are news when its price is known", () => {
+    const saved = offer({ id: "s", kind: "saved", total: 10000, price: 10000, shipping: 0, retailer: "alza.hu" });
+    const pricier = offer({ id: "x", kind: "substitute", title: "Pricier", total: 12000, price: 12000, shipping: 0 });
+    const cheaper = offer({ id: "y", kind: "substitute", title: "Cheaper", total: 8000, price: 8000, shipping: 0 });
+    const k = (offers: OfferFact[]) => findNudges(ctx([item({ missionId: "a", offers })]), NOW).filter((x) => x.kind === "alternatives");
+    expect(k([saved, pricier])).toHaveLength(0);
+    const hit = k([saved, pricier, cheaper]);
+    expect(hit[0]!.title).toContain("1 alternative for less");
+    expect(hit[0]!.body).toMatch(/Cheaper at shop\.hu.*vs 10\s000\sFt at alza\.hu where you saved it/);
+  });
+
   it("orders by importance: deadline before cheaper before stale", () => {
     const saved = offer({ id: "s", kind: "saved", total: 10000, price: 10000, shipping: 0 });
     const lot = offer({ id: "o", kind: "same_product", total: 8000, price: 8000, shipping: 0 });

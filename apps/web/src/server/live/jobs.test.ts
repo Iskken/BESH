@@ -126,8 +126,8 @@ describe("recheckDue", () => {
     await recheckDue(50, soon());
     const t = await tracked(offerId);
     const hours = (Date.parse(t.nextCheckAt) - Date.now()) / 3_600_000;
-    expect(hours).toBeGreaterThan(19.4);
-    expect(hours).toBeLessThan(20.6);
+    expect(hours).toBeGreaterThan(11.4);
+    expect(hours).toBeLessThan(12.6);
     expect(await recheckDue(50, soon())).toMatchObject({ checked: 0 });
   });
 
