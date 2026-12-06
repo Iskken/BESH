@@ -574,7 +574,7 @@ function collectPageData() {
     const t = (el.textContent ?? "").replace(/\s+/g, " ").trim();
     if (t && t.length <= 80 && !breadcrumbs.includes(t)) breadcrumbs.push(t);
   });
-  const h1 = document.querySelector("h1")?.textContent?.replace(/\s+/g, " ").trim() || null;
+  const h1 = pageHeading();
   return {
     url: location.href,
     canonical: canonicalEl ? canonicalEl.getAttribute("href") : null,
@@ -585,6 +585,26 @@ function collectPageData() {
     domImages: images.slice(0, 6),
     breadcrumbs: breadcrumbs.slice(0, 8)
   };
+}
+
+// The product's own heading. Amazon puts a hidden screen-reader <h1> ("Product summary presents key
+// product information. Keyboard shortcut ...") before the real title, so the first <h1> is not enough.
+var A11Y_HEADING = /keyboard shortcut|product summary presents|skip to main content|^(?:main content|results)$/i;
+function hiddenEl(el) {
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (/(?:^|\s|-)(?:offscreen|sr-only|visually-hidden|screen-reader)/i.test(n.className?.toString?.() ?? "")) return true;
+    if (n.getAttribute?.("aria-hidden") === "true") return true;
+  }
+  const r = el.getBoundingClientRect();
+  return r.width < 2 || r.height < 2;
+}
+function pageHeading() {
+  const text = (el) => el?.textContent?.replace(/\s+/g, " ").trim() || "";
+  const own = text(document.querySelector('#productTitle, #title #productTitle, [data-testid="product-title"], [itemprop="name"] h1'));
+  if (own && !A11Y_HEADING.test(own)) return own;
+  const h1s = Array.from(document.querySelectorAll("h1"));
+  const good = h1s.find((el) => text(el) && !A11Y_HEADING.test(text(el)) && !hiddenEl(el)) ?? h1s.find((el) => text(el) && !A11Y_HEADING.test(text(el)));
+  return good ? text(good) : null;
 }
 
 // src/shop.ts

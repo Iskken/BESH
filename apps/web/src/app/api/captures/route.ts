@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { CaptureInput } from "@lurk/shared";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
 import { createCapture } from "@/server/captures";
+import { cleanCaptureTitle } from "@/server/capture-title";
 import { offerProviderName } from "@/server/providers";
 import { supportedStore } from "@/server/live/stores";
 import { runMission } from "@/server/pipeline/mission";
@@ -17,7 +18,8 @@ export const OPTIONS = async (req: Request) => preflight(req);
 export const POST = handle(async (req: Request) => {
   // The extension must be signed in (Sign in with Telegram); there is no default account.
   const userId = await requireUser();
-  const input = await parseBody(req, CaptureInput);
+  const parsed = await parseBody(req, CaptureInput);
+  const input = { ...parsed, title: cleanCaptureTitle(parsed.title, parsed.url) };
   // Live mode: only a supported store's page is tracked; any other page is the starting point for a search.
   const r = await createCapture(input, { userId, trackPage: offerProviderName() !== "live" || !!supportedStore(input.url) });
   if (r.created) after(() => runMission(r.missionId, r.revision));
