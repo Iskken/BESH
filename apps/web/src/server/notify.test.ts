@@ -8,6 +8,9 @@ import { rerunAfterPriceChange, simulatePrice } from "./admin";
 import { dedupeKey, listNotifications } from "./notify";
 import { missionAction } from "./missions";
 import { DEMO_PRODUCT } from "./demo";
+
+// These tests count the pipeline's own notifications; the agent's search follow-up is tested separately.
+process.env.LURK_INSTANT_FOLLOWUP = "off";
 import { getMissionDetail } from "./views";
 
 let n = 0;

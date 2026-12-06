@@ -12,17 +12,17 @@ describe("budget warning", () => {
   it("states the share of the budget from data", () => {
     const m = budgetMessage(f())!;
     expect(m.title).toContain("Winter jacket");
-    expect(n(m.body)).toContain("40% of your 150 000");
-    expect(m.body).toContain("need or a want");
+    expect(n(m.body)).toContain("40% of your monthly budget (150 000");
+    expect(m.body).toContain("Need it or just want it");
   });
   it("adds the list total of distinct items and counts unknown prices separately (never as 0)", () => {
     const m = budgetMessage(f({ otherTotal: 90000, otherCount: 2, unknownCount: 1 }))!;
-    expect(n(m.body)).toContain("2 other items on your list, that's 150 000");
-    expect(m.body).toContain("plus 1 without a known price");
+    expect(n(m.body)).toContain("Your whole list: 150 000");
+    expect(m.body).toContain("+ 1 without a price");
   });
   it("mentions what was spent this month and when over budget", () => {
     expect(n(budgetMessage(f({ spentThisMonth: 50000 }))!.body)).toContain("100 000");
-    expect(budgetMessage(f({ spentThisMonth: 200000 }))!.body).toContain("over the budget");
-    expect(budgetMessage(f({ price: 200000 }))!.body).toContain("more than a whole month's budget");
+    expect(budgetMessage(f({ spentThisMonth: 200000 }))!.body).toContain("over budget");
+    expect(budgetMessage(f({ price: 200000 }))!.body).toContain("More than a whole month");
   });
 });

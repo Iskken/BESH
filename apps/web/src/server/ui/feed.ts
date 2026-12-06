@@ -296,7 +296,7 @@ function boughtUiItem(m: typeof schema.missions.$inferSelect, c: Capture): UiIte
 export async function uiState(
   userId: string,
 ): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings; plan: AgentPlan | null }> {
-  const ctx = await loadContext(userId);
+  const ctx = await loadContext(userId, Date.now(), { allAlternatives: true });
   const db = await getDb();
   const ids = ctx.items.map((i) => i.missionId);
   const missions = ids.length ? await db.select().from(schema.missions).where(inArray(schema.missions.id, ids)) : [];
