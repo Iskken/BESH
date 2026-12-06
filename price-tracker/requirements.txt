@@ -1,0 +1,7 @@
+httpx
+beautifulsoup4
+lxml
+playwright
+fastapi
+uvicorn
+pydantic

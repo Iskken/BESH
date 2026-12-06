@@ -3,13 +3,14 @@ import { and, eq } from "drizzle-orm";
 import { getDb, resetDbForTests, schema } from "../db";
 import { createCapture } from "../captures";
 import { missionAction } from "../missions";
+import { resetApiFallbackStateForTests, setApiFallbackDfsTransport } from "./api-fallback";
 import { setFetchDeps } from "./fetch";
 import { setSerpTransport } from "./serpapi";
 import { trackOffer, upsertPageOffer } from "./store";
 import { BROKEN_AFTER_FAILURES, recheckDue, rediscover, runDaily } from "./jobs";
 
 /** A store page whose price/shipping/stock the test controls. */
-const pages = new Map<string, { price: number; shipping: number | null; inStock: boolean } | "404">();
+const pages = new Map<string, { price: number; shipping: number | null; inStock: boolean } | "404" | "403">();
 const ORIGINAL = "https://shop-a.example.hu/garmin-venu-3";
 const OTHER = "https://shop-b.example.hu/venu-3-fekete";
 const html = (p: { price: number; shipping: number | null; inStock: boolean }) =>
@@ -27,11 +28,24 @@ const html = (p: { price: number; shipping: number | null; inStock: boolean }) =
     },
   })}</script></head><body><h1>Garmin Venu 3</h1></body></html>`;
 
+const savedEnv = {
+  SERPAPI_API_KEY: process.env.SERPAPI_API_KEY,
+  DATAFORSEO_LOGIN: process.env.DATAFORSEO_LOGIN,
+  DATAFORSEO_PASSWORD: process.env.DATAFORSEO_PASSWORD,
+  LIVE_DAILY_REDISCOVER: process.env.LIVE_DAILY_REDISCOVER,
+};
+
 let fetches = 0;
 beforeEach(async () => {
   await resetDbForTests();
+  resetApiFallbackStateForTests();
+  setApiFallbackDfsTransport(null);
   pages.clear();
   fetches = 0;
+  delete process.env.SERPAPI_API_KEY;
+  delete process.env.DATAFORSEO_LOGIN;
+  delete process.env.DATAFORSEO_PASSWORD;
+  delete process.env.LIVE_DAILY_REDISCOVER;
   setFetchDeps({
     gapMs: 0,
     fetch: (async (input: string | URL) => {
@@ -40,6 +54,7 @@ beforeEach(async () => {
       fetches++;
       const p = pages.get(url);
       if (!p || p === "404") return new Response("", { status: 404 });
+      if (p === "403") return new Response("", { status: 403 });
       return new Response(html(p), { status: 200, headers: { "content-type": "text/html" } });
     }) as typeof fetch,
   });
@@ -50,8 +65,14 @@ beforeEach(async () => {
 afterEach(() => {
   setFetchDeps(null);
   setSerpTransport(null);
+  setApiFallbackDfsTransport(null);
+  resetApiFallbackStateForTests();
   delete process.env.OFFER_PROVIDER;
   delete process.env.LIVE_DISCOVERY;
+  for (const [k, v] of Object.entries(savedEnv)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
 });
 
 /** A saved watch (original page, 150 000 Ft) plus one other store tracked as the same product (GTIN). */
@@ -175,10 +196,187 @@ describe("recheckDue", () => {
     await recheckDue(50, soon(), missionId);
     expect(await drops()).toHaveLength(1);
     expect((await drops())[0].body).toContain("130 490 Ft");
+    await db.update(schema.trackedOffers).set({ nextCheckAt: "2000-01-01T00:00:00.000Z" });
     await recheckDue(50, soon(), missionId);
     expect(await drops()).toHaveLength(1);
     const recs = await db.select().from(schema.recommendations).where(eq(schema.recommendations.missionId, missionId));
     expect(recs.length).toBeGreaterThan(0);
+  });
+
+  it("API fallback recovers exact price, shipping and stock on 403 without site: operator", async () => {
+    process.env.SERPAPI_API_KEY = "test-serp-key";
+    const alzaUrl = "https://www.alza.hu/garmin-venu-3-d13242132.htm";
+    pages.set(ORIGINAL, { price: 150_000, shipping: 1990, inStock: true });
+    pages.set(alzaUrl, "403");
+    const r = await createCapture({
+      url: ORIGINAL,
+      title: "Garmin Venu 3 okosóra fekete",
+      brand: "Garmin",
+      gtin: "0753759314743",
+      price: 150_000,
+      currency: "HUF",
+      extraction: {},
+      idempotencyKey: `fallback-1-${Math.random()}`,
+    });
+    const offerId = await upsertPageOffer(
+      {
+        title: "Garmin Venu 3 okosóra fekete",
+        brand: "Garmin",
+        model: null,
+        gtin: "0753759314743",
+        sku: null,
+        size: null,
+        color: null,
+        imageUrl: null,
+        canonicalUrl: alzaUrl,
+      },
+      "live",
+    );
+    await trackOffer(r.missionId, offerId, "exact", "gtin");
+    const db = await getDb();
+    await db.update(schema.trackedOffers).set({ status: "stale", failCount: 2, lastError: "blocked: HTTP 403", nextCheckAt: "2000-01-01T00:00:00.000Z" }).where(eq(schema.trackedOffers.offerId, offerId));
+
+    const queries: string[] = [];
+    setSerpTransport(async (params) => {
+      queries.push(params.q);
+      return {
+        organic_results: [
+          {
+            link: "https://www.alza.hu/garmin-venu-3-d13242132.htm",
+            title: "Garmin Venu 3 - Okosóra | Alza.hu",
+            rich_snippet: {
+              top: {
+                extensions: ["619 990 Ft", "Raktáron", "Szállítási díj: 600 Ft"],
+                detected_extensions: { price: 619, currency: "Ft" },
+              },
+            },
+          },
+        ],
+      };
+    });
+
+    const summary = await recheckDue(50, soon(), r.missionId);
+    expect(summary).toMatchObject({ checked: 2, failed: 0, changed: 2 });
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).not.toContain("site:");
+    expect(queries[0]).toContain("alza.hu");
+    expect(queries[0].toLowerCase()).toContain("d13242132");
+
+    const obs = await observations(offerId);
+    expect(obs).toHaveLength(1);
+    expect(obs[0]).toMatchObject({ price: 619_990, shipping: 600, inStock: true });
+    expect(await tracked(offerId)).toMatchObject({ status: "ok", failCount: 0, lastError: null });
+  });
+
+  it("API fallback ignores truncated detected_extensions.price and keeps inStock: null when missing", async () => {
+    process.env.SERPAPI_API_KEY = "test-serp-key";
+    const mmUrl = "https://www.mediamarkt.hu/hu/product/_garmin-venu-3-1397928.html";
+    pages.set(ORIGINAL, { price: 150_000, shipping: 1990, inStock: true });
+    pages.set(mmUrl, "403");
+    const r = await createCapture({
+      url: ORIGINAL,
+      title: "Garmin Venu 3 okosóra fekete",
+      brand: "Garmin",
+      gtin: "0753759314743",
+      price: 150_000,
+      currency: "HUF",
+      extraction: {},
+      idempotencyKey: `fallback-2-${Math.random()}`,
+    });
+    const offerId = await upsertPageOffer(
+      {
+        title: "Garmin Venu 3 okosóra fekete",
+        brand: "Garmin",
+        model: null,
+        gtin: "0753759314743",
+        sku: null,
+        size: null,
+        color: null,
+        imageUrl: null,
+        canonicalUrl: mmUrl,
+      },
+      "live",
+    );
+    await trackOffer(r.missionId, offerId, "exact", "gtin");
+    const db = await getDb();
+    await db.update(schema.trackedOffers).set({ nextCheckAt: "2000-01-01T00:00:00.000Z" }).where(eq(schema.trackedOffers.offerId, offerId));
+
+    setSerpTransport(async () => ({
+      organic_results: [
+        {
+          link: "https://www.mediamarkt.hu/hu/product/_garmin-venu-3-1397928.html",
+          title: "GARMIN Venu 3 okosóra | MediaMarkt",
+          rich_snippet: {
+            top: {
+              extensions: ["120 290 Ft", "Ingyenes szállítás"],
+              detected_extensions: { price: 120, currency: "Ft" },
+            },
+          },
+        },
+      ],
+    }));
+
+    const summary = await recheckDue(50, soon(), r.missionId);
+    expect(summary).toMatchObject({ checked: 2, failed: 0 });
+    const obs = await observations(offerId);
+    expect(obs).toHaveLength(1);
+    expect(obs[0]).toMatchObject({ price: 120_290, shipping: 0, inStock: null });
+  });
+
+  it("never triggers API fallback on 404 (not_found)", async () => {
+    process.env.SERPAPI_API_KEY = "test-serp-key";
+    const { missionId, offerId } = await setup();
+    pages.set(OTHER, "404");
+    let serpCalls = 0;
+    setSerpTransport(async () => {
+      serpCalls++;
+      return {
+        organic_results: [
+          {
+            link: OTHER,
+            title: "Garmin Venu 3",
+            rich_snippet: { top: { extensions: ["120 000 Ft", "Raktáron"] } },
+          },
+        ],
+      };
+    });
+    const summary = await recheckDue(50, soon(), missionId);
+    expect(summary).toMatchObject({ checked: 2, failed: 1 });
+    expect(serpCalls).toBe(0);
+    expect(await observations(offerId)).toHaveLength(0);
+    expect((await tracked(offerId)).lastError).toMatch(/^not_found/);
+  });
+
+  it("skips DataForSEO on subsequent calls after 40104 unverified and falls back to SerpApi", async () => {
+    process.env.DATAFORSEO_LOGIN = "login";
+    process.env.DATAFORSEO_PASSWORD = "pw";
+    process.env.SERPAPI_API_KEY = "test-serp-key";
+    const { missionId, offerId } = await setup();
+    pages.set(OTHER, "403");
+
+    let dfsCalls = 0;
+    setApiFallbackDfsTransport(async () => {
+      dfsCalls++;
+      return { status_code: 40104, status_message: "Account unverified" };
+    });
+    setSerpTransport(async () => ({
+      organic_results: [
+        {
+          link: OTHER,
+          title: "Garmin Venu 3",
+          rich_snippet: { top: { extensions: ["135 000 Ft"] } },
+        },
+      ],
+    }));
+
+    await recheckDue(50, soon(), missionId);
+    expect(dfsCalls).toBe(1);
+    expect((await observations(offerId))[0]).toMatchObject({ price: 135_000, inStock: null });
+
+    const db = await getDb();
+    await db.update(schema.trackedOffers).set({ nextCheckAt: "2000-01-01T00:00:00.000Z" });
+    await recheckDue(50, soon(), missionId);
+    expect(dfsCalls).toBe(1); // skipped DataForSEO immediately after 40104
   });
 });
 
@@ -201,7 +399,19 @@ describe("rediscover and runDaily", () => {
     expect(await runDaily(Date.now() + 120_000)).toMatchObject({ checked: 2 });
   });
 
-  it("runDaily: rechecks first; rediscover only runs with time left; summary counts", async () => {
+  it("runDaily runs price tracking only by default (leaves liveSearchedAt untouched)", async () => {
+    await setup();
+    const db = await getDb();
+    await db.update(schema.missions).set({ liveSearchedAt: "2000-01-01T00:00:00.000Z" });
+    pages.set(OTHER, "404");
+    const summary = await runDaily(Date.now() + 120_000);
+    expect(summary).toEqual({ checked: 2, changed: 1, failed: 1, newStores: 0, skippedForDeadline: 0 });
+    const [m] = await db.select().from(schema.missions);
+    expect(m.liveSearchedAt).toBe("2000-01-01T00:00:00.000Z");
+  });
+
+  it("runDaily with LIVE_DAILY_REDISCOVER=on: rechecks first; rediscover only runs with time left; summary counts", async () => {
+    process.env.LIVE_DAILY_REDISCOVER = "on";
     await setup();
     const db = await getDb();
     await db.update(schema.missions).set({ liveSearchedAt: "2000-01-01T00:00:00.000Z" });
