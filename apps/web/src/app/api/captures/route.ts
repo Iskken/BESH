@@ -1,3 +1,4 @@
+import { onItemSaved } from "@/server/agent/instant";
 import { after } from "next/server";
 import { CaptureInput } from "@lurk/shared";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
@@ -22,6 +23,11 @@ export const POST = handle(async (req: Request) => {
   const input = { ...parsed, title: cleanCaptureTitle(parsed.title, parsed.url) };
   // Live mode: only a supported store's page is tracked; any other page is the starting point for a search.
   const r = await createCapture(input, { userId, trackPage: offerProviderName() !== "live" || !!supportedStore(input.url) });
-  if (r.created) after(() => runMission(r.missionId, r.revision));
+  if (r.created)
+    after(async () => {
+      // Budget warning first (seconds), then the store search (minutes), which sends its own follow-up.
+      await onItemSaved(userId, r.missionId);
+      await runMission(r.missionId, r.revision);
+    });
   return json({ missionId: r.missionId, captureId: r.captureId, warnings: r.warnings }, { status: r.created ? 201 : 200, req });
 });

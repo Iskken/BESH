@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { onItemSaved } from "@/server/agent/instant";
 import { HELP, listText, memoryText } from "@/server/agent/telegram-bot";
 import { z } from "zod";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
@@ -35,6 +37,7 @@ export const POST = handle(async (req: Request) => {
     const p = (await loadContext(userId)).items.find((i) => i.missionId === missionId)?.priority;
     const reply = `Saved to your wishlist: ${product.title}${product.price != null ? ` · ${money(product.price)}` : ""}${p ? ` · section: ${p.bucket}` : ""}.${product.readOk ? "" : " (The shop didn't let me read the page, so I saved the link as is.)"}`;
     await log("agent", reply);
+    after(() => onItemSaved(userId, missionId));
     return json({ reply, showItems: [missionId], remembered: [], learned: [], moved: [], rejected: [], fallbackUsed: false }, { req });
   }
   // The bot's read-only commands work here too, answered in code (no AI needed).

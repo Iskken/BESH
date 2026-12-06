@@ -1,3 +1,4 @@
+import { onItemSaved } from "./instant";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
@@ -121,6 +122,7 @@ async function saveShare(userId: string, product: SharedProduct, reason: string 
   const text = `🛒 Saved to your wishlist: ${product.title}\n${product.price != null ? money(product.price) : "Price not found on the page"} · ${label}${p?.reason ? `\n${p.reason}` : ""}`;
   await reply(text);
   await logChat(userId, "agent", text);
+  await onItemSaved(userId, missionId);
 }
 
 async function handle(chatId: string, text: string, messageId: number, firstName: string, username = "") {

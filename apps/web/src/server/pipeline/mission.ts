@@ -1,3 +1,4 @@
+import { onResearchDone } from "../agent/instant";
 import { and, eq } from "drizzle-orm";
 import { huf, needsConfirmation, toCapability, type Intent, type RecommendationType } from "@lurk/shared";
 import { getDb, schema } from "../db";
@@ -301,6 +302,8 @@ export async function runMission(missionId: string, revision: number, provider: 
     });
     logEvent("mission.recommendation", { missionId, revision, type, row: decision.row, fallbackUsed });
     await runAfterRecommendation(missionId, recId);
+    // Tell the user what the search found (once per item; nothing if it found nothing yet).
+    await onResearchDone(missionId);
   } catch (e) {
     logEvent("mission.failed", { missionId, error: (e as Error).message });
     if (await stillCurrent(missionId, revision)) {
