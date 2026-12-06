@@ -32,7 +32,7 @@ export async function runPrompt<I, O>(
   opts: { fallback: () => O; postCheck?: (o: O) => string | null },
 ): Promise<PromptResult<O>> {
   const llm = getLlm();
-  const useCache = cacheEnabled() && llm.provider !== "fake";
+  const useCache = prompt.cache !== false && cacheEnabled() && llm.provider !== "fake";
   const key = cacheKey(prompt.name, prompt.version, `${llm.provider}:${llm.model}`, input);
   const db = await getDb();
 

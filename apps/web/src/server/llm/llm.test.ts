@@ -8,8 +8,9 @@ import { runPrompt } from "./run";
 import { interpretIntentPrompt } from "./prompts/interpret-intent";
 import { interpretIntent } from "../pipeline/intent";
 import { DEMO_PRODUCT, SPEC_COMMENTS } from "../demo";
-import { resetDbForTests } from "../db";
+import { getDb, resetDbForTests, schema } from "../db";
 import type { LlmAdapter } from "./types";
+import type { PromptDef } from "./prompt";
 
 beforeEach(async () => {
   await resetDbForTests();
@@ -92,6 +93,33 @@ describe("runPrompt", () => {
     process.env.LLM_CACHE = "off";
     expect(n).toBe(1);
     expect(second.cached).toBe(true);
+  });
+
+  it("skips llm_cache reads and writes when prompt.cache is false", async () => {
+    let n = 0;
+    const counting: LlmAdapter = {
+      provider: "anthropic",
+      model: "m",
+      generateStructured: async (args) => {
+        n++;
+        return args.schema.parse(interpretIntentPrompt.fake(args.input as never));
+      },
+    };
+    setLlm(counting);
+    process.env.LLM_CACHE = "on";
+    const noCachePrompt: PromptDef<Parameters<typeof interpretIntentPrompt.buildUser>[0], ReturnType<typeof interpretIntentPrompt.fake>> = {
+      ...interpretIntentPrompt,
+      cache: false,
+    };
+    const input = { product: { title: "t", brand: null, model: null, retailerHost: null }, comment: "I need it urgently" };
+    const first = await runPrompt(noCachePrompt, input, { fallback: () => { throw new Error(); } });
+    const second = await runPrompt(noCachePrompt, input, { fallback: () => { throw new Error(); } });
+    process.env.LLM_CACHE = "off";
+    expect(n).toBe(2);
+    expect(first.cached).toBe(false);
+    expect(second.cached).toBe(false);
+    const rows = await (await getDb()).select().from(schema.llmCache);
+    expect(rows).toHaveLength(0);
   });
 });
 
