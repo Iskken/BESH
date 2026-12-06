@@ -140,6 +140,8 @@ export interface Profile {
   email: string;
   monthlyBudget: number | null;
   country: string;
+  /** Language the assistant replies in (Telegram and the Assistant page). */
+  language: string;
   currency: string;
   preferences: string[];
   retailers: string[];
@@ -159,6 +161,7 @@ export const emptyProfile: Profile = {
   email: "",
   monthlyBudget: null,
   country: "Hungary",
+  language: "English",
   currency: "HUF",
   preferences: [],
   retailers: [],

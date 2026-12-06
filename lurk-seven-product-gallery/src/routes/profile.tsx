@@ -45,6 +45,7 @@ export const Route = createFileRoute("/profile")({
 });
 
 const COUNTRIES = new Intl.DisplayNames(["en"], { type: "region" });
+const LANGUAGE_OPTIONS = ["English", "Hungarian", "German", "Russian", "Kyrgyz", "Kazakh", "Ukrainian", "Polish", "Spanish", "French", "Italian", "Turkish"];
 const COUNTRY_OPTIONS =
   "AL AT AU BE BG BR CA CH CN CY CZ DE DK EE ES FI FR GB GE GR HK HR HU ID IE IL IN IS IT JP KR KG KZ LT LU LV MD ME MK MT MX MY NL NO NZ PH PL PT RO RS SE SG SI SK TH TR UA US UZ VN ZA"
     .split(" ")
@@ -169,6 +170,7 @@ function ProfileSettings() {
   const { profile, updateProfile } = useStore();
   const [country, setCountry] = useState(profile.country);
   const [currency, setCurrency] = useState(profile.currency);
+  const [language, setLanguage] = useState(profile.language ?? "English");
   const [budget, setBudget] = useState(String(profile.monthlyBudget ?? ""));
   const [preferences, setPreferences] = useState(profile.preferences);
   const [retailers, setRetailers] = useState(profile.retailers);
@@ -181,6 +183,7 @@ function ProfileSettings() {
   const dirty =
     country !== profile.country ||
     currency !== profile.currency ||
+    language !== (profile.language ?? "English") ||
     budget !== String(profile.monthlyBudget ?? "") ||
     JSON.stringify(preferences) !== JSON.stringify(profile.preferences) ||
     JSON.stringify(retailers) !== JSON.stringify(profile.retailers);
@@ -188,6 +191,7 @@ function ProfileSettings() {
   function discard() {
     setCountry(profile.country);
     setCurrency(profile.currency);
+    setLanguage(profile.language ?? "English");
     setBudget(String(profile.monthlyBudget ?? ""));
     setPreferences(profile.preferences);
     setRetailers(profile.retailers);
@@ -220,7 +224,7 @@ function ProfileSettings() {
     setSaving(true);
     setSaveError("");
     try {
-      await updateProfile({ monthlyBudget: amount, country, currency, preferences, retailers });
+      await updateProfile({ monthlyBudget: amount, country, currency, language, preferences, retailers });
       setBudget(String(amount ?? ""));
       toast.success("Your shopping preferences are saved.");
     } catch {
@@ -270,7 +274,7 @@ function ProfileSettings() {
         </Panel>
         <Panel
           title="Shopping region"
-          hint="Choose where you shop and the currency for your monthly budget."
+          hint="Choose where you shop, your budget currency and the language Lurk replies in."
           icon={<Globe2 className="size-5" />}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -313,8 +317,27 @@ function ProfileSettings() {
               </span>
             </label>
           </div>
+          <label htmlFor="language" className="mt-3 grid gap-2 text-sm font-medium">
+            Assistant language
+            <span className="relative block min-w-0">
+              <select
+                id="language"
+                className={cn(input, "appearance-none pr-10")}
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                {[...new Set([...LANGUAGE_OPTIONS, language])].map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </span>
+          </label>
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-            Changing currency keeps the budget amount you entered; it does not convert it. Product
+            Lurk replies in this language in Telegram and on the Assistant page. Changing currency keeps the budget amount you entered; it does not convert it. Product
             prices stay in their original currency.
           </p>
         </Panel>

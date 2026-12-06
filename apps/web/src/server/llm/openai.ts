@@ -88,9 +88,10 @@ export class OpenAiAdapter implements LlmAdapter {
       } catch (e) {
         last = e;
         const status = (e as { status?: number }).status ?? 0;
-        // 429 = out of quota (skip 10 min); 5xx = model overloaded (skip 1 min). Anything else is a real error.
-        if (status !== 429 && !(status >= 500 && status < 600)) throw e;
-        this.exhausted.set(model, Date.now() + (status === 429 ? 10 : 1) * 60_000);
+        // 429 = out of quota (skip 10 min); 404 = model retired or not available to this key (skip 1 h);
+        // 5xx = model overloaded (skip 1 min). Anything else is a real error.
+        if (status !== 429 && status !== 404 && !(status >= 500 && status < 600)) throw e;
+        this.exhausted.set(model, Date.now() + (status === 429 ? 10 : status === 404 ? 60 : 1) * 60_000);
         logEvent("llm.quota", { provider: this.provider, model, next: models[models.indexOf(model) + 1] ?? null });
       }
     }

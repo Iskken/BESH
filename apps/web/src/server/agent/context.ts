@@ -26,6 +26,8 @@ export interface OfferFact {
   /** Observed prices, oldest first (for charts). */
   history: number[];
   simulated: boolean;
+  /** Today's price itself is simulated (not read from the store). */
+  priceSimulated?: boolean;
 }
 
 export interface WishItem {
@@ -73,6 +75,8 @@ export interface UserProfileFact {
 export interface AgentContext {
   userId: string;
   userName: string;
+  /** The language set in the user's account (website profile); the agent replies in it. */
+  language: string;
   profile: UserProfileFact;
   now: string;
   items: WishItem[];
@@ -80,6 +84,8 @@ export interface AgentContext {
   preferences: PreferenceFact[];
   history: { role: "user" | "agent"; text: string; createdAt: string }[];
 }
+
+export const DEFAULT_LANGUAGE = "English";
 
 export async function loadContext(userId: string, nowMs = Date.now()): Promise<AgentContext> {
   const db = await getDb();
@@ -123,7 +129,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
       return {
         id, kind, title: o.title, retailer: o.retailer, image: o.imageUrl, brand: o.brand, condition: o.condition, url: o.url, note: o.notes,
         inStock: last?.inStock ?? null, price, shipping, total: totalOf(price, shipping),
-        stats: priceStats(list, nowMs), history: list.map((x) => x.price), simulated: o.source !== "manual_snapshot" || last?.source === "simulated",
+        stats: priceStats(list, nowMs), history: list.map((x) => x.price), simulated: o.source !== "manual_snapshot" || last?.source === "simulated", priceSimulated: last?.source === "simulated",
       };
     };
     const offerFacts = [
@@ -180,7 +186,8 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
       : [],
   };
 
-  return { userId, userName: user?.name ?? "you", profile, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
+  const language = (typeof uiProfile.language === "string" && uiProfile.language.trim()) || DEFAULT_LANGUAGE;
+  return { userId, userName: user?.name ?? "you", language, profile, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
 }
 
 function parseJsonObject(raw: string | undefined): Record<string, unknown> {

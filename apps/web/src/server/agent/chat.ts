@@ -58,6 +58,7 @@ export function chatInput(ctx: AgentContext, message: string): ChatInput {
 
   return {
     now: ctx.now.slice(0, 16) + "Z",
+    language: ctx.language,
     user,
     message,
     items: ctx.items.map((i) => {

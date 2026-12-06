@@ -2,12 +2,13 @@ import Link from "next/link";
 import { desc } from "drizzle-orm";
 import { format, huf } from "@lurk/shared";
 import { getDb, schema } from "@/server/db";
+import { DemoNudges } from "@/components/admin-controls";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Hidden admin view (localhost:3000/admin/data, not linked anywhere): every user and everything stored
- * for them. Read-only. No auth in this build, so don't expose this page publicly.
+ * for them. Read-only, except the demo buttons that send a proactive message. No auth in this build, so don't expose this page publicly.
  */
 const ft = (n: number | null) => (n == null ? "unknown" : format(huf(n)));
 const when = (iso: string | null) =>
@@ -99,6 +100,10 @@ export default async function AdminDataPage({ searchParams }: { searchParams: Pr
             </summary>
 
             <div className="mt-4 grid gap-6">
+              <section>
+                <h3 className="mb-2 text-[15px] font-semibold">Demo: send a proactive message now</h3>
+                <DemoNudges userId={u.id} />
+              </section>
               <section>
                 <h3 className="mb-2 text-[15px] font-semibold">Wishlist ({items.length})</h3>
                 {items.length === 0 ? (

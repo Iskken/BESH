@@ -45,6 +45,7 @@ const Action = z.discriminatedUnion("action", [
       name: z.string().max(60).optional(),
       email: z.string().max(200).optional(),
       country: z.string().trim().min(1).max(80).optional(),
+      language: z.string().trim().min(1).max(40).optional(),
       currency: z.string().regex(/^[A-Z]{3}$/).optional(),
       monthlyBudget: z.number().int().nonnegative().nullable().optional(),
       preferences: z.array(z.string().max(60)).max(30).optional(),

@@ -127,6 +127,7 @@ describe("chatInput and chatPrompt", () => {
     const ctx: AgentContext = {
       userId: "usr_1",
       userName: "Anna",
+      language: "English",
       profile: {
         name: "Anna",
         persona: "Bargain hunter",
@@ -184,6 +185,7 @@ describe("chatInput and chatPrompt", () => {
   it("chatPrompt.buildUser places User profile, Remembered about the user, and Wishlist before Recent conversation and Now:", () => {
     const text = chatPrompt.buildUser({
       now: "2026-12-05T12:34Z",
+      language: "English",
       user: { name: "Anna" },
       message: "Hi",
       items: [{ missionId: "mis_1", title: "Shoes" }],

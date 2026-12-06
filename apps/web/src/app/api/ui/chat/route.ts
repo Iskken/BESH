@@ -1,3 +1,4 @@
+import { HELP, listText, memoryText } from "@/server/agent/telegram-bot";
 import { z } from "zod";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
 import { requireUser, telegramChatFor } from "@/server/user";
@@ -35,6 +36,17 @@ export const POST = handle(async (req: Request) => {
     const reply = `Saved to your wishlist: ${product.title}${product.price != null ? ` · ${money(product.price)}` : ""}${p ? ` · section: ${p.bucket}` : ""}.${product.readOk ? "" : " (The shop didn't let me read the page, so I saved the link as is.)"}`;
     await log("agent", reply);
     return json({ reply, showItems: [missionId], remembered: [], learned: [], moved: [], rejected: [], fallbackUsed: false }, { req });
+  }
+  // The bot's read-only commands work here too, answered in code (no AI needed).
+  const cmd = message.trim().split(/\s+/)[0].toLowerCase();
+  if (["/list", "/memory", "/help", "/start"].includes(cmd)) {
+    const db = await getDb();
+    const log = (role: "user" | "agent", text: string) =>
+      db.insert(schema.chatMessages).values({ id: newId("chat"), userId, channel: "web", role, text, telegramMessageId: null, createdAt: nowIso() });
+    await log("user", message);
+    const reply = cmd === "/list" ? await listText(userId) : cmd === "/memory" ? await memoryText(userId) : HELP;
+    await log("agent", reply);
+    return json({ reply, showItems: [], remembered: [], learned: [], moved: [], rejected: [], fallbackUsed: false }, { req });
   }
   const r = await chat(userId, message, "web");
   // Mirror the exchange into the user's Telegram chat so both places show the same conversation.

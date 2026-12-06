@@ -99,6 +99,7 @@ describe("Profile settings", () => {
         monthlyBudget: 25000,
         country: "Hungary",
         currency: "HUF",
+        language: "English",
         preferences: ["Free returns"],
         retailers: ["IKEA"],
       }),

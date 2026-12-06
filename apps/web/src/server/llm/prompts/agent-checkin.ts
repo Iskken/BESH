@@ -17,6 +17,7 @@ export type CheckinOutput = z.infer<typeof CheckinOutput>;
 export interface CheckinInput {
   now: string;
   userName: string;
+  language: string;
   items: unknown[];
   memory: { kind: string; content: string; remindAt: string | null }[];
   preferences: string[];
@@ -34,7 +35,7 @@ to stay quiet (send: false). Only send when a message would genuinely help them,
 - an item has no reason given and a quick question would help you sort it.
 
 Rules:
-- At most one message, 1 to 3 short friendly sentences, plain text, no markdown, in the language the user usually writes in.
+- At most one message, 1 to 3 short friendly sentences, plain text, no markdown, in the account language given below.
 - Don't repeat anything in recentNotifications or recentChat from the last 48 hours. Don't nag about the same item twice in a row.
 - NEVER write a price, amount, saving, stock status or URL yourself. Use placeholders that code fills in:
   {{total:OFFER_ID}}, {{low60:OFFER_ID}}, {{saving:OFFER_ID}}, {{shop:OFFER_ID}}, {{link:OFFER_ID}} with offer IDs from the data.
@@ -58,6 +59,7 @@ export const checkinPrompt: PromptDef<CheckinInput, CheckinOutput> = {
       `Recent notifications (last 48 h):\n${JSON.stringify(i.recentNotifications)}`,
       `Recent conversation:\n${i.recentChat.map((h) => `${h.role}: ${h.text}`).join("\n") || "(none)"}`,
       `Now: ${i.now} (Europe/Budapest time zone for the user)`,
+      `Account language (write in this): ${i.language}`,
     ].join("\n\n"),
   fake: () => ({ send: false, message: "", missionId: null, why: "offline mode" }),
   maxTokens: 1000,
