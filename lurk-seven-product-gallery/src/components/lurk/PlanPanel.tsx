@@ -1,5 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Eye, Lightbulb, RotateCw, Sparkles } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarClock,
+  Eye,
+  Layers2,
+  RotateCw,
+  ShoppingBag,
+  Sparkles,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -61,7 +73,15 @@ export function PlanOption({ item }: { item: PlanItem }) {
 }
 
 /** Keep the agent's wording intact, with its full explanation one tap away. */
-function BriefCopy({ text, className }: { text: string; className?: string }) {
+function BriefCopy({
+  text,
+  className,
+  prominent = false,
+}: {
+  text: string;
+  className?: string;
+  prominent?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const clean = text.trim();
   const sentence = clean.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? clean;
@@ -71,7 +91,12 @@ function BriefCopy({ text, className }: { text: string; className?: string }) {
 
   return (
     <div className={className}>
-      <p className="text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+      <p
+        className={cn(
+          "text-[13px] leading-relaxed [overflow-wrap:anywhere]",
+          prominent && "text-[17px] font-medium leading-snug tracking-tight",
+        )}
+      >
         {expanded ? clean : brief}
       </p>
       {brief !== clean ? (
@@ -90,12 +115,12 @@ function BriefCopy({ text, className }: { text: string; className?: string }) {
 
 const card = "flex h-[340px] flex-col rounded-[1.5rem] border border-border/60 bg-surface p-5";
 const slide = "basis-[88%] pl-3 sm:basis-[320px]";
-const insightTitles: Record<string, string> = {
-  overlap: "Pick your favourite.",
-  bundle: "Better together.",
-  budget: "Make room for what matters.",
-  timing: "Get the timing right.",
-  tradeoff: "Choose what comes first.",
+const insightKinds: Record<string, { label: string; icon: LucideIcon }> = {
+  overlap: { label: "Similar items", icon: Layers2 },
+  bundle: { label: "Same store", icon: ShoppingBag },
+  budget: { label: "Budget", icon: Wallet },
+  timing: { label: "Timing", icon: CalendarClock },
+  tradeoff: { label: "Priorities", icon: ArrowLeftRight },
 };
 
 /** An overview first, then cross-item insights and every recommendation in agent rank order. */
@@ -267,46 +292,71 @@ export function PlanPanel({ className }: { className?: string }) {
             </div>
           </CarouselItem>
 
-          {plan.insights.map((insight, index) => (
-            <CarouselItem
-              key={`${insight.kind}-${index}`}
-              className={slide}
-              aria-label={`Insight, ${index + 2} of ${totalCards}`}
-            >
-              <article className={cn(card, "border-brand/10 bg-brand-soft")}>
-                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-brand">
-                  <Lightbulb className="size-4" aria-hidden="true" />
-                  Worth a thought
-                </div>
-                <h3 className="mt-5 text-[23px] font-semibold leading-tight tracking-tight">
-                  {insightTitles[insight.kind] ?? "See the bigger picture."}
-                </h3>
-                <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                  <BriefCopy
-                    key={insight.text}
-                    text={insight.text}
-                    className="text-foreground/70"
-                  />
-                  <div className="mt-4 space-y-1">
-                    {insight.missionIds.map((id) => {
-                      const related = plan.items.find((item) => item.missionId === id);
-                      return related ? (
-                        <Link
-                          key={id}
-                          to="/wishlist/$id"
-                          params={{ id }}
-                          className="flex items-center justify-between gap-2 rounded-lg py-1.5 text-[12px] font-medium text-brand hover:underline"
-                        >
-                          <span className="truncate">{related.title}</span>
-                          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
-                        </Link>
-                      ) : null;
-                    })}
+          {plan.insights.map((insight, index) => {
+            const { label, icon: Icon } = insightKinds[insight.kind] ?? {
+              label: "Insight",
+              icon: Layers2,
+            };
+            const relatedItems = insight.missionIds.flatMap((id) => {
+              const related = plan.items.find((item) => item.missionId === id);
+              return related
+                ? [{ ...related, image: items.find((item) => item.id === id)?.image ?? null }]
+                : [];
+            });
+            return (
+              <CarouselItem
+                key={`${insight.kind}-${index}`}
+                className={slide}
+                aria-label={`${label} insight, ${index + 2} of ${totalCards}`}
+              >
+                <article className={card}>
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-8 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
+                      <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <h3 className="text-[13px] font-semibold">{label}</h3>
+                    <span className="ml-auto text-[11px] text-muted-foreground">Insight</span>
                   </div>
-                </div>
-              </article>
-            </CarouselItem>
-          ))}
+                  <div className="mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <BriefCopy key={insight.text} text={insight.text} prominent />
+                  </div>
+                  {relatedItems.length > 0 ? (
+                    <div className="mt-4 border-t border-border/60 pt-3">
+                      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Related items
+                      </p>
+                      <div className="max-h-28 space-y-1 overflow-y-auto overscroll-contain">
+                        {relatedItems.map((related) => (
+                          <Link
+                            key={related.missionId}
+                            to="/wishlist/$id"
+                            params={{ id: related.missionId }}
+                            className="group flex items-center gap-2.5 rounded-xl p-1.5 transition-colors hover:bg-secondary"
+                          >
+                            <ProductImage
+                              src={related.image}
+                              alt=""
+                              className="size-8 shrink-0 rounded-lg [&_svg]:size-3.5"
+                            />
+                            <span
+                              className="min-w-0 flex-1 truncate text-[12px] font-medium"
+                              title={related.title}
+                            >
+                              {related.title}
+                            </span>
+                            <ArrowUpRight
+                              className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              </CarouselItem>
+            );
+          })}
 
           {ordered.map((item, index) => {
             const product = items.find((saved) => saved.id === item.missionId);
