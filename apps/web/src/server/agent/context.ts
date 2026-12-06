@@ -26,6 +26,8 @@ export interface OfferFact {
   /** Observed prices, oldest first (for charts). */
   history: number[];
   simulated: boolean;
+  /** Today's price itself is simulated (not read from the store). */
+  priceSimulated?: boolean;
 }
 
 export interface WishItem {
@@ -108,7 +110,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
       return {
         id, kind, title: o.title, retailer: o.retailer, image: o.imageUrl, brand: o.brand, condition: o.condition, url: o.url, note: o.notes,
         inStock: last?.inStock ?? null, price, shipping, total: totalOf(price, shipping),
-        stats: priceStats(list, nowMs), history: list.map((x) => x.price), simulated: o.source !== "manual_snapshot" || last?.source === "simulated",
+        stats: priceStats(list, nowMs), history: list.map((x) => x.price), simulated: o.source !== "manual_snapshot" || last?.source === "simulated", priceSimulated: last?.source === "simulated",
       };
     };
     const offerFacts = [

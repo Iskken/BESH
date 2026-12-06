@@ -6,7 +6,8 @@ import { DEFAULT_USER_ID, listUsers, userByTelegramChat } from "../user";
 import { chat } from "./chat";
 import { loadContext } from "./context";
 import { prioritize } from "./priority";
-import { checkIn, tick, tickAll } from "./proactive";
+import { checkIn, DEMO_LABEL, demoNudge, tick, tickAll } from "./proactive";
+import { NUDGE_KINDS, type NudgeKind } from "./nudges";
 import { clearConversation } from "./clear";
 import { logTelegramMessage } from "./telegram-log";
 import { findLink, readSharedLink, saveSharedProduct, textBesidesLink, type SharedProduct } from "./share";
@@ -139,6 +140,25 @@ async function handle(chatId: string, text: string, messageId: number, firstName
   const cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, "");
   // Commands (/list, /memory, …) are answered here without the agent; log them too, so the website's
   // Assistant page shows the same conversation as Telegram.
+  // Demo triggers for the presenter: not logged as chat, and the command itself is deleted from Telegram,
+  // so the audience only sees the agent's message arrive (in Telegram and on the website).
+  if (cmd === "/demo" || cmd.startsWith("/demo_")) {
+    await tg("deleteMessage", { chat_id: chatId, message_id: messageId }).catch(() => {});
+    const kind = cmd.slice("/demo_".length);
+    if (cmd === "/demo" || !(kind === "auto" || (NUDGE_KINDS as string[]).includes(kind))) {
+      const menu = [...NUDGE_KINDS.map((k) => `/demo_${k} — ${DEMO_LABEL[k]}`), "/demo_auto — what the agent would send right now on its own"].join("\n");
+      const m = await tg("sendMessage", { chat_id: chatId, text: `Demo triggers (tap one; this menu and your tap are not saved in the chat):\n${menu}` });
+      if (m?.message_id) setTimeout(() => void tg("deleteMessage", { chat_id: chatId, message_id: m.message_id }).catch(() => {}), 60_000);
+      return;
+    }
+    const r = await demoNudge(user.id, kind as NudgeKind | "auto");
+    // On success the agent's message is the only thing that appears; otherwise tell the presenter (and clean up).
+    if (!r.sent) {
+      const m = await tg("sendMessage", { chat_id: chatId, text: `Demo: ${r.message}` });
+      if (m?.message_id) setTimeout(() => void tg("deleteMessage", { chat_id: chatId, message_id: m.message_id }).catch(() => {}), 20_000);
+    }
+    return;
+  }
   const isCommand = cmd.startsWith("/");
   if (isCommand) await logChat(user.id, "user", text, messageId);
   const send1 = async (t: string) => {
@@ -227,7 +247,7 @@ export async function runTick(): Promise<Record<string, unknown>> {
   for (const u of await listUsers()) await learnFromActions(u.id);
   const all = await tickAll();
   for (const [id, r] of Object.entries(all))
-    if (r.priceLows || r.reminders || r.goalNudges || r.sorted || r.checkin) logEvent("agent.tick", { userId: id, sorted: r.sorted, priceLows: r.priceLows, goalNudges: r.goalNudges, reminders: r.reminders, checkin: r.checkin });
+    if (r.priceLows || r.reminders || r.goalNudges || r.sorted || r.checkin) logEvent("agent.tick", { userId: id, sorted: r.sorted, priceLows: r.priceLows, goalNudges: r.goalNudges, reminders: r.reminders, nudge: r.nudge });
   return all;
 }
 

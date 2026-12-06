@@ -68,3 +68,32 @@ export function TelegramToggle({ configured, enabled }: { configured: boolean; e
     </label>
   );
 }
+
+const DEMO_TRIGGERS: [string, string][] = [
+  ["deadline", "Buy-before date"],
+  ["cheaper", "Cheaper elsewhere"],
+  ["stock", "Sold out / in stock"],
+  ["alternatives", "Alternatives found"],
+  ["stale", "Still want it?"],
+  ["auto", "What it would send now"],
+];
+
+/** Demo: fire a proactive message for this user now (arrives in Telegram and on the website). */
+export function DemoNudges({ userId }: { userId: string }) {
+  const { pending, msg, run } = useRun();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {DEMO_TRIGGERS.map(([kind, label]) => (
+        <button
+          key={kind}
+          className="btn btn-sm"
+          disabled={pending}
+          onClick={() => run(async () => (await api<{ sent: boolean; message: string }>("/api/admin/demo-nudge", { userId, kind })).message)}
+        >
+          {label}
+        </button>
+      ))}
+      {msg && <span className="text-[13px] muted">{msg}</span>}
+    </div>
+  );
+}
