@@ -4,7 +4,7 @@ import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
 import { createNotification } from "../notify";
 import { loadContext, savedOffer, type AgentContext } from "./context";
-import { budapest, findNudges, type Nudge } from "./nudges";
+import { budapest, findNudges, shortName, type Nudge } from "./nudges";
 import { money } from "./render";
 
 /**
@@ -28,24 +28,24 @@ export interface BudgetFacts {
   spentThisMonth: number;
 }
 
-const short = (s: string, n = 60) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "")}…`);
+const short = (s: string) => shortName(s);
 
 /** The budget warning, or null when the item is under the threshold. Pure. */
 export function budgetMessage(f: BudgetFacts): { title: string; body: string } | null {
   if (f.budget <= 0) return null;
   if (f.price * 100 < BUDGET_SHARE_PERCENT * f.budget) return null;
   const pct = Math.round((f.price / f.budget) * 100);
-  const lines: string[] = [`It costs ${money(f.price)}, ${pct}% of your ${money(f.budget)} monthly budget.`];
+  const lines: string[] = [`${money(f.price)} is ${pct}% of your monthly budget (${money(f.budget)}).`];
   if (f.spentThisMonth > 0) {
     const left = f.budget - f.spentThisMonth;
-    lines.push(left > 0 ? `You've spent ${money(f.spentThisMonth)} this month, so ${money(left)} is left.` : `You've already spent ${money(f.spentThisMonth)} this month, over the budget.`);
+    lines.push(left > 0 ? `${money(left)} left this month.` : `You're already over budget this month.`);
   }
   if (f.otherCount > 0) {
     const all = f.otherTotal + f.price;
-    lines.push(`With the ${f.otherCount} other item${f.otherCount === 1 ? "" : "s"} on your list, that's ${money(all)} in total${f.unknownCount ? ` (plus ${f.unknownCount} without a known price)` : ""}.`);
+    lines.push(`Your whole list: ${money(all)}${f.unknownCount ? ` + ${f.unknownCount} without a price` : ""}.`);
   }
-  lines.push(pct >= 100 ? "That's more than a whole month's budget. Is it a need, or could it wait?" : "Is it a need or a want? If it can wait, I'll watch the price and look for cheaper options.");
-  return { title: `Heads up: ${short(f.itemTitle)} is a big one`, body: lines.join(" ") };
+  lines.push(pct >= 100 ? "More than a whole month. Need it, or can it wait?" : "Need it or just want it? If it can wait, I'll watch for a better price.");
+  return { title: `🛑 Big one: ${short(f.itemTitle)}`, body: lines.join(" ") };
 }
 
 async function send(userId: string, missionId: string, type: string, offerId: string | null, price: number | null, title: string, body: string, kind: string): Promise<boolean> {
@@ -98,6 +98,8 @@ export async function onItemSaved(userId: string, missionId: string): Promise<bo
  * Same product cheaper (any saving) beats alternatives. Uses the nudge's own type, so the timer won't repeat it.
  */
 export async function onResearchDone(missionId: string): Promise<boolean> {
+  // Off switch (the pipeline's own notification-policy tests count notifications exactly).
+  if (process.env.LURK_INSTANT_FOLLOWUP === "off") return false;
   try {
     const db = await getDb();
     const [m] = await db.select().from(schema.missions).where(eq(schema.missions.id, missionId)).limit(1);

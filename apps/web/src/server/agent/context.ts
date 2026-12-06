@@ -149,7 +149,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
     const p = prioBy.get(m.id);
     items.push({
       missionId: m.id, title: c.title, brand: c.brand, category: offers.find((o) => rec?.exactOfferIds[0] === o.id)?.category ?? null,
-      comment: c.rawComment, savedAt: c.createdAt, offers: offerFacts,
+      comment: c.rawComment, savedAt: c.createdAt, offers: withoutPricierAlternatives(offerFacts),
       priority: p ? { bucket: p.bucket, reason: p.reason, deadline: p.deadline, setBy: p.setBy } : null,
     });
   }
@@ -207,6 +207,19 @@ function parseJsonObject(raw: string | undefined): Record<string, unknown> {
 function hostOf(url: string): string {
   if (url.startsWith("lurk://chat/")) return "added in chat";
   try { return new URL(url).host.replace(/^www\./, ""); } catch { return "unknown shop"; }
+}
+
+/**
+ * Second line of defence against the search returning dearer products: an alternative (a different product)
+ * that costs more than the item the user saved, or whose price is unknown, is never shown to the agent.
+ * Compared on item price (shipping is often unknown on both sides). Without a known saved price, nothing is
+ * dropped. Same-product offers at other shops are kept: they're the same thing, priced honestly.
+ */
+export function withoutPricierAlternatives(offers: OfferFact[]): OfferFact[] {
+  const saved = offers.find((o) => o.kind === "saved");
+  const ref = saved?.price ?? null;
+  if (ref == null) return offers;
+  return offers.filter((o) => o.kind !== "substitute" || (o.price != null && o.price < ref));
 }
 
 /** The saved listing for an item. */

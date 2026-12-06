@@ -33,7 +33,7 @@ describe("findNudges", () => {
     const past = item({ missionId: "c", priority: prio("2026-12-01"), offers: [saved] });
     const n = findNudges(ctx([soon, far, past]), NOW).filter((x) => x.kind === "deadline");
     expect(n.map((x) => x.missionId)).toEqual(["a"]);
-    expect(n[0].body).toContain("in 2 days");
+    expect(n[0].title).toContain("in 2 days");
     expect(n[0].body).toMatch(/10[\s .,]?000/);
     // Demo relaxes the window but never fires for a past date.
     expect(findNudges(ctx([far, past]), NOW, { demo: true }).filter((x) => x.kind === "deadline").map((x) => x.missionId)).toEqual(["b"]);
@@ -54,7 +54,7 @@ describe("findNudges", () => {
     // Unknown shipping is never 0: compare item prices only, and say so.
     const byPrice = k([item({ missionId: "a", offers: [unknownSaved, lot] })]);
     expect(byPrice).toHaveLength(1);
-    expect(byPrice[0].body).toContain("shipping isn't known");
+    expect(byPrice[0].body).toContain("shipping not included");
     // A different product (substitute) is never "the same product cheaper".
     expect(k([item({ missionId: "a", offers: [saved, sub] })])).toHaveLength(0);
   });
@@ -84,6 +84,27 @@ describe("findNudges", () => {
     const lot = offer({ id: "o", kind: "same_product", total: 8000, price: 8000, shipping: 0 });
     const n = findNudges(ctx([item({ missionId: "old", savedAt: ago(30) }), item({ missionId: "c", offers: [saved, lot] }), item({ missionId: "d", priority: prio("2026-12-07"), offers: [saved] })]), NOW);
     expect(n.map((x) => x.kind)).toEqual(["deadline", "cheaper", "stale"]);
+  });
+});
+
+describe("readable messages and no dearer alternatives", () => {
+  it("shortens shouting store titles", async () => {
+    const { shortName } = await import("./nudges");
+    expect(shortName("HP HYPERX CLOUD II CORE WIRELESS GAMING HEADSET/FEJHALLGATÓ")).toBe("HP Hyperx Cloud II");
+    expect(shortName("ASUS ROG PELTA")).toBe("ASUS ROG Pelta");
+    expect(shortName("Razer Kraken V3 X gaming headset - fekete (RZ04-03750100-R3M1)")).toBe("Razer Kraken V3 X");
+  });
+  it("only suggests alternatives that cost less than the saved item", async () => {
+    const saved = offer({ id: "s", kind: "saved", price: 37390 });
+    const dear = offer({ id: "d", kind: "substitute", title: "HP HYPERX CLOUD II CORE", price: 55605 });
+    const cheap = offer({ id: "c", kind: "substitute", title: "Razer Kraken V3 X", retailer: "patronestoner.hu", price: 14879 });
+    const only = (offers: OfferFact[]) => findNudges(ctx([item({ missionId: "a", offers })]), NOW).filter((x) => x.kind === "alternatives");
+    expect(only([saved, dear])).toHaveLength(0);
+    const n = only([saved, dear, cheap]);
+    expect(n[0].body).toContain("Razer Kraken V3 X");
+    expect(n[0].body).not.toContain("HYPERX");
+    const { withoutPricierAlternatives } = await import("./context");
+    expect(withoutPricierAlternatives([saved, dear, cheap]).map((o) => o.id)).toEqual(["s", "c"]);
   });
 });
 
