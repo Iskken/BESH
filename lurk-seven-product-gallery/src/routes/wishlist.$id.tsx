@@ -72,11 +72,15 @@ function ProductDetails() {
 
   // Other stores' listings and alternatives, one list; tags (best price, best match…) computed in code.
   const options = useMemo(() => (item ? itemOptions(item) : []), [item]);
+  const mainStore = item
+    ? (siteOf(item.url) ?? item.offers.find((o) => o.saved)?.retailer ?? item.offers[0]?.retailer ?? null)
+    : null;
   const [couponsByStore, setCouponsByStore] = useState<Record<string, StoreCouponsResult>>({});
+  const [couponsLoading, setCouponsLoading] = useState(false);
   const lookupSignature = useMemo(() => {
     if (!item) return "";
     const raw = [
-      { url: item.url ?? null, store: siteOf(item.url), title: item.name, price: item.price },
+      { url: item.url ?? null, store: mainStore, title: item.name, price: item.price },
       ...options.map((o) => ({
         url: o.url,
         store: o.store || siteOf(o.url),
@@ -92,11 +96,12 @@ function ProductDetails() {
       return true;
     });
     return deduped.length > 0 ? JSON.stringify({ id: item.id, items: deduped }) : "";
-  }, [item, options]);
+  }, [item, mainStore, options]);
 
   useEffect(() => {
     if (!lookupSignature) {
       setCouponsByStore({});
+      setCouponsLoading(false);
       return;
     }
     const { items: payload } = JSON.parse(lookupSignature) as {
@@ -109,9 +114,14 @@ function ProductDetails() {
       }>;
     };
     let cancelled = false;
-    fetchStoreCoupons(payload).then((byStore) => {
-      if (!cancelled) setCouponsByStore(byStore);
-    });
+    setCouponsLoading(true);
+    fetchStoreCoupons(payload)
+      .then((byStore) => {
+        if (!cancelled) setCouponsByStore(byStore);
+      })
+      .finally(() => {
+        if (!cancelled) setCouponsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -193,7 +203,10 @@ function ProductDetails() {
               </>
             ) : null}
           </div>
-          <MainCouponBanner result={couponsByStore[storeKeyOf(item.url, siteOf(item.url))]} />
+          <MainCouponBanner
+            result={couponsByStore[storeKeyOf(item.url, mainStore)]}
+            loading={couponsLoading}
+          />
         </div>
 
         <div>
