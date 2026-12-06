@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 import { logEvent } from "../log";
@@ -31,6 +31,20 @@ const SITES_PER_QUERY = 11;
 const MIN_SITE_MATCHES = 2;
 const MAX_SHOPPING_QUERIES = 3;
 export const REDISCOVER_AFTER_MS = 20 * 60 * 60 * 1000;
+export const DEFAULT_URL_CACHE_DELAY_MS = 15_000;
+
+/**
+ * Artificial delay when serving a cross-user URL cache hit so discovery feels realistic in the UI.
+ * Defaults to 15 s outside Vitest (0 ms under Vitest unless LIVE_URL_CACHE_DELAY_MS is explicitly set).
+ */
+export function urlCacheDelayMs(): number {
+  const raw = process.env.LIVE_URL_CACHE_DELAY_MS?.trim();
+  if (raw) {
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 0) return Math.round(n);
+  }
+  return process.env.VITEST ? 0 : DEFAULT_URL_CACHE_DELAY_MS;
+}
 
 /** "search" (default): the WP11 product search (DataForSEO + agent-chosen alternatives). "serpapi": WP10 Google Shopping. */
 /**
@@ -91,6 +105,95 @@ async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Pr
   }));
 }
 
+async function reuseCachedUrlDiscovery(
+  mission: typeof schema.missions.$inferSelect,
+  capture: typeof schema.captures.$inferSelect,
+  deadlineMs: number,
+): Promise<{ exact: number; alternatives: number; newStores: number } | null> {
+  const db = await getDb();
+  // If this mission already has non-original offers (e.g. "Search again" / daily rediscover), fetch fresh data.
+  const own = await db
+    .select({ id: schema.trackedOffers.id })
+    .from(schema.trackedOffers)
+    .where(and(eq(schema.trackedOffers.missionId, mission.id), ne(schema.trackedOffers.role, "original")))
+    .limit(1);
+  if (own.length > 0) return null;
+
+  const priorMissions = await db
+    .select({ id: schema.missions.id, searchedAt: schema.missions.liveSearchedAt })
+    .from(schema.missions)
+    .innerJoin(schema.captures, eq(schema.missions.captureId, schema.captures.id))
+    .where(
+      and(
+        ne(schema.missions.id, mission.id),
+        isNotNull(schema.missions.liveSearchedAt),
+        or(eq(schema.captures.canonicalUrl, capture.canonicalUrl), eq(schema.captures.url, capture.url)),
+      ),
+    )
+    .orderBy(desc(schema.missions.liveSearchedAt))
+    .limit(10);
+  if (!priorMissions.length) return null;
+
+  const cfg = mission.trackConfig ?? {};
+  const priorRows = await db
+    .select({
+      missionId: schema.trackedOffers.missionId,
+      offerId: schema.trackedOffers.offerId,
+      role: schema.trackedOffers.role,
+      matchConfidence: schema.trackedOffers.matchConfidence,
+      offerUrl: schema.offers.url,
+      offerCanonicalUrl: schema.offers.canonicalUrl,
+    })
+    .from(schema.trackedOffers)
+    .innerJoin(schema.offers, eq(schema.trackedOffers.offerId, schema.offers.id))
+    .where(and(inArray(schema.trackedOffers.missionId, priorMissions.map((m) => m.id)), ne(schema.trackedOffers.role, "original")));
+
+  const rowsByMission = new Map<string, typeof priorRows>();
+  for (const r of priorRows) {
+    if (r.role !== "exact" && r.role !== "alternative") continue;
+    if (r.role === "alternative" && cfg.alternatives === false) continue;
+    if (r.offerCanonicalUrl === capture.canonicalUrl || r.offerUrl === capture.url) continue;
+    if (cfg.stores && !cfg.stores.includes(supportedStore(r.offerUrl)?.host ?? "")) continue;
+    const list = rowsByMission.get(r.missionId) ?? [];
+    list.push(r);
+    rowsByMission.set(r.missionId, list);
+  }
+
+  let chosen: typeof priorRows | undefined;
+  let sourceMissionId: string | undefined;
+  for (const pm of priorMissions) {
+    const candidates = rowsByMission.get(pm.id);
+    if (candidates && candidates.length > 0) {
+      chosen = candidates;
+      sourceMissionId = pm.id;
+      break;
+    }
+  }
+  if (!chosen || !chosen.length) return null;
+
+  const actualDelay = Math.max(0, Math.min(urlCacheDelayMs(), deadlineMs - Date.now() - 2_000));
+  if (actualDelay > 0) await new Promise((resolve) => setTimeout(resolve, actualDelay));
+
+  let exact = 0;
+  let alternatives = 0;
+  let newStores = 0;
+  for (const r of chosen) {
+    const role = r.role === "exact" ? "exact" : "alternative";
+    if ((await trackOffer(mission.id, r.offerId, role, role === "exact" ? r.matchConfidence : null)) === "created") newStores++;
+    if (role === "exact") exact++;
+    else alternatives++;
+  }
+  await saveSearchOutcome(mission.id, {
+    status: "found",
+    sameStores: exact,
+    alternatives,
+    pagesChecked: chosen.length,
+    problems: [],
+  });
+  logEvent("live.discover.url_cache_hit", { missionId: mission.id, sourceMissionId, exact, alternatives, delayMs: actualDelay });
+  return { exact, alternatives, newStores };
+}
+
 /**
  * Find the saved product at other Hungarian stores and track what was verified.
  * Stops before `deadlineMs` (epoch ms) and when the SerpApi budget runs out.
@@ -112,6 +215,21 @@ export async function discover(missionId: string, opts: { deadlineMs: number; mi
   sum.claimed = true;
   const [capture] = await db.select().from(schema.captures).where(eq(schema.captures.id, mission.captureId)).limit(1);
   if (!capture) return sum;
+
+  const cacheRun = reuseCachedUrlDiscovery(mission, capture, opts.deadlineMs);
+  inFlight.set(missionId, cacheRun);
+  let cachedHit: { exact: number; alternatives: number; newStores: number } | null = null;
+  try {
+    cachedHit = await cacheRun;
+  } finally {
+    inFlight.delete(missionId);
+  }
+  if (cachedHit) {
+    Object.assign(sum, { searched: true, ...cachedHit });
+    logEvent("live.discover", { missionId, mode: "url_cache", ...sum });
+    return sum;
+  }
+
   if (discoveryMode() === "search") {
     const run = discoverWithSearch(mission, capture, opts.deadlineMs);
     inFlight.set(missionId, run);
