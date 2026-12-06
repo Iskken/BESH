@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/lurk/AppShell";
 import { NoteDialog } from "@/components/lurk/NoteDialog";
 import { ProductCard } from "@/components/lurk/ProductCard";
+import { PurchaseDialog } from "@/components/lurk/PurchaseDialog";
+import { SavingsBar } from "@/components/lurk/SavingsBar";
+import { WishlistNudges } from "@/components/lurk/WishlistNudges";
 import { TelegramNudge } from "@/components/lurk/TelegramNudge";
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
@@ -40,7 +43,19 @@ export const Route = createFileRoute("/wishlist/")({
 });
 
 function Wishlist() {
-  const { items, updateItem, removeItem, moveItem, moveToSection, addItem, openAdd } = useStore();
+  const {
+    items,
+    updateItem,
+    removeItem,
+    moveItem,
+    moveToSection,
+    addItem,
+    openAdd,
+    demo,
+    leaveDemo,
+    restartDemo,
+  } = useStore();
+  const [buying, setBuying] = useState<WishlistItem | null>(null);
   const [overTab, setOverTab] = useState<string | null>(null);
   const filter = Route.useSearch().filter ?? "all";
   const [editing, setEditing] = useState<WishlistItem | null>(null);
@@ -57,7 +72,11 @@ function Wishlist() {
   }
 
   const visible = filterItems(items, filter);
-  const { value, savings } = totals(items);
+  // Still-wanted items only, and a total only when they share one currency (amounts are never mixed).
+  const wanted = items.filter((i) => !i.purchase);
+  const currencies = new Set(wanted.map((i) => i.currency ?? "HUF"));
+  const { value, savings } = totals(wanted);
+  const currency = currencies.size === 1 ? [...currencies][0] : null;
   const reorderable = filter === "all";
   function remove(item: WishlistItem) {
     const index = items.findIndex((i) => i.id === item.id);
@@ -75,6 +94,36 @@ function Wishlist() {
 
   return (
     <AppShell>
+      {demo ? (
+        <div
+          role="note"
+          className="mb-6 flex items-center gap-3 rounded-2xl border border-dashed border-brand/40 px-3 py-2 text-sm sm:px-4"
+        >
+          <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[12px] font-semibold text-brand-foreground">
+            Demo data
+          </span>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            <span className="sm:hidden">Not your real data</span>
+            <span className="hidden sm:inline">
+              Synthetic examples in this browser only, kept apart from your real wishlist.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={restartDemo}
+            className="shrink-0 font-medium text-muted-foreground hover:text-foreground"
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            onClick={leaveDemo}
+            className="shrink-0 font-medium text-brand hover:underline"
+          >
+            Exit demo
+          </button>
+        </div>
+      ) : null}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-4xl font-extrabold tracking-[-0.035em] sm:text-6xl">
@@ -82,20 +131,23 @@ function Wishlist() {
           </h1>
           <p className="mt-3 text-lg text-muted-foreground">Everything you love, in one place.</p>
         </div>
-        {items.length > 0 ? (
+        {wanted.length > 0 ? (
           <p className="text-sm text-muted-foreground sm:pb-1 sm:text-right">
             <span className="tabular-nums">
-              {items.length} {items.length === 1 ? "item" : "items"} · {formatPrice(value)}
+              {wanted.length} {wanted.length === 1 ? "item" : "items"}
+              {currency ? ` · ${formatPrice(value, currency)}` : ""}
             </span>
-            {savings > 0 ? (
+            {savings > 0 && currency ? (
               <span className="block font-medium tabular-nums text-success">
-                {formatPrice(savings)} in savings found
+                {formatPrice(savings, currency)} in price drops found
               </span>
             ) : null}
           </p>
         ) : null}
       </header>
-      <TelegramNudge />
+      <SavingsBar className="mt-6" />
+      <WishlistNudges />
+      {demo ? null : <TelegramNudge />}
 
       <nav
         aria-label="Filter wishlist"
@@ -203,6 +255,7 @@ function Wishlist() {
                     toast(`Moved ${item.name} to ${FILTER_LABELS[section]}.`);
                   }}
                   onRemove={() => remove(item)}
+                  onPurchase={() => setBuying(item)}
                 />
               </li>
             );
@@ -238,6 +291,7 @@ function Wishlist() {
         </p>
       ) : null}
 
+      <PurchaseDialog item={buying} onClose={() => setBuying(null)} />
       <NoteDialog
         item={editing}
         onClose={() => setEditing(null)}

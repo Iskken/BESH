@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { Profile, WishlistItem } from "./demo-data";
+import type { Goal, NudgeKind, Profile, Purchase, SavingsState, WishlistItem } from "./demo-data";
 
 // The context lives in its own module so hot reload of store.tsx doesn't create a second context
 // (which made components throw "useStore must be used inside StoreProvider" during development).
@@ -33,6 +33,22 @@ export interface Store {
   addOpen: boolean;
   openAdd: () => void;
   closeAdd: () => void;
+  /** Confirmed purchases (every one, also of items removed from the list): the savings bar's data. */
+  purchases: Purchase[];
+  /** Goals and nudge dismissals/snoozes. */
+  savings: SavingsState;
+  /** "Demo data" mode: synthetic records in this browser, kept apart from the real account. */
+  demo: boolean;
+  /** Confirm or edit a purchase; resolves to the short confirmation to show. */
+  markPurchased: (id: string, paid: number) => Promise<string>;
+  saveGoal: (goal: Goal) => void;
+  removeGoal: (goalId: string) => void;
+  skipGoalPrompt: () => void;
+  dismissNudge: (id: string, kind: NudgeKind) => void;
+  /** Hide the item's nudge until `until`; `remindAt` also asks the agent for a Telegram reminder. */
+  snoozeNudge: (id: string, until: string, remindAt: string | null) => void;
+  leaveDemo: () => void;
+  restartDemo: () => void;
 }
 
 export const StoreContext = createContext<Store | null>(null);

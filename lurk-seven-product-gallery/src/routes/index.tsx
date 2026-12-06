@@ -181,7 +181,7 @@ function Preview() {
               {stage === 0 ? (
                 <>
                   <p className="text-3xl font-bold tabular-nums tracking-tight">
-                    {formatPrice(item.savedPrice)}
+                    {formatPrice(item.savedPrice, item.currency)}
                   </p>
                   <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Check className="size-4 text-success" aria-hidden="true" />
@@ -204,13 +204,13 @@ function Preview() {
                   <p className="text-sm font-semibold text-brand">{item.recommendation.title}</p>
                   <p className="mt-1 flex items-baseline gap-2 tabular-nums">
                     <span className="text-3xl font-bold tracking-tight">
-                      {formatPrice(item.price)}
+                      {formatPrice(item.price, item.currency)}
                     </span>
                     <span className="text-muted-foreground line-through">
-                      {formatPrice(item.savedPrice)}
+                      {formatPrice(item.savedPrice, item.currency)}
                     </span>
                     <span className="text-sm font-semibold text-success">
-                      {formatPrice(savingsOf(item))} less
+                      {formatPrice(savingsOf(item), item.currency)} less
                     </span>
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">

@@ -7,6 +7,7 @@ import {
   ExternalLink,
   MoreHorizontal,
   PencilLine,
+  ShoppingBag,
   Star,
   Tag,
   Trash2,
@@ -35,6 +36,8 @@ interface Props {
   onEditNote: () => void;
   onRemove: () => void;
   onMoveTo: (section: "priority" | "deals" | "later" | "upcoming") => void;
+  /** Confirm the purchase (or edit what was paid). */
+  onPurchase: () => void;
 }
 
 const SECTION_ITEMS = [
@@ -52,6 +55,7 @@ export function ProductCard({
   onEditNote,
   onRemove,
   onMoveTo,
+  onPurchase,
 }: Props) {
   return (
     <article className="group relative h-full min-w-0 rounded-[1.75rem] bg-surface p-2.5 shadow-soft transition-transform duration-300 ease-fluid hover:-translate-y-0.5">
@@ -115,6 +119,10 @@ export function ProductCard({
               Open on {siteOf(item.url)}
             </DropdownMenuItem>
           ) : null}
+          <DropdownMenuItem className="rounded-xl" onSelect={onPurchase}>
+            <ShoppingBag />
+            {item.purchase ? "Edit what I paid" : "Mark as purchased"}
+          </DropdownMenuItem>
           <DropdownMenuItem className="rounded-xl" onSelect={onEditNote}>
             <PencilLine />
             Edit note

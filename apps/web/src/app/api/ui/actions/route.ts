@@ -22,6 +22,21 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("deadline"), id: z.string(), deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }),
   z.object({ action: z.literal("meta"), id: z.string(), targetPrice: z.number().int().nonnegative().nullish(), occasion: z.string().max(100).nullish() }),
   z.object({ action: z.literal("order"), ids: z.array(z.string()).max(500) }),
+  /** Confirm (or edit) a purchase: what the user paid for the item, without delivery, in the item's currency. */
+  z.object({ action: z.literal("purchase"), id: z.string(), paid: z.number().int().nonnegative().max(1_000_000_000) }),
+  z.object({
+    action: z.literal("goal"),
+    goal: z.object({
+      id: z.string().max(40).optional(),
+      name: z.string().trim().min(1).max(60),
+      cost: z.number().int().positive().max(1_000_000_000).nullable(),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+    }),
+  }),
+  z.object({ action: z.literal("goal_remove"), goalId: z.string().max(40) }),
+  z.object({ action: z.literal("goal_prompt_skip") }),
+  z.object({ action: z.literal("nudge_dismiss"), id: z.string(), kind: z.enum(["target", "cheaper", "goal", "recent"]) }),
+  z.object({ action: z.literal("nudge_snooze"), id: z.string(), until: z.string().datetime(), remindAt: z.string().datetime().nullish() }),
   /** Search the stores again (fresh), or rebuild the item's page from what was already found. */
   z.object({ action: z.literal("research"), id: z.string(), fresh: z.boolean() }),
   z.object({

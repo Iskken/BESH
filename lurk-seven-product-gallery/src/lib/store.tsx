@@ -10,7 +10,18 @@ import {
 
 import { StoreContext, type Store } from "./store-context";
 
-import { emptyProfile, type Profile, type WishlistItem } from "./demo-data";
+import {
+  emptyProfile,
+  emptySavings,
+  type Goal,
+  type NudgeKind,
+  type Profile,
+  type Purchase,
+  type SavingsState,
+  type WishlistItem,
+} from "./demo-data";
+import { demoCall, isDemo, resetDemo as reseedDemo, setDemo } from "./demo-api";
+import { purchaseMessage } from "./savings";
 
 // Single seam for data: everything is loaded from, and every action is sent to, the Lurk app
 // (apps/web) and its Neon database. The same agent that runs the Telegram bot sorts the list.
@@ -46,6 +57,8 @@ function userHeader(): Record<string, string> {
 export class NotSignedIn extends Error {}
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
+  // Demo data mode answers from this browser, never from (or to) a real account.
+  if (isDemo()) return demoCall(path, body) as T;
   const init: RequestInit =
     body === undefined
       ? { cache: "no-store", headers: userHeader() }
@@ -62,7 +75,13 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return json as T;
 }
 
-type State = { items: WishlistItem[]; profile: Profile; userId?: string };
+type State = {
+  items: WishlistItem[];
+  profile: Profile;
+  userId?: string;
+  purchases?: Purchase[];
+  savings?: SavingsState;
+};
 
 /**
  * "Sign out of this browser" is remembered here, so the extension doesn't sign the site straight back in.
@@ -96,6 +115,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [savings, setSavings] = useState<SavingsState>(emptySavings);
+  const [demo, setDemoOn] = useState(false);
   const [extension, setExtension] = useState<ExtensionStatus>("checking");
   /** This site's account (from the API) and the extension's account (from its content script). */
   const siteUser = useRef<string | null | undefined>(undefined);
@@ -112,11 +134,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const apply = useCallback((s: State) => {
     setItems(s.items);
     setProfile({ ...emptyProfile, ...s.profile });
+    setPurchases(s.purchases ?? []);
+    setSavings({ ...emptySavings, ...s.savings });
   }, []);
 
   const refresh = useCallback(async () => {
     try {
-      if (!getSession()) {
+      setDemoOn(isDemo());
+      if (!getSession() && !isDemo()) {
         siteUser.current = null;
         setNeedsSignIn(true);
         setItems([]);
@@ -145,6 +170,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [apply]);
 
   useEffect(() => {
+    // ?demo=1 turns Demo data mode on in this browser, ?demo=0 turns it off.
+    if (typeof window !== "undefined") {
+      const flag = new URLSearchParams(window.location.search).get("demo");
+      if (flag === "1" || flag === "0") setDemo(flag === "1");
+    }
     void refresh();
     const t = setInterval(() => {
       if (typeof document === "undefined" || document.visibilityState === "visible") void refresh();
@@ -161,7 +191,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const post = (type: string) => window.postMessage({ type }, origin);
     const reconcile = () => {
       const ext = extensionUser.current;
-      if (!ext || siteUser.current === undefined || switching.current || signedOut()) return;
+      if (!ext || siteUser.current === undefined || switching.current || signedOut() || isDemo())
+        return;
       if (ext !== siteUser.current) {
         switching.current = true;
         post("lurk:request-handoff");
@@ -401,6 +432,95 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [send],
   );
 
+  /** Confirm (or edit) a purchase with what the user paid; the bar updates at once. Returns the confirmation. */
+  const markPurchased = useCallback(
+    async (id: string, paid: number): Promise<string> => {
+      const item = itemsRef.current.find((i) => i.id === id);
+      if (!item) throw new Error("Item not found");
+      const at = new Date().toISOString();
+      const record: Purchase = {
+        id,
+        name: item.name,
+        priceWhenSaved: item.priceWhenSaved ?? null,
+        currency: item.currency ?? null,
+        paid,
+        at,
+      };
+      setItems((prev) =>
+        prev.map((i) => (i.id === id ? { ...i, status: "bought", purchase: { paid, at } } : i)),
+      );
+      setPurchases((prev) => [...prev.filter((p) => p.id !== id), record]);
+      const s = await call<State>("/api/ui/actions", { action: "purchase", id, paid });
+      apply(s);
+      return purchaseMessage(item.name, record.priceWhenSaved, paid, item.currency ?? "HUF");
+    },
+    [apply],
+  );
+
+  /** Goals and nudge state: changed here at once, then stored (server or demo). */
+  const changeSavings = useCallback(
+    (next: (s: SavingsState) => SavingsState, body: unknown) => {
+      setSavings((s) => next(s));
+      void send(body);
+    },
+    [send],
+  );
+  const saveGoal = useCallback(
+    (g: Goal) =>
+      changeSavings(
+        (s) => ({
+          ...s,
+          goals: s.goals.some((x) => x.id === g.id)
+            ? s.goals.map((x) => (x.id === g.id ? g : x))
+            : [...s.goals, g],
+        }),
+        { action: "goal", goal: g },
+      ),
+    [changeSavings],
+  );
+  const removeGoal = useCallback(
+    (goalId: string) =>
+      changeSavings((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== goalId) }), {
+        action: "goal_remove",
+        goalId,
+      }),
+    [changeSavings],
+  );
+  const skipGoalPrompt = useCallback(
+    () => changeSavings((s) => ({ ...s, goalPromptSkipped: true }), { action: "goal_prompt_skip" }),
+    [changeSavings],
+  );
+  const dismissNudge = useCallback(
+    (id: string, kind: NudgeKind) =>
+      changeSavings(
+        (s) => ({
+          ...s,
+          dismissed: { ...s.dismissed, [id]: [...new Set([...(s.dismissed[id] ?? []), kind])] },
+        }),
+        { action: "nudge_dismiss", id, kind },
+      ),
+    [changeSavings],
+  );
+  const snoozeNudge = useCallback(
+    (id: string, until: string, remindAt: string | null) =>
+      changeSavings((s) => ({ ...s, snoozed: { ...s.snoozed, [id]: until } }), {
+        action: "nudge_snooze",
+        id,
+        until,
+        remindAt,
+      }),
+    [changeSavings],
+  );
+  const leaveDemo = useCallback(() => {
+    setDemo(false);
+    setDemoOn(false);
+    void refresh();
+  }, [refresh]);
+  const restartDemo = useCallback(() => {
+    reseedDemo();
+    void refresh();
+  }, [refresh]);
+
   const openAdd = useCallback(() => {
     setAddOpen(true);
   }, []);
@@ -427,8 +547,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addOpen,
       openAdd,
       closeAdd,
+      purchases,
+      savings,
+      demo,
+      markPurchased,
+      saveGoal,
+      removeGoal,
+      skipGoalPrompt,
+      dismissNudge,
+      snoozeNudge,
+      leaveDemo,
+      restartDemo,
     }),
     [
+      purchases,
+      savings,
+      demo,
+      markPurchased,
+      saveGoal,
+      removeGoal,
+      skipGoalPrompt,
+      dismissNudge,
+      snoozeNudge,
+      leaveDemo,
+      restartDemo,
       items,
       profile,
       loaded,

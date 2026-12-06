@@ -1,9 +1,10 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { format, huf } from "@lurk/shared";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
 import { loadContext, cheapestSame, savedOffer, type Bucket, type WishItem } from "../agent/context";
 import { loadSearchOutcomes, type SearchOutcome } from "../search/discover";
+import { remember } from "../agent/memory";
 
 export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", deals: "Good deals", later: "For later", upcoming: "Upcoming", unsorted: "Unsorted" };
 
@@ -13,7 +14,34 @@ export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", dea
  * UI-only fields (order, target price, occasion, budget, toggles) live in the settings table.
  */
 
-export type StatusKind = "deal" | "watching" | "deadline" | "later" | "alternative" | "saved";
+export type StatusKind = "deal" | "watching" | "deadline" | "later" | "alternative" | "saved" | "bought";
+
+/** A confirmed purchase: the price recorded when the item was saved (item only) against what the user paid. */
+export interface UiPurchase {
+  id: string;
+  name: string;
+  /** captures.price: the item's price on the page when it was saved, without delivery; null if none was shown. */
+  priceWhenSaved: number | null;
+  currency: string | null;
+  paid: number;
+  at: string;
+}
+
+export type NudgeKind = "target" | "cheaper" | "goal" | "recent";
+export interface UiGoal {
+  id: string;
+  name: string;
+  cost: number | null;
+  currency: string;
+}
+/** Goals and what the user did with wishlist nudges (settings `ui_savings:<userId>`). */
+export interface UiSavings {
+  goals: UiGoal[];
+  goalPromptSkipped: boolean;
+  dismissed: Record<string, NudgeKind[]>;
+  snoozed: Record<string, string>;
+}
+const EMPTY_SAVINGS: UiSavings = { goals: [], goalPromptSkipped: false, dismissed: {}, snoozed: {} };
 
 export interface UiItem {
   id: string;
@@ -33,13 +61,34 @@ export interface UiItem {
   timing: string;
   recommendation: { title: string; reasoning: string };
   /** The same product at each store (the saved listing included, `saved: true`). */
-  offers: { retailer: string; price: number; delivery: string; availability: string; name: string; url: string | null; image: string | null; inStock: boolean | null; saved: boolean }[];
+  offers: {
+    retailer: string;
+    price: number;
+    delivery: string;
+    availability: string;
+    name: string;
+    url: string | null;
+    image: string | null;
+    inStock: boolean | null;
+    saved: boolean;
+    /** The item's own price at this store, without delivery, and the delivery cost (null = not shown). */
+    itemPrice: number | null;
+    shipping: number | null;
+    /** Matched as the same model and variant (an exact match from the pipeline, new condition). */
+    verified: boolean;
+  }[];
   /** Other products, in the agent's ranking order (best match first). */
   alternatives: { name: string; brand: string; image: string | null; price: number; why: string; url: string | null; retailer: string; inStock: boolean | null }[];
   history: number[];
   simulated: boolean;
   /** Whether Lurk is searching the stores for this item right now (from the pipeline's research status). */
   search: UiSearch;
+  currency: string;
+  savedAt: string;
+  /** The price recorded when the item was saved (item only, without delivery), or null. */
+  priceWhenSaved: number | null;
+  /** Set once the user confirmed buying it. */
+  purchase: { paid: number; at: string } | null;
 }
 
 export interface UiSearch {
@@ -83,7 +132,8 @@ export interface UiProfile {
   telegramBotUsername: string;
 }
 
-type Meta = { targetPrice?: number; occasion?: string };
+type Meta = { targetPrice?: number; occasion?: string; hidden?: boolean };
+type Capture = typeof schema.captures.$inferSelect;
 type ProfileExtra = Pick<UiProfile, "email" | "country" | "currency" | "monthlyBudget" | "preferences" | "retailers" | "notifications" | "telegramUsername">;
 
 export const TG_USERNAME_MAP_KEY = "ui_tg_username_map";
@@ -113,7 +163,10 @@ async function putSetting(key: string, value: unknown) {
   await db.insert(schema.settings).values({ key, value: v }).onConflictDoUpdate({ target: schema.settings.key, set: { value: v } });
 }
 
-function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string | null, search: UiSearch): UiItem {
+/** The capture's price, if it is one the savings can compare against (a positive amount with a currency). */
+const priceWhenSaved = (c: Capture | undefined) => (c?.price != null && c.price > 0 && c.currency ? c.price : null);
+
+function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string | null, search: UiSearch, c?: Capture): UiItem {
   const saved = savedOffer(i);
   const best = cheapestSame(i);
   const savedPrice = saved?.total ?? saved?.price ?? 0;
@@ -182,6 +235,9 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
       image: o.image ?? null,
       inStock: o.inStock,
       saved: o.kind === "saved",
+      itemPrice: o.price,
+      shipping: o.shipping,
+      verified: o.kind === "saved" || (o.kind === "same_product" && o.condition === "new"),
     })),
     alternatives: subs.map((o) => ({
       name: o.title,
@@ -199,10 +255,31 @@ function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string |
     history: historySource?.history.slice(-12) ?? [],
     simulated: i.offers.some((o) => o.simulated),
     search,
+    currency: c?.currency ?? "HUF",
+    savedAt: c?.createdAt ?? "",
+    priceWhenSaved: priceWhenSaved(c),
+    purchase: null,
   };
 }
 
-export async function uiState(userId: string): Promise<{ items: UiItem[]; profile: UiProfile; userId: string }> {
+/** A bought item still on the wishlist: what was saved and what the user paid (no tracking any more). */
+function boughtUiItem(m: typeof schema.missions.$inferSelect, c: Capture): UiItem {
+  const price = c.price ?? 0;
+  const paid = m.paidAmount ?? 0;
+  return {
+    id: m.id, name: c.title, brand: c.brand ?? "", image: c.imageUrl, url: isChat(c.url) ? null : c.url,
+    price, savedPrice: price, note: c.rawComment ?? "", status: "bought", priority: false, bucket: "unsorted",
+    timing: "Bought", recommendation: { title: "Bought.", reasoning: "You confirmed buying it." },
+    offers: [], alternatives: [], history: [], simulated: false,
+    search: { state: "idle", startedAt: null, understood: false, outcome: null },
+    currency: c.currency ?? "HUF", savedAt: c.createdAt, priceWhenSaved: priceWhenSaved(c),
+    purchase: { paid, at: m.updatedAt },
+  };
+}
+
+export async function uiState(
+  userId: string,
+): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings }> {
   const ctx = await loadContext(userId);
   const db = await getDb();
   const ids = ctx.items.map((i) => i.missionId);
@@ -215,8 +292,18 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
 
   let items = ctx.items.map((i) => {
     const c = capOf(i.missionId);
-    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null, searchStatus(missions.find((m) => m.id === i.missionId), outcomes.get(i.missionId) ?? null));
+    return toUiItem(i, metas[i.missionId] ?? {}, c?.imageUrl ?? null, c?.brand ?? null, searchStatus(missions.find((m) => m.id === i.missionId), outcomes.get(i.missionId) ?? null), c);
   });
+  // Bought items: every one counts in the savings; they stay on the list until the user removes them.
+  const bought = await db.select().from(schema.missions).where(and(eq(schema.missions.userId, userId), eq(schema.missions.state, "done"), eq(schema.missions.resolution, "bought")));
+  const boughtCaps = bought.length ? await db.select().from(schema.captures).where(inArray(schema.captures.id, bought.map((m) => m.captureId))) : [];
+  const purchases: UiPurchase[] = [];
+  for (const m of bought) {
+    const c = boughtCaps.find((x) => x.id === m.captureId);
+    if (!c || m.paidAmount == null) continue;
+    purchases.push({ id: m.id, name: c.title, priceWhenSaved: priceWhenSaved(c), currency: c.currency, paid: m.paidAmount, at: m.updatedAt });
+    if (!metas[m.id]?.hidden) items.push(boughtUiItem(m, c));
+  }
   // The user's own order wins; new items go on top.
   const pos = new Map(order.map((id, n) => [id, n]));
   items = items.sort((a, b) => (pos.get(a.id) ?? -1) - (pos.get(b.id) ?? -1));
@@ -240,7 +327,8 @@ export async function uiState(userId: string): Promise<{ items: UiItem[]; profil
     telegramUsername: user?.telegramUsername ? `@${user.telegramUsername}` : null,
     telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME?.trim() || "lurkagentbot").replace(/^@/, ""),
   };
-  return { items, profile, userId };
+  const savings = { ...EMPTY_SAVINGS, ...(await getSetting<Partial<UiSavings>>(`ui_savings:${userId}`, {})) };
+  return { items, profile, userId, purchases, savings };
 }
 
 /** The user adds something from the UI (no extension): stored like a capture with an unknown price unless they typed one. */
@@ -288,6 +376,12 @@ export type UiAction =
   | { action: "deadline"; id: string; deadline: string | null }
   | { action: "meta"; id: string; targetPrice?: number | null; occasion?: string | null }
   | { action: "order"; ids: string[] }
+  | { action: "purchase"; id: string; paid: number }
+  | { action: "goal"; goal: { id?: string | undefined; name: string; cost: number | null; currency: string } }
+  | { action: "goal_remove"; goalId: string }
+  | { action: "goal_prompt_skip" }
+  | { action: "nudge_dismiss"; id: string; kind: NudgeKind }
+  | { action: "nudge_snooze"; id: string; until: string; remindAt?: string | null | undefined }
   | { action: "profile"; patch: Partial<ProfileExtra> & { name?: string; telegramChatId?: string | null; telegramUsername?: string | null } };
 
 export async function applyUiAction(userId: string, a: UiAction): Promise<void> {
@@ -302,12 +396,53 @@ export async function applyUiAction(userId: string, a: UiAction): Promise<void> 
     const nextExtra: Partial<ProfileExtra> = { ...cur, ...rest };
     return putSetting(`ui_profile:${userId}`, nextExtra);
   }
+  if (a.action === "goal" || a.action === "goal_remove" || a.action === "goal_prompt_skip") {
+    const cur = { ...EMPTY_SAVINGS, ...(await getSetting<Partial<UiSavings>>(`ui_savings:${userId}`, {})) };
+    if (a.action === "goal_prompt_skip") cur.goalPromptSkipped = true;
+    else if (a.action === "goal_remove") cur.goals = cur.goals.filter((g) => g.id !== a.goalId);
+    else {
+      const goal: UiGoal = { id: a.goal.id || newId("goal"), name: a.goal.name.trim().slice(0, 60), cost: a.goal.cost, currency: a.goal.currency };
+      cur.goals = cur.goals.some((g) => g.id === goal.id) ? cur.goals.map((g) => (g.id === goal.id ? goal : g)) : [...cur.goals, goal].slice(-20);
+    }
+    return putSetting(`ui_savings:${userId}`, cur);
+  }
   const m = await assertOwn(userId, a.id);
   switch (a.action) {
     case "remove":
+      // A bought item only leaves the list: its purchase still counts in the savings.
+      if (m.resolution === "bought") {
+        const metas = await getSetting<Record<string, Meta>>(`ui_meta:${userId}`, {});
+        metas[m.id] = { ...metas[m.id], hidden: true };
+        return putSetting(`ui_meta:${userId}`, metas);
+      }
       await db.update(schema.missions).set({ state: "done", resolution: "not_needed", updatedAt: nowIso() }).where(eq(schema.missions.id, m.id));
       return;
+    case "purchase":
+      // One purchase per item: confirming again replaces what was paid.
+      await db.update(schema.missions).set({ state: "done", resolution: "bought", paidAmount: a.paid, updatedAt: nowIso() }).where(eq(schema.missions.id, m.id));
+      return;
+    case "nudge_dismiss":
+    case "nudge_snooze": {
+      const cur = { ...EMPTY_SAVINGS, ...(await getSetting<Partial<UiSavings>>(`ui_savings:${userId}`, {})) };
+      if (a.action === "nudge_dismiss") cur.dismissed = { ...cur.dismissed, [m.id]: [...new Set([...(cur.dismissed[m.id] ?? []), a.kind])] };
+      else {
+        cur.snoozed = { ...cur.snoozed, [m.id]: a.until };
+        // "Remind me tomorrow": the agent's reminders reach the user on Telegram (sent by the agent tick).
+        if (a.remindAt) {
+          const [u] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+          const [c] = await db.select().from(schema.captures).where(eq(schema.captures.id, m.captureId)).limit(1);
+          if (u?.telegramChatId && c) await remember(userId, { kind: "reminder", content: `Revisit ${c.title} on your wishlist`, remindAt: a.remindAt, missionId: m.id, source: "action" });
+        }
+      }
+      return putSetting(`ui_savings:${userId}`, cur);
+    }
     case "restore":
+      // Undoing a bought item's removal only puts it back on the list; the purchase stays.
+      if (m.resolution === "bought") {
+        const metas = await getSetting<Record<string, Meta>>(`ui_meta:${userId}`, {});
+        metas[m.id] = { ...metas[m.id], hidden: false };
+        return putSetting(`ui_meta:${userId}`, metas);
+      }
       await db.update(schema.missions).set({ state: "active", resolution: null, updatedAt: nowIso() }).where(eq(schema.missions.id, m.id));
       return;
     case "priority":

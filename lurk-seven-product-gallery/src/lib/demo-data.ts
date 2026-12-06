@@ -1,6 +1,7 @@
 // Types for the data the screens read. The data itself comes live from the Lurk app
 // (apps/web, /api/ui/*): see src/lib/store.tsx. There is no built-in demo data any more.
-export type StatusKind = "deal" | "watching" | "deadline" | "later" | "alternative" | "saved";
+export type StatusKind =
+  "deal" | "watching" | "deadline" | "later" | "alternative" | "saved" | "bought";
 
 export interface Offer {
   retailer: string;
@@ -14,6 +15,12 @@ export interface Offer {
   inStock?: boolean | null;
   /** The listing the user saved (shown as the item itself, not as an option). */
   saved?: boolean;
+  /** The item's own price at this store, without delivery (null when unknown). */
+  itemPrice?: number | null;
+  /** Delivery cost (0 = free), or null when the store doesn't show it. */
+  shipping?: number | null;
+  /** Checked to be the same model and variant as the saved item. */
+  verified?: boolean;
 }
 
 export interface Alternative {
@@ -57,7 +64,55 @@ export interface WishlistItem {
   simulated?: boolean;
   /** Whether Lurk is searching the stores for this item right now. */
   search?: ItemSearch;
+  /** ISO 4217 currency of every amount on this item (HUF when absent). */
+  currency?: string;
+  /** When the item was saved (ISO). */
+  savedAt?: string;
+  /** The item's price recorded when it was saved, without delivery; null when the page showed none. */
+  priceWhenSaved?: number | null;
+  /** The user confirmed buying it (what they paid for the item, without delivery). */
+  purchase?: { paid: number; at: string } | null;
 }
+
+/** A confirmed purchase. Counted once per item (confirming again replaces what was paid). */
+export interface Purchase {
+  id: string;
+  name: string;
+  /** The comparable price recorded when the item was saved (item only, without delivery), if any. */
+  priceWhenSaved: number | null;
+  currency: string | null;
+  paid: number;
+  at: string;
+}
+
+/** Something the user is saving for, to weigh a purchase against. */
+export interface Goal {
+  id: string;
+  name: string;
+  /** Estimated cost, if the user gave one. */
+  cost: number | null;
+  currency: string;
+}
+
+export type NudgeKind = "target" | "cheaper" | "goal" | "recent";
+
+/** Goals and what the user did with nudges (stored per user, like the rest of the wishlist). */
+export interface SavingsState {
+  goals: Goal[];
+  /** "Skip" on the add-a-goal prompt. */
+  goalPromptSkipped: boolean;
+  /** Item id → nudge kinds dismissed for it. */
+  dismissed: Record<string, NudgeKind[]>;
+  /** Item id → ISO time its nudges come back. */
+  snoozed: Record<string, string>;
+}
+
+export const emptySavings: SavingsState = {
+  goals: [],
+  goalPromptSkipped: false,
+  dismissed: {},
+  snoozed: {},
+};
 
 export interface ItemSearch {
   state: "searching" | "ready" | "failed" | "idle";
@@ -98,7 +153,6 @@ export interface Profile {
   telegramUsername?: string | null;
   telegramBotUsername?: string;
 }
-
 
 export const emptyProfile: Profile = {
   name: "",

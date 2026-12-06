@@ -67,7 +67,20 @@ export function formatDay(iso: string): string {
 }
 
 /** Whole forints, Hungarian style: 32 990 Ft. */
-export function formatPrice(amount: number): string {
+/** Whole units of the currency: forints as "12 000 Ft", others the usual way ("$105", "€40"). */
+export function formatPrice(amount: number, currency = "HUF"): string {
+  if (currency !== "HUF") {
+    try {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 0,
+        minimumFractionDigits: 0,
+      }).format(Math.round(amount));
+    } catch {
+      return `${Math.round(amount)} ${currency}`;
+    }
+  }
   const whole = Math.round(amount)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
@@ -82,6 +95,9 @@ export function statusLabel(item: WishlistItem): string {
     later: "Saved for later",
     alternative: "Alternative available",
     saved: "Saved",
+    bought: item.purchase
+      ? `Bought for ${formatPrice(item.purchase.paid, item.currency)}`
+      : "Bought",
   };
   return labels[item.status];
 }

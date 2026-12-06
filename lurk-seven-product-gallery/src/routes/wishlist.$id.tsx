@@ -123,15 +123,17 @@ function ProductDetails() {
           ) : null}
           <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
             <span className="text-3xl font-bold tracking-tight sm:text-4xl">
-              {item.price > 0 ? formatPrice(item.price) : "No price yet"}
+              {item.price > 0 ? formatPrice(item.price, item.currency) : "No price yet"}
             </span>
             {saving > 0 ? (
               <>
                 <span className="text-lg text-muted-foreground line-through">
                   <span className="sr-only">was </span>
-                  {formatPrice(item.savedPrice)}
+                  {formatPrice(item.savedPrice, item.currency)}
                 </span>
-                <span className="font-semibold text-success">{formatPrice(saving)} less</span>
+                <span className="font-semibold text-success">
+                  {formatPrice(saving, item.currency)} less
+                </span>
               </>
             ) : null}
           </div>

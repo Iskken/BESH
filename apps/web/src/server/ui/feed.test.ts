@@ -32,6 +32,51 @@ async function withOffers(missionId: string) {
   });
 }
 
+describe("purchases, goals and nudges", () => {
+  it("counts each purchase once against the price recorded when it was saved", async () => {
+    const a = await addUiItem(U, { name: "Headphones", price: 30000 });
+    const b = await addUiItem(U, { name: "No price" });
+    await applyUiAction(U, { action: "purchase", id: a, paid: 25000 });
+    await applyUiAction(U, { action: "purchase", id: a, paid: 24000 }); // editing replaces, never adds
+    await applyUiAction(U, { action: "purchase", id: b, paid: 5000 });
+    const s = await uiState(U);
+    expect(s.purchases.find((p) => p.id === a)).toMatchObject({ priceWhenSaved: 30000, currency: "HUF", paid: 24000 });
+    expect(s.purchases.find((p) => p.id === b)).toMatchObject({ priceWhenSaved: null, paid: 5000 });
+    expect(s.purchases.filter((p) => p.id === a)).toHaveLength(1);
+    expect(s.items.find((i) => i.id === a)).toMatchObject({ status: "bought", purchase: { paid: 24000 } });
+  });
+
+  it("removing a bought item hides it but keeps the purchase; undo brings it back", async () => {
+    const a = await addUiItem(U, { name: "Jacket", price: 18000 });
+    await applyUiAction(U, { action: "purchase", id: a, paid: 14500 });
+    await applyUiAction(U, { action: "remove", id: a });
+    let s = await uiState(U);
+    expect(s.items.some((i) => i.id === a)).toBe(false);
+    expect(s.purchases.find((p) => p.id === a)?.paid).toBe(14500);
+    await applyUiAction(U, { action: "restore", id: a });
+    s = await uiState(U);
+    expect(s.items.find((i) => i.id === a)?.purchase?.paid).toBe(14500);
+  });
+
+  it("stores goals, the skipped prompt, dismissals and snoozes per user", async () => {
+    const a = await addUiItem(U, { name: "Chair", price: 150000 });
+    await applyUiAction(U, { action: "goal", goal: { name: "Weekend trip", cost: 140000, currency: "HUF" } });
+    let s = await uiState(U);
+    const g = s.savings.goals[0]!;
+    expect(g).toMatchObject({ name: "Weekend trip", cost: 140000, currency: "HUF" });
+    await applyUiAction(U, { action: "goal", goal: { id: g.id, name: "Weekend trip", cost: 250000, currency: "HUF" } });
+    await applyUiAction(U, { action: "goal_prompt_skip" });
+    await applyUiAction(U, { action: "nudge_dismiss", id: a, kind: "goal" });
+    await applyUiAction(U, { action: "nudge_snooze", id: a, until: "2026-12-07T00:00:00.000Z", remindAt: null });
+    s = await uiState(U);
+    expect(s.savings).toMatchObject({ goals: [{ id: g.id, cost: 250000 }], goalPromptSkipped: true, dismissed: { [a]: ["goal"] }, snoozed: { [a]: "2026-12-07T00:00:00.000Z" } });
+    await applyUiAction(U, { action: "goal_remove", goalId: g.id });
+    expect((await uiState(U)).savings.goals).toEqual([]);
+    // The item itself is untouched by nudges.
+    expect(s.items.find((i) => i.id === a)).toMatchObject({ status: "saved", purchase: null, priceWhenSaved: 150000 });
+  });
+});
+
 describe("gallery UI feed", () => {
   it("persists region and budget currency across subsequent profile edits", async () => {
     await applyUiAction(U, { action: "profile", patch: { country: "Germany", currency: "EUR", monthlyBudget: 500 } });
