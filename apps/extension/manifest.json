@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "lurk.",
   "description": "Save a product and tell Lurk why you want it.",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "permissions": [
     "activeTab",
     "scripting",
