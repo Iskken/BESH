@@ -8,6 +8,7 @@ import { runMission } from "@/server/pipeline/mission";
 import { requireUser } from "@/server/user";
 import { applyUiAction, uiState } from "@/server/ui/feed";
 import { buildProfile } from "@/server/agent/profile";
+import { buildPlan } from "@/server/agent/plan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,8 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("profile_reject"), statement: z.string().trim().min(1).max(300) }),
   /** Rebuild the agent's profile of the user now (in the background; the next state shows it). */
   z.object({ action: z.literal("profile_refresh") }),
+  /** Rebuild the purchasing plan now (in the background; the next state shows it). */
+  z.object({ action: z.literal("plan_refresh") }),
   z.object({ action: z.literal("nudge_dismiss"), id: z.string(), kind: z.enum(["target", "cheaper", "goal", "recent"]) }),
   z.object({ action: z.literal("nudge_snooze"), id: z.string(), until: z.string().datetime(), remindAt: z.string().datetime().nullish() }),
   /** Search the stores again (fresh), or rebuild the item's page from what was already found. */
@@ -66,6 +69,10 @@ const Action = z.discriminatedUnion("action", [
 export const POST = handle(async (req: Request) => {
   const a = await parseBody(req, Action);
   const userId = await requireUser();
+  if (a.action === "plan_refresh") {
+    after(() => buildPlan(userId, { force: true }).then(() => undefined));
+    return json(await uiState(userId), { req });
+  }
   if (a.action === "profile_refresh") {
     after(() => buildProfile(userId, { force: true }).then(() => undefined));
     return json(await uiState(userId), { req });

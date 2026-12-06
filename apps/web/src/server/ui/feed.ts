@@ -6,6 +6,7 @@ import { loadContext, cheapestSame, savedOffer, DEFAULT_LANGUAGE, type Bucket, t
 import { loadSearchOutcomes, type SearchOutcome } from "../search/discover";
 import { remember } from "../agent/memory";
 import { loadAgentProfile, rejectProfileStatement } from "../agent/profile";
+import { loadPlan, type AgentPlan } from "../agent/plan";
 
 export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", deals: "Good deals", later: "For later", upcoming: "Upcoming", unsorted: "Unsorted" };
 
@@ -293,7 +294,7 @@ function boughtUiItem(m: typeof schema.missions.$inferSelect, c: Capture): UiIte
 
 export async function uiState(
   userId: string,
-): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings }> {
+): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings; plan: AgentPlan | null }> {
   const ctx = await loadContext(userId);
   const db = await getDb();
   const ids = ctx.items.map((i) => i.missionId);
@@ -356,7 +357,11 @@ export async function uiState(
       builtAt: ap.builtAt,
     };
   const savings = { ...EMPTY_SAVINGS, ...(await getSetting<Partial<UiSavings>>(`ui_savings:${userId}`, {})) };
-  return { items, profile, userId, purchases, savings };
+  // The plan only covers items still on the list (one removed since it was built drops out until the next rebuild).
+  const stored = await loadPlan(userId);
+  const onList = new Set(items.map((i) => i.id));
+  const plan = stored ? { ...stored, items: stored.items.filter((p) => onList.has(p.missionId)) } : null;
+  return { items, profile, userId, purchases, savings, plan };
 }
 
 /** The user adds something from the UI (no extension): stored like a capture with an unknown price unless they typed one. */

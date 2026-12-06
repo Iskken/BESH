@@ -9,6 +9,7 @@ import { DoneStep } from "@/components/lurk/Onboarding";
 import { ProductCard } from "@/components/lurk/ProductCard";
 import { PurchaseDialog } from "@/components/lurk/PurchaseDialog";
 import { SavingsBar } from "@/components/lurk/SavingsBar";
+import { PlanPanel } from "@/components/lurk/PlanPanel";
 import { WishlistNudges } from "@/components/lurk/WishlistNudges";
 import { TelegramNudge } from "@/components/lurk/TelegramNudge";
 import { Button } from "@/components/ui/button";
@@ -167,6 +168,7 @@ function Wishlist() {
         ) : null}
       </header>
       <SavingsBar className="mt-6" />
+      <PlanPanel className="mt-4" />
       <WishlistNudges />
       {demo ? null : <TelegramNudge />}
 

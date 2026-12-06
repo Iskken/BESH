@@ -11,6 +11,7 @@ import { checkinPrompt, type CheckinInput } from "../llm/prompts/agent-checkin";
 import { prioritize } from "./priority";
 import { budapest, DAILY_CAP, findNudges, isProactive, pickNudge, QUIET_FROM, QUIET_TO, type Nudge, type NudgeKind, type SentRecord } from "./nudges";
 import { buildProfile, profileLines } from "./profile";
+import { buildPlan } from "./plan";
 
 /** Cut at a word boundary with an ellipsis, so a clipped "30k" never reads as a different number. */
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "")}…`);
@@ -104,7 +105,7 @@ export async function checkGoalMatches(ctx: AgentContext): Promise<{ sent: numbe
   return { sent, missionIds };
 }
 
-export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number; checkin: boolean; nudge: string | null; profile: boolean }> {
+export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number; checkin: boolean; nudge: string | null; profile: boolean; plan: boolean; planSent: number }> {
   // First, update what the agent knows about the user from what they did since the last look.
   const prof = await buildProfile(userId).catch((e) => (logEvent("agent.profile_failed", { userId, error: String(e).slice(0, 200) }), { rebuilt: false }));
   let ctx = await loadContext(userId);
@@ -116,6 +117,9 @@ export async function tick(userId: string): Promise<{ priceLows: number; reminde
     await prioritize(ctx, resort ? "all" : "new");
     ctx = await loadContext(userId);
   }
+  // The purchasing plan across all items (rebuilt only when something changed); new buy-now / better-option
+  // decisions are sent from there, within the same daily limit.
+  const plan = await buildPlan(userId).catch((e) => (logEvent("agent.plan_failed", { userId, error: String(e).slice(0, 200) }), { rebuilt: false, sent: 0 }));
   // Reminders go out at the time the user asked for. Everything else respects quiet hours and the daily limit.
   const reminders = await sendDueReminders(userId);
   const sent = await sentRecords(userId);
@@ -134,7 +138,7 @@ export async function tick(userId: string): Promise<{ priceLows: number; reminde
   // Rule-based nudges (deadline, cheaper elsewhere, stock, alternatives, still want it?): at most one per run.
   const pick = pickNudge(findNudges(ctx, nowMs), await sentRecords(userId), nowMs);
   const nudge = pick.nudge ? await sendNudge(userId, pick.nudge) : false;
-  return { priceLows, reminders, goalNudges, sorted: unsorted, checkin: nudge, nudge: pick.nudge?.kind ?? null, profile: prof.rebuilt };
+  return { priceLows, reminders, goalNudges, sorted: unsorted, checkin: nudge, nudge: pick.nudge?.kind ?? null, profile: prof.rebuilt, plan: plan.rebuilt, planSent: plan.sent };
 }
 
 /** Everything already sent to this user in-app (the Telegram copy has the same key + ":telegram"). */
