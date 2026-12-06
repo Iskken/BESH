@@ -46,7 +46,7 @@ const send = async (chatId: string, text: string) => {
 
 const BUCKET_LABEL = { priority: "⭐ Priority", upcoming: "📅 Upcoming", deals: "🏷️ Good deals", later: "🕒 For later", unsorted: "⚪ Unsorted" } as const;
 
-async function listText(userId: string): Promise<string> {
+export async function listText(userId: string): Promise<string> {
   const ctx = await loadContext(userId);
   if (!ctx.items.length) return "Your wishlist is empty.";
   const lines: string[] = [];
@@ -65,14 +65,14 @@ async function listText(userId: string): Promise<string> {
   return lines.join("\n").trim();
 }
 
-async function memoryText(userId: string): Promise<string> {
+export async function memoryText(userId: string): Promise<string> {
   const ctx = await loadContext(userId);
   const mem = ctx.memory.map((m) => `• [${m.kind}] ${m.content}${m.remindAt ? ` (remind ${new Date(m.remindAt).toLocaleString("en-GB", { timeZone: "Europe/Budapest" })})` : ""}`);
   const prefs = ctx.preferences.sort((a, b) => b.strength - a.strength).map((p) => `• ${p.direction} ${p.key}: ${p.value} (${Math.round(p.strength * 100)}%)`);
   return [`What I remember:\n${mem.join("\n") || "(nothing yet)"}`, `What I've learned you like:\n${prefs.join("\n") || "(nothing yet)"}`].join("\n\n");
 }
 
-const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. To save a product, send me its link (or share it to me from any shopping app). You can also ask me to remove, rename or change items.
+export const HELP = `I'm Lurk, your shopping agent. I watch your wishlist, sort it by urgency, learn what you like and ping you when something's worth acting on. To save a product, send me its link (or share it to me from any shopping app). You can also ask me to remove, rename or change items.
 Talk to me, e.g. "remind me on Friday evening to check the Kindle", "I never buy refurbished", "move the lamp to for later".
 /list — your wishlist by priority
 /sort — re-sort the wishlist by urgency
