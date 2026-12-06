@@ -56,7 +56,7 @@ describe("vercel.json (Vercel Hobby: at most one run per day)", () => {
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "vercel.json"), "utf8"));
 
   it("has exactly one cron, pointing at the daily route", () => {
-    expect(config.crons).toEqual([{ path: "/api/cron/daily", schedule: "7 5 * * *" }]);
+    expect(config.crons).toEqual([{ path: "/api/cron/daily", schedule: "0 18 * * *" }]);
   });
 
   it("its schedule fires at most once a day", () => {

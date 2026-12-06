@@ -15,6 +15,7 @@ import {
   emptySavings,
   type Goal,
   type NudgeKind,
+  type Plan,
   type Profile,
   type Purchase,
   type SavingsState,
@@ -81,6 +82,7 @@ type State = {
   userId?: string;
   purchases?: Purchase[];
   savings?: SavingsState;
+  plan?: Plan | null;
 };
 
 /**
@@ -143,6 +145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [savings, setSavings] = useState<SavingsState>(emptySavings);
   const [demo, setDemoOn] = useState(false);
   const [extension, setExtension] = useState<ExtensionStatus>("checking");
@@ -162,6 +165,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setItems(s.items);
     setProfile({ ...emptyProfile, ...s.profile });
     setPurchases(s.purchases ?? []);
+    setPlan(s.plan ?? null);
     setSavings({ ...emptySavings, ...s.savings });
   }, []);
 
@@ -544,6 +548,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }),
     [changeSavings],
   );
+  const rejectLearned = useCallback(
+    (statement: string) => {
+      setProfile((p) =>
+        p.agentProfile
+          ? {
+              ...p,
+              agentProfile: {
+                ...p.agentProfile,
+                traits: p.agentProfile.traits.filter((t) => t.statement !== statement),
+                upcoming: p.agentProfile.upcoming.filter((u) => u.what !== statement),
+                summary: p.agentProfile.summary === statement ? "" : p.agentProfile.summary,
+              },
+            }
+          : p,
+      );
+      void send({ action: "profile_reject", statement });
+    },
+    [send],
+  );
+  const refreshLearned = useCallback(() => {
+    void send({ action: "profile_refresh" });
+    // The agent takes a few seconds: pick up its result.
+    window.setTimeout(() => void refresh(), 15_000);
+    window.setTimeout(() => void refresh(), 35_000);
+  }, [send, refresh]);
+  const refreshPlan = useCallback(() => {
+    void send({ action: "plan_refresh" });
+    // The agent takes a little while: pick up its plan.
+    window.setTimeout(() => void refresh(), 20_000);
+    window.setTimeout(() => void refresh(), 45_000);
+  }, [send, refresh]);
   const leaveDemo = useCallback(() => {
     setDemo(false);
     setDemoOn(false);
@@ -591,8 +626,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       snoozeNudge,
       leaveDemo,
       restartDemo,
+      rejectLearned,
+      refreshLearned,
+      plan,
+      refreshPlan,
     }),
     [
+      plan,
+      refreshPlan,
+      rejectLearned,
+      refreshLearned,
       purchases,
       savings,
       demo,

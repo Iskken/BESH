@@ -10,6 +10,8 @@ import { runPrompt } from "../llm/run";
 import { checkinPrompt, type CheckinInput } from "../llm/prompts/agent-checkin";
 import { prioritize } from "./priority";
 import { budapest, DAILY_CAP, findNudges, isProactive, pickNudge, QUIET_FROM, QUIET_TO, type Nudge, type NudgeKind, type SentRecord } from "./nudges";
+import { buildProfile, profileLines } from "./profile";
+import { buildPlan } from "./plan";
 
 /** Cut at a word boundary with an ellipsis, so a clipped "30k" never reads as a different number. */
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "")}…`);
@@ -103,14 +105,21 @@ export async function checkGoalMatches(ctx: AgentContext): Promise<{ sent: numbe
   return { sent, missionIds };
 }
 
-export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number; checkin: boolean; nudge: string | null }> {
+export async function tick(userId: string): Promise<{ priceLows: number; reminders: number; goalNudges: number; sorted: number; checkin: boolean; nudge: string | null; profile: boolean; plan: boolean; planSent: number }> {
+  // First, update what the agent knows about the user from what they did since the last look.
+  const prof = await buildProfile(userId).catch((e) => (logEvent("agent.profile_failed", { userId, error: String(e).slice(0, 200) }), { rebuilt: false }));
   let ctx = await loadContext(userId);
-  // New incoming products (saved with the extension since the last check) get a priority first.
+  // New incoming products (saved with the extension since the last check) get a priority first. When the profile
+  // changed, the agent re-sorts everything it sorted itself (never what the user moved) in its light.
   const unsorted = ctx.items.filter((i) => !i.priority).length;
-  if (unsorted) {
-    await prioritize(ctx);
+  const resort = prof.rebuilt && ctx.items.some((i) => i.priority?.setBy === "agent" && i.comment?.trim());
+  if (unsorted || resort) {
+    await prioritize(ctx, resort ? "all" : "new");
     ctx = await loadContext(userId);
   }
+  // The purchasing plan across all items (rebuilt only when something changed); new buy-now / better-option
+  // decisions are sent from there, within the same daily limit.
+  const plan = await buildPlan(userId).catch((e) => (logEvent("agent.plan_failed", { userId, error: String(e).slice(0, 200) }), { rebuilt: false, sent: 0 }));
   // Reminders go out at the time the user asked for. Everything else respects quiet hours and the daily limit.
   const reminders = await sendDueReminders(userId);
   const sent = await sentRecords(userId);
@@ -129,7 +138,7 @@ export async function tick(userId: string): Promise<{ priceLows: number; reminde
   // Rule-based nudges (deadline, cheaper elsewhere, stock, alternatives, still want it?): at most one per run.
   const pick = pickNudge(findNudges(ctx, nowMs), await sentRecords(userId), nowMs);
   const nudge = pick.nudge ? await sendNudge(userId, pick.nudge) : false;
-  return { priceLows, reminders, goalNudges, sorted: unsorted, checkin: nudge, nudge: pick.nudge?.kind ?? null };
+  return { priceLows, reminders, goalNudges, sorted: unsorted, checkin: nudge, nudge: pick.nudge?.kind ?? null, profile: prof.rebuilt, plan: plan.rebuilt, planSent: plan.sent };
 }
 
 /** Everything already sent to this user in-app (the Telegram copy has the same key + ":telegram"). */
@@ -241,6 +250,8 @@ export async function checkIn(userId: string, opts: { force?: boolean } = {}): P
     }),
     memory: ctx.memory.map((m) => ({ kind: m.kind, content: m.content, remindAt: m.remindAt })),
     preferences: ctx.preferences.map((p) => `${p.direction} ${p.key}=${p.value}`),
+    profile: profileLines(ctx.agentProfile),
+    openQuestion: ctx.agentProfile?.openQuestion ?? null,
     recentNotifications: recent,
     recentChat: ctx.history.slice(-6).map((h) => ({ role: h.role, text: h.text })),
   };

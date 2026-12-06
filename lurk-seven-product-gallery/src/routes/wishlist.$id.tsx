@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/lurk/AppShell";
+import { DECISION, PlanOption, day } from "@/components/lurk/PlanPanel";
 import { PriceChart } from "@/components/lurk/PriceChart";
 import { ProductImage } from "@/components/lurk/ProductImage";
 import {
@@ -39,7 +40,9 @@ export const Route = createFileRoute("/wishlist/$id")({
 
 function ProductDetails() {
   const { id } = Route.useParams();
-  const { items, updateItem, replaceItem, research } = useStore();
+  const { items, updateItem, replaceItem, research, plan } = useStore();
+  // This item's place in the agent's purchasing plan.
+  const verdict = plan?.items.find((p) => p.missionId === id) ?? null;
   const item = items.find((i) => i.id === id);
   const [shot, setShot] = useState(0);
   // The saved listing is always in `offers`: results are other stores or alternatives.
@@ -237,6 +240,21 @@ function ProductDetails() {
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {verdict ? (
+          <section
+            aria-label="Lurk's take"
+            className="rounded-3xl bg-brand-soft p-4 sm:p-5 md:col-span-2"
+          >
+            <p className="text-sm font-semibold text-brand">
+              Lurk's take · {DECISION[verdict.decision].label}
+              {verdict.decision === "buy_by" && verdict.buyBy ? ` ${day(verdict.buyBy)}` : ""}
+              <span className="font-normal text-brand/70"> · #{verdict.rank} in your plan</span>
+            </p>
+            <p className="mt-1.5 text-[15px] text-foreground/85">{verdict.reason}</p>
+            <PlanOption item={verdict} />
+          </section>
+        ) : null}
+
         {!searching && rebuilding ? <SearchRebuilding className="md:col-span-2" /> : null}
         {!searching && !rebuilding && item.search ? (
           <SearchOutcomeNote

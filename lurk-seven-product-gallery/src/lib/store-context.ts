@@ -1,6 +1,14 @@
 import { createContext } from "react";
 
-import type { Goal, NudgeKind, Profile, Purchase, SavingsState, WishlistItem } from "./demo-data";
+import type {
+  Goal,
+  NudgeKind,
+  Plan,
+  Profile,
+  Purchase,
+  SavingsState,
+  WishlistItem,
+} from "./demo-data";
 
 // The context lives in its own module so hot reload of store.tsx doesn't create a second context
 // (which made components throw "useStore must be used inside StoreProvider" during development).
@@ -47,6 +55,14 @@ export interface Store {
   dismissNudge: (id: string, kind: NudgeKind) => void;
   /** Hide the item's nudge until `until`; `remindAt` also asks the agent for a Telegram reminder. */
   snoozeNudge: (id: string, until: string, remindAt: string | null) => void;
+  /** "Not true" on something the agent learned: removed now and never asserted again. */
+  rejectLearned: (statement: string) => void;
+  /** Ask the agent to look at the user again now (the result arrives with a later refresh). */
+  refreshLearned: () => void;
+  /** The agent's purchasing plan across the wishlist (null until it has made one). */
+  plan: Plan | null;
+  /** Ask the agent to redo the plan now (the result arrives with a later refresh). */
+  refreshPlan: () => void;
   leaveDemo: () => void;
   restartDemo: () => void;
 }

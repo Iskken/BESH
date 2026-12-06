@@ -3,6 +3,7 @@ import { nowIso } from "../ids";
 import { runPrompt } from "../llm/run";
 import { BUCKETS, fallbackPriorities, prioritizePrompt, type PriorityInput, type PriorityOutput } from "../llm/prompts/agent-prioritize";
 import type { AgentContext, Bucket } from "./context";
+import { profileLines } from "./profile";
 
 export { BUCKETS, fallbackPriorities };
 
@@ -16,7 +17,7 @@ export function priorityInput(ctx: AgentContext, mode: "new" | "all" = "new"): P
     items: toSort.map((i) => ({ missionId: i.missionId, title: i.title, comment: i.comment, savedAt: i.savedAt })),
     ...(sorted.length ? { alreadySorted: sorted.map((i) => ({ title: i.title, bucket: i.priority!.bucket, comment: i.comment })) } : {}),
     memory: ctx.memory.map((m) => `${m.kind}: ${m.content}${m.remindAt ? ` (remind ${m.remindAt.slice(0, 10)})` : ""}`),
-    preferences: ctx.preferences.map((p) => `${p.direction} ${p.key}=${p.value} (${p.strength.toFixed(1)})`),
+    preferences: [...ctx.preferences.map((p) => `${p.direction} ${p.key}=${p.value} (${p.strength.toFixed(1)})`), ...profileLines(ctx.agentProfile)],
   };
 }
 

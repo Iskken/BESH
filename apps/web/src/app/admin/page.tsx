@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { loadOffers } from "@/server/providers/fixture";
 import { telegramConfigured, telegramEnabled } from "@/server/notify";
 import { SourceBadges } from "@/components/badges";
@@ -14,6 +15,14 @@ export default async function AdminPage() {
       <div>
         <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em]">Admin</h1>
         <p className="mt-1 secondary">Demo controls. Nothing here runs on a schedule.</p>
+        <p className="mt-2 flex gap-4 text-[14px]">
+          <Link href="/admin/users" className="link">
+            Users and what the agent learned →
+          </Link>
+          <Link href="/admin/data" className="link">
+            All data
+          </Link>
+        </p>
       </div>
       <section className="flex flex-wrap items-center gap-6 border-y border-[var(--line)] py-4">
         <ResetButton />

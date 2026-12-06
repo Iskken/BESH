@@ -5,6 +5,8 @@ import { newId, nowIso } from "../ids";
 import { loadContext, cheapestSame, savedOffer, DEFAULT_LANGUAGE, type Bucket, type WishItem } from "../agent/context";
 import { loadSearchOutcomes, type SearchOutcome } from "../search/discover";
 import { remember } from "../agent/memory";
+import { loadAgentProfile, rejectProfileStatement } from "../agent/profile";
+import { loadPlan, type AgentPlan } from "../agent/plan";
 
 export const BUCKET_LABELS: Record<Bucket, string> = { priority: "Priority", deals: "Good deals", later: "For later", upcoming: "Upcoming", unsorted: "Unsorted" };
 
@@ -132,6 +134,17 @@ export interface UiProfile {
   telegramChatId: string | null;
   telegramUsername: string | null;
   telegramBotUsername: string;
+  /** What the agent has worked out about the user from what they do (agent/profile.ts); null until built. */
+  agentProfile: {
+    summary: string;
+    traits: { statement: string; area: string; confidence: "high" | "medium" | "low" }[];
+    brandsLiked: string[];
+    brandsAvoided: string[];
+    priceSensitivity: "low" | "medium" | "high" | "unknown";
+    upcoming: { what: string; date: string | null }[];
+    openQuestion: string | null;
+    builtAt: string;
+  } | null;
 }
 
 type Meta = { targetPrice?: number; occasion?: string; hidden?: boolean };
@@ -281,7 +294,7 @@ function boughtUiItem(m: typeof schema.missions.$inferSelect, c: Capture): UiIte
 
 export async function uiState(
   userId: string,
-): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings }> {
+): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings; plan: AgentPlan | null }> {
   const ctx = await loadContext(userId);
   const db = await getDb();
   const ids = ctx.items.map((i) => i.missionId);
@@ -329,9 +342,26 @@ export async function uiState(
     telegramChatId: user?.telegramChatId ?? null,
     telegramUsername: user?.telegramUsername ? `@${user.telegramUsername}` : null,
     telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME?.trim() || "lurkagentbot").replace(/^@/, ""),
+    agentProfile: null,
   };
+  const ap = await loadAgentProfile(userId);
+  if (ap)
+    profile.agentProfile = {
+      summary: ap.summary,
+      traits: ap.traits.map((t) => ({ statement: t.statement, area: t.area, confidence: t.confidence })),
+      brandsLiked: ap.brands.likes.map((b) => b.name),
+      brandsAvoided: ap.brands.avoids.map((b) => b.name),
+      priceSensitivity: ap.priceSensitivity.level,
+      upcoming: ap.upcoming.map((u) => ({ what: u.what, date: u.date })),
+      openQuestion: ap.openQuestion,
+      builtAt: ap.builtAt,
+    };
   const savings = { ...EMPTY_SAVINGS, ...(await getSetting<Partial<UiSavings>>(`ui_savings:${userId}`, {})) };
-  return { items, profile, userId, purchases, savings };
+  // The plan only covers items still on the list (one removed since it was built drops out until the next rebuild).
+  const stored = await loadPlan(userId);
+  const onList = new Set(items.map((i) => i.id));
+  const plan = stored ? { ...stored, items: stored.items.filter((p) => onList.has(p.missionId)) } : null;
+  return { items, profile, userId, purchases, savings, plan };
 }
 
 /** The user adds something from the UI (no extension): stored like a capture with an unknown price unless they typed one. */
@@ -383,6 +413,7 @@ export type UiAction =
   | { action: "goal"; goal: { id?: string | undefined; name: string; cost: number | null; currency: string } }
   | { action: "goal_remove"; goalId: string }
   | { action: "goal_prompt_skip" }
+  | { action: "profile_reject"; statement: string }
   | { action: "nudge_dismiss"; id: string; kind: NudgeKind }
   | { action: "nudge_snooze"; id: string; until: string; remindAt?: string | null | undefined }
   | { action: "profile"; patch: Partial<ProfileExtra> & { name?: string; telegramChatId?: string | null; telegramUsername?: string | null } };
@@ -399,6 +430,7 @@ export async function applyUiAction(userId: string, a: UiAction): Promise<void> 
     const nextExtra: Partial<ProfileExtra> = { ...cur, ...rest };
     return putSetting(`ui_profile:${userId}`, nextExtra);
   }
+  if (a.action === "profile_reject") return rejectProfileStatement(userId, a.statement);
   if (a.action === "goal" || a.action === "goal_remove" || a.action === "goal_prompt_skip") {
     const cur = { ...EMPTY_SAVINGS, ...(await getSetting<Partial<UiSavings>>(`ui_savings:${userId}`, {})) };
     if (a.action === "goal_prompt_skip") cur.goalPromptSkipped = true;

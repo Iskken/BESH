@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Bell,
+  RotateCw,
   CalendarDays,
   Check,
   ChevronDown,
@@ -484,21 +485,112 @@ function ProfileSettings() {
           </p>
         )}
       </div>
-      <Panel
-        title="What Lurk remembers"
-        hint="Learned from your conversations and the offers you choose."
-        icon={<Sparkles className="size-5" />}
-        className="mt-5"
-      >
-        {profile.learned?.length || profile.memory?.length ? (
-          <ul className="divide-y divide-border/60">
-            {profile.learned?.map((l, i) => (
-              <li key={`learned-${i}`} className="py-3 text-sm leading-relaxed first:pt-0">
-                {l.text}
-              </li>
-            ))}
-            {profile.memory?.map((m, i) => (
-              <li key={`memory-${i}`} className="py-3 text-sm leading-relaxed">
+      <LearnedPanel />
+    </div>
+  );
+}
+
+/** What the agent has worked out about the user from what they do, with "Not true" on every point. */
+function LearnedPanel() {
+  const { profile, rejectLearned, refreshLearned } = useStore();
+  const [refreshing, setRefreshing] = useState(false);
+  const ap = profile.agentProfile;
+  const facts = [
+    ...(ap?.traits ?? []).map((t) => ({
+      text: t.statement,
+      note: t.confidence === "high" ? "" : `${t.confidence} confidence`,
+    })),
+    ...(ap?.upcoming ?? []).map((u) => ({
+      text: u.what,
+      note: u.date
+        ? `Coming up · ${new Date(u.date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`
+        : "Coming up",
+    })),
+  ];
+  const brands = [
+    ...(ap?.brandsLiked ?? []).map((b) => ({ b, like: true })),
+    ...(ap?.brandsAvoided ?? []).map((b) => ({ b, like: false })),
+  ];
+  const told = profile.memory ?? [];
+
+  return (
+    <Panel
+      title="What Lurk has learned about you"
+      hint="Worked out from what you save, buy, drop and say. Anything wrong? Tell it."
+      icon={<Sparkles className="size-5" />}
+      className="mt-5"
+    >
+      {ap && (ap.summary || facts.length) ? (
+        <>
+          {ap.summary ? <p className="text-[15px] leading-relaxed">{ap.summary}</p> : null}
+          {facts.length ? (
+            <ul className="mt-3 divide-y divide-border/60">
+              {facts.map((f) => (
+                <li key={f.text} className="flex items-start gap-3 py-2.5 text-sm leading-relaxed">
+                  <div className="min-w-0 flex-1">
+                    <p>{f.text}</p>
+                    {f.note ? <p className="text-xs text-muted-foreground">{f.note}</p> : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rejectLearned(f.text);
+                      toast("Got it. Lurk won't assume that again.");
+                    }}
+                    className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    aria-label={`Not true: ${f.text}`}
+                  >
+                    Not true
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {brands.length ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {brands.map(({ b, like }) => (
+                <button
+                  key={`${like}-${b}`}
+                  type="button"
+                  onClick={() => {
+                    rejectLearned(`${like ? "likes" : "avoids"} ${b}`);
+                    toast("Got it. Lurk won't assume that again.");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium hover:bg-secondary/70"
+                  aria-label={`Not true: you ${like ? "like" : "avoid"} ${b}`}
+                  title="Not true? Click to remove"
+                >
+                  {like ? "Likes" : "Avoids"} {b}
+                  <X className="size-3 text-muted-foreground" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {ap.openQuestion ? (
+            <p className="mt-4 rounded-2xl bg-brand-soft px-3.5 py-2.5 text-sm">
+              <span className="font-semibold text-brand">Lurk would like to know: </span>
+              {ap.openQuestion}{" "}
+              <Link
+                to="/assistant"
+                className="font-medium text-brand underline-offset-2 hover:underline"
+              >
+                Answer
+              </Link>
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Lurk is getting to know you. Save a few things with a note about why you want them: it
+          learns from what you do, no forms.
+        </p>
+      )}
+      {told.length ? (
+        <>
+          <p className="mt-5 text-xs font-semibold text-muted-foreground">You told Lurk</p>
+          <ul className="mt-1 divide-y divide-border/60">
+            {told.map((m, i) => (
+              <li key={`memory-${i}`} className="py-2.5 text-sm leading-relaxed">
                 <p>{m.content}</p>
                 {m.remindAt && (
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -508,21 +600,39 @@ function ProfileSettings() {
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            A little conversation goes a long way. Tell Lurk what you like and it will start
-            learning.
-          </p>
-        )}
-        <Button asChild variant="secondary" size="sm" className="mt-4">
-          <Link to="/assistant">
-            {profile.learned?.length || profile.memory?.length
-              ? "Manage memories in Assistant"
-              : "Start a conversation"}
-          </Link>
+        </>
+      ) : null}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={refreshing}
+          onClick={() => {
+            setRefreshing(true);
+            refreshLearned();
+            toast("Lurk is taking another look. This takes a few seconds.");
+            window.setTimeout(() => setRefreshing(false), 30_000);
+          }}
+        >
+          <RotateCw />
+          {refreshing ? "Looking…" : "Update now"}
         </Button>
-      </Panel>
-    </div>
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/assistant">Talk to Lurk</Link>
+        </Button>
+        {ap?.builtAt ? (
+          <span className="text-xs text-muted-foreground">
+            Last looked{" "}
+            {new Date(ap.builtAt).toLocaleString("en-GB", {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        ) : null}
+      </div>
+    </Panel>
   );
 }
 

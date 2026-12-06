@@ -3,6 +3,7 @@ import { newId, nowIso } from "../ids";
 import { runPrompt } from "../llm/run";
 import { chatPrompt, type ChatInput } from "../llm/prompts/agent-chat";
 import { CHAT_HISTORY_LIMIT, loadContext, cheapestSame, savedOffer, type AgentContext, type OfferFact, type WishItem } from "./context";
+import { profileLines } from "./profile";
 import { learnPreference, remember, setMemoryStatus } from "./memory";
 import { setPriorityByUser } from "./priority";
 import { applyUiAction } from "../ui/feed";
@@ -54,6 +55,12 @@ export function chatInput(ctx: AgentContext, message: string): ChatInput {
     if (p.statedPreferences.length) user.statedPreferences = p.statedPreferences;
     if (p.favoriteRetailers.length) user.favoriteRetailers = p.favoriteRetailers;
     if (p.savingGoals.length) user.savingGoals = p.savingGoals;
+  }
+  // What the agent has worked out about them from what they do (its own profile).
+  if (ctx.agentProfile) {
+    const learned = profileLines(ctx.agentProfile);
+    if (learned.length) user.whatYouLearnedAboutThem = learned;
+    if (ctx.agentProfile.openQuestion) user.youWouldLikeToKnow = ctx.agentProfile.openQuestion;
   }
 
   return {

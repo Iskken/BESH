@@ -154,6 +154,53 @@ export interface Profile {
   telegramChatId?: string | null;
   telegramUsername?: string | null;
   telegramBotUsername?: string;
+  /** What the agent has worked out about the user from what they do; null until it has looked. */
+  agentProfile?: AgentProfile | null;
+}
+
+/** The agent's purchasing plan across the whole wishlist (apps/web agent/plan.ts). Amounts come from code. */
+export type PlanDecision = "buy_now" | "buy_by" | "wait" | "consider_alternative" | "drop";
+export interface PlanItem {
+  missionId: string;
+  title: string;
+  rank: number;
+  decision: PlanDecision;
+  buyBy: string | null;
+  reason: string;
+  option: {
+    offerId: string;
+    title: string;
+    store: string;
+    total: number | null;
+    url: string | null;
+    kind: "saved" | "same" | "alternative";
+    inStock: boolean | null;
+  } | null;
+  price: number | null;
+}
+export interface Plan {
+  headline: string;
+  items: PlanItem[];
+  insights: { kind: string; text: string; missionIds: string[] }[];
+  money: {
+    plannedThisMonth: number;
+    plannedCount: number;
+    unknownPrices: number;
+    budget: number | null;
+    currency: string;
+  };
+  builtAt: string;
+}
+
+export interface AgentProfile {
+  summary: string;
+  traits: { statement: string; area: string; confidence: "high" | "medium" | "low" }[];
+  brandsLiked: string[];
+  brandsAvoided: string[];
+  priceSensitivity: "low" | "medium" | "high" | "unknown";
+  upcoming: { what: string; date: string | null }[];
+  openQuestion: string | null;
+  builtAt: string;
 }
 
 export const emptyProfile: Profile = {
