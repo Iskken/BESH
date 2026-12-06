@@ -1,7 +1,7 @@
 // Recovered from the v0.1.10 build (its source was never committed): the app code of this entry point,
 // in the bundle's order, with section comments naming the original files. Edit freely.
 import { CaptureInput, canonicalizeUrl } from "@lurk/shared";
-import { handoffCode, lurkFetch } from "./account.js";
+import { accountId, handoffCode, lurkFetch } from "./account.js";
 
 // src/capture.ts
 var API = __LURK_API__;
@@ -84,11 +84,13 @@ async function update(message) {
   }
 }
 var pending = /* @__PURE__ */ new Map();
-// The Lurk website (and only it) may ask for a one-time code to sign itself in to this extension's account.
+// The Lurk website (and only it) asks which account this extension uses, and for a one-time code to sign
+// itself in to it.
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (message?.type !== "lurk:handoff" || sender.frameId !== 0 || !sender.url) return;
+  if (!["lurk:handoff", "lurk:account"].includes(message?.type) || sender.frameId !== 0 || !sender.url) return;
   if (new URL(sender.url).origin !== __LURK_WEB__) return;
-  handoffCode(API).then((code) => reply({ code }), () => reply({ code: null }));
+  if (message.type === "lurk:account") accountId(API).then((userId) => reply({ userId }), () => reply({ userId: null }));
+  else handoffCode(API).then((code) => reply({ code }), () => reply({ code: null }));
   return true;
 });
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

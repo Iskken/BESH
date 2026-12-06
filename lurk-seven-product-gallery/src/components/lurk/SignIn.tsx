@@ -1,18 +1,19 @@
 import { Download, Puzzle, Send } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { EXTENSION, finishSignIn, redeemHandoff, startSignIn, useStore } from "@/lib/store";
+import { EXTENSION, finishSignIn, startSignIn, useStore } from "@/lib/store";
 
 import { Logo } from "./Logo";
 
 /**
- * No registration: the extension is the account. When this page has no session it asks the extension (its
- * content script runs on this site) for a one-time code and signs in by itself. People who connected Telegram
+ * No registration: the extension is the account, and the store signs this site in to it by itself. This screen
+ * shows while that happens, or why it can't (no extension, nothing saved yet). People who connected Telegram
  * can also sign in with a code from the bot.
  */
 export function SignIn() {
-  const { onAuthChange } = useStore();
+  // The store signs this site in to the extension's account by itself (see store.tsx); this shows where that stands.
+  const { onAuthChange, extension } = useStore();
   const [step, setStep] = useState<"username" | "code">("username");
   const [username, setUsername] = useState("");
   const [code, setCode] = useState("");
@@ -20,36 +21,6 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState("");
   const [withTelegram, setWithTelegram] = useState(false);
-  /** checking → the extension answers; "none" = not installed (or no answer), "empty" = installed, nothing saved yet. */
-  const [extension, setExtension] = useState<"checking" | "none" | "empty">("checking");
-  const redeeming = useRef(false);
-
-  useEffect(() => {
-    const ask = () => window.postMessage({ type: "lurk:request-handoff" }, window.location.origin);
-    const onMessage = (e: MessageEvent) => {
-      if (e.source !== window || e.origin !== window.location.origin) return;
-      if (e.data?.type === "lurk:extension-ready") ask();
-      if (e.data?.type !== "lurk:handoff") return;
-      if (typeof e.data.code !== "string") return setExtension("empty");
-      if (redeeming.current) return;
-      redeeming.current = true;
-      redeemHandoff(e.data.code)
-        .then(() => onAuthChange())
-        .catch(() => {
-          redeeming.current = false;
-          setExtension("none");
-        });
-    };
-    window.addEventListener("message", onMessage);
-    ask();
-    // No answer: the extension isn't installed (or is an old version without this).
-    const t = window.setTimeout(() => setExtension((x) => (x === "checking" ? "none" : x)), 1500);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      window.clearTimeout(t);
-    };
-  }, [onAuthChange]);
-
   async function onUsername(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -95,8 +66,8 @@ export function SignIn() {
         <p className="flex items-start gap-3 text-[15px]">
           <Puzzle className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
           <span>
-            {extension === "checking"
-              ? "Looking for your Lurk extension…"
+            {extension === "checking" || extension === "ready"
+              ? "Opening your wishlist from the Lurk extension…"
               : extension === "empty"
                 ? "Your extension is ready. Save your first product with the Save to Lurk button on any shop page, then come back: this page opens your wishlist by itself."
                 : "Install the Lurk extension and press Save to Lurk on any product page. This page then opens your wishlist by itself."}

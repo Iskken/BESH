@@ -3,29 +3,32 @@
 // computer signed in to the same Chrome finds the same account. The Lurk website signs itself in to this account
 // through a one-time code (handoffCode), so the user never registers anywhere.
 const KEY = "lurk_session";
+/** The account id that goes with the token: the website compares it with its own (it isn't a secret). */
+const USER_KEY = "lurk_user_id";
 let creating = null;
 
 async function stored() {
-  const local = (await chrome.storage.local.get(KEY))[KEY];
-  if (typeof local === "string" && local) return local;
+  const local = await chrome.storage.local.get([KEY, USER_KEY]);
+  if (typeof local[KEY] === "string" && local[KEY]) return { token: local[KEY], userId: local[USER_KEY] ?? null };
   // Not here yet: maybe Chrome sync brought it from another computer.
-  const synced = (await chrome.storage.sync.get(KEY).catch(() => ({})))[KEY];
-  if (typeof synced === "string" && synced) {
-    await chrome.storage.local.set({ [KEY]: synced });
-    return synced;
+  const synced = await chrome.storage.sync.get([KEY, USER_KEY]).catch(() => ({}));
+  if (typeof synced[KEY] === "string" && synced[KEY]) {
+    await chrome.storage.local.set({ [KEY]: synced[KEY], [USER_KEY]: synced[USER_KEY] ?? null });
+    return { token: synced[KEY], userId: synced[USER_KEY] ?? null };
   }
   return null;
 }
 
-async function keep(token) {
-  await chrome.storage.local.set({ [KEY]: token });
-  await chrome.storage.sync.set({ [KEY]: token }).catch(() => undefined);
+async function keep(token, userId) {
+  const v = { [KEY]: token, [USER_KEY]: userId };
+  await chrome.storage.local.set(v);
+  await chrome.storage.sync.set(v).catch(() => undefined);
 }
 
 /** The session token, creating the anonymous account on first use (once, even if called in parallel). */
 export async function sessionToken(api) {
-  const token = await stored();
-  if (token) return token;
+  const s = await stored();
+  if (s) return s.token;
   creating ??= (async () => {
     try {
       const res = await fetch(`${api}/api/auth/anonymous`, {
@@ -36,7 +39,7 @@ export async function sessionToken(api) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || typeof data.token !== "string") throw new Error(data?.error?.message ?? `Lurk answered ${res.status}`);
-      await keep(data.token);
+      await keep(data.token, data.userId ?? null);
       return data.token;
     } finally {
       creating = null;
@@ -45,28 +48,44 @@ export async function sessionToken(api) {
   return creating;
 }
 
-/** The token was refused (signed out everywhere): forget it, so the next call starts a fresh account. */
-export async function forgetSession() {
-  await chrome.storage.local.remove(KEY);
-  await chrome.storage.sync.remove(KEY).catch(() => undefined);
+/** This extension's account id, or null before the first Save. Installs from before ids were kept ask once. */
+export async function accountId(api) {
+  const s = await stored();
+  if (!s) return null;
+  if (s.userId) return s.userId;
+  const res = await lurkFetch(api, "/api/auth/me");
+  const me = await res.json().catch(() => ({}));
+  if (!res.ok || typeof me.userId !== "string") return null;
+  const now = await stored();
+  if (now) await keep(now.token, me.userId);
+  return me.userId;
+}
+
+/**
+ * A token was refused (its account is gone): forget it, so the next call starts a fresh account. Only if it is
+ * still the stored one: parallel requests that all got a 401 must not throw away the replacement another one
+ * just created (that made two accounts, one for the website and one for the saves).
+ */
+async function forgetToken(refused) {
+  if ((await stored())?.token !== refused) return;
+  await chrome.storage.local.remove([KEY, USER_KEY]);
+  await chrome.storage.sync.remove([KEY, USER_KEY]).catch(() => undefined);
 }
 
 /** fetch() to the Lurk app with this account's session; a refused token is replaced once. */
 export async function lurkFetch(api, path, init = {}) {
-  const send = async () =>
-    fetch(`${api}${path}`, { ...init, headers: { ...(init.headers ?? {}), "X-Lurk-Session": await sessionToken(api) } });
-  let res = await send();
+  const send = async (token) => fetch(`${api}${path}`, { ...init, headers: { ...(init.headers ?? {}), "X-Lurk-Session": token } });
+  const token = await sessionToken(api);
+  let res = await send(token);
   if (res.status === 401) {
-    await forgetSession();
-    res = await send();
+    await forgetToken(token);
+    res = await send(await sessionToken(api));
   }
   return res;
 }
 
-async function post(api, path, body, auth) {
-  const res = auth
-    ? await lurkFetch(api, path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-    : await fetch(`${api}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function post(api, path, body) {
+  const res = await lurkFetch(api, path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error?.message ?? `Lurk answered ${res.status}`);
   return data;
@@ -78,6 +97,6 @@ async function post(api, path, body, auth) {
  */
 export async function handoffCode(api) {
   if (!(await stored())) return null;
-  const { url } = await post(api, "/api/auth/handoff", {}, true);
+  const { url } = await post(api, "/api/auth/handoff", {});
   return new URL(url).searchParams.get("code");
 }

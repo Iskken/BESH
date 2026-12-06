@@ -62,7 +62,10 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return json as T;
 }
 
-type State = { items: WishlistItem[]; profile: Profile };
+type State = { items: WishlistItem[]; profile: Profile; userId?: string };
+
+/** The Lurk extension on this site: checking, not installed, installed with nothing saved yet, or ready. */
+export type ExtensionStatus = "checking" | "none" | "empty" | "ready";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<WishlistItem[]>([]);
@@ -70,6 +73,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [extension, setExtension] = useState<ExtensionStatus>("checking");
+  /** This site's account (from the API) and the extension's account (from its content script). */
+  const siteUser = useRef<string | null | undefined>(undefined);
+  const extensionUser = useRef<string | null | undefined>(undefined);
+  const switching = useRef(false);
   const [addOpen, setAddOpen] = useState(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -86,16 +94,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       if (!getSession()) {
+        siteUser.current = null;
         setNeedsSignIn(true);
         setItems([]);
         return;
       }
       const s = await call<State>("/api/ui/state");
+      siteUser.current = s.userId ?? null;
       if (Date.now() >= editingUntil.current) apply(s);
       setNeedsSignIn(false);
       setError(null);
     } catch (e) {
       if (e instanceof NotSignedIn) {
+        siteUser.current = null;
         setSession(null);
         setNeedsSignIn(true);
         setItems([]);
@@ -116,6 +127,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (typeof document === "undefined" || document.visibilityState === "visible") void refresh();
     }, POLL_MS);
     return () => clearInterval(t);
+  }, [refresh]);
+
+  // Same account as the extension, without registration: the extension (its content script runs on this site)
+  // says which account it uses; when this site is signed out or on another account, it hands over a one-time
+  // code and the site switches. The extension's token never reaches the page.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const origin = window.location.origin;
+    const post = (type: string) => window.postMessage({ type }, origin);
+    const reconcile = () => {
+      const ext = extensionUser.current;
+      if (!ext || siteUser.current === undefined || switching.current) return;
+      if (ext !== siteUser.current) {
+        switching.current = true;
+        post("lurk:request-handoff");
+      }
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== window || e.origin !== origin) return;
+      const d = e.data as { type?: string; userId?: string | null; code?: string | null };
+      if (d?.type === "lurk:extension-ready") post("lurk:hello");
+      if (d?.type === "lurk:account") {
+        extensionUser.current = d.userId ?? null;
+        setExtension(d.userId ? "ready" : "empty");
+        reconcile();
+      }
+      if (d?.type === "lurk:handoff") {
+        if (typeof d.code !== "string") {
+          switching.current = false;
+          return;
+        }
+        redeemHandoff(d.code)
+          .then(() => refresh())
+          .finally(() => {
+            switching.current = false;
+          });
+      }
+    };
+    window.addEventListener("message", onMessage);
+    post("lurk:hello");
+    const t = window.setTimeout(() => setExtension((x) => (x === "checking" ? "none" : x)), 1500);
+    const poll = window.setInterval(reconcile, POLL_MS);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.clearTimeout(t);
+      window.clearInterval(poll);
+    };
   }, [refresh]);
 
   /** Send an action; the server answers with the fresh state. */
@@ -332,6 +390,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loaded,
       error,
       needsSignIn,
+      extension,
       onAuthChange: () => void refresh(),
       refresh,
       addItem,
@@ -352,6 +411,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loaded,
       error,
       needsSignIn,
+      extension,
       refresh,
       addItem,
       updateItem,

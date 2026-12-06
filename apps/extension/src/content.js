@@ -1004,10 +1004,18 @@ else if (!contentGlobal.lurkWishlistMounted) {
   contentGlobal.lurkWishlistMounted = true;
   start();
 }
-// The website asks "lurk:request-handoff" when it has no account; it gets a one-time code (never the token).
+// The website asks which account this extension uses ("lurk:hello" → "lurk:account", an id, not a secret) and,
+// when it isn't signed in to that one, for a one-time code ("lurk:request-handoff"); never the token.
 function connectWebsite() {
   window.addEventListener("message", (event) => {
-    if (event.source !== window || event.origin !== __LURK_WEB__ || event.data?.type !== "lurk:request-handoff") return;
+    if (event.source !== window || event.origin !== __LURK_WEB__) return;
+    if (event.data?.type === "lurk:hello") {
+      chrome.runtime.sendMessage({ type: "lurk:account" }).then((r) => {
+        window.postMessage({ type: "lurk:account", userId: typeof r?.userId === "string" ? r.userId : null }, __LURK_WEB__);
+      }).catch(() => undefined);
+      return;
+    }
+    if (event.data?.type !== "lurk:request-handoff") return;
     chrome.runtime.sendMessage({ type: "lurk:handoff" }).then((r) => {
       // code null = installed, but nothing saved yet (no account until the first Save).
       window.postMessage({ type: "lurk:handoff", code: typeof r?.code === "string" ? r.code : null }, __LURK_WEB__);

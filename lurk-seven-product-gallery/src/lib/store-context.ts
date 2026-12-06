@@ -14,6 +14,8 @@ export interface Store {
   error: string | null;
   /** Not signed in: the app shows "Sign in with Telegram" instead of data. */
   needsSignIn: boolean;
+  /** The Lurk extension on this site: checking, not installed, installed with nothing saved yet, or ready. */
+  extension: "checking" | "none" | "empty" | "ready";
   /** Called after a successful sign-in or sign-out. */
   onAuthChange: () => void;
   refresh: () => Promise<void>;
