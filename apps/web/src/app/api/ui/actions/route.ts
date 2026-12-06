@@ -9,6 +9,9 @@ import { requireUser } from "@/server/user";
 import { applyUiAction, uiState } from "@/server/ui/feed";
 import { buildProfile } from "@/server/agent/profile";
 import { buildPlan } from "@/server/agent/plan";
+import { prioritize } from "@/server/agent/priority";
+import { loadContext } from "@/server/agent/context";
+import { logEvent } from "@/server/log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,5 +98,26 @@ export const POST = handle(async (req: Request) => {
     if ((e as { status?: number }).status === 404) throw new HttpError(404, "not_found", "Item not found");
     throw e;
   }
+  // A new note or buy-before date changes why/when they want it: let the agent sort the item again
+  // (unless the user put it in a section themselves).
+  if (a.action === "note" || a.action === "deadline") after(() => resortItem(userId, a.id));
   return json(await uiState(userId), { req });
 });
+
+async function resortItem(userId: string, missionId: string): Promise<void> {
+  try {
+    const db = await getDb();
+    const [cur] = await db.select().from(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, missionId)).limit(1);
+    if (cur?.setBy === "user") return;
+    const deadline = cur?.deadline ?? null;
+    if (cur) await db.delete(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, missionId));
+    await prioritize(await loadContext(userId));
+    // Keep the user's buy-before date if the agent didn't read one from the note.
+    const [now] = await db.select().from(schema.itemPriorities).where(eq(schema.itemPriorities.missionId, missionId)).limit(1);
+    if (now && !now.deadline && deadline && /^20\d\d-\d\d-\d\d$/.test(deadline)) {
+      await db.update(schema.itemPriorities).set({ deadline, bucket: now.bucket === "priority" ? "priority" : "upcoming", reason: now.bucket === "priority" ? now.reason : `You need it by ${deadline}.`, updatedAt: nowIso() }).where(eq(schema.itemPriorities.missionId, missionId));
+    }
+  } catch (e) {
+    logEvent("agent.resort_failed", { missionId, error: String(e).slice(0, 200) });
+  }
+}
