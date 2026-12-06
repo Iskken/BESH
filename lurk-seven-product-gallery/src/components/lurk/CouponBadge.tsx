@@ -69,12 +69,12 @@ export async function fetchStoreCoupons(
     const session = getSession();
     const res = await fetch(`${API}/api/ui/coupons`, {
       method: "POST",
-      credentials: "include",
       headers: {
         "Content-Type": "application/json",
         ...(session ? { "X-Lurk-Session": session } : {}),
       },
       body: JSON.stringify({ items }),
+      cache: "no-store",
     });
     if (!res.ok) return {};
     const data = (await res.json()) as { byStore?: Record<string, StoreCouponsResult> };
@@ -103,7 +103,13 @@ function buildBannerLabel(result: StoreCouponsResult): string {
 }
 
 /** Expandable coupon & loyalty summary pill shown below the main item price. */
-export function MainCouponBanner({ result }: { result?: StoreCouponsResult | null | undefined }) {
+export function MainCouponBanner({
+  result,
+  loading = false,
+}: {
+  result?: StoreCouponsResult | null | undefined;
+  loading?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,6 +121,14 @@ export function MainCouponBanner({ result }: { result?: StoreCouponsResult | nul
   }, []);
 
   if (!result || (result.activeCoupons.length === 0 && result.programs.length === 0)) {
+    if (loading && !result) {
+      return (
+        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
+          <span className="size-1.5 animate-pulse rounded-full bg-brand" aria-hidden="true" />
+          <span>Checking coupons &amp; loyalty…</span>
+        </div>
+      );
+    }
     return null;
   }
 
@@ -264,12 +278,14 @@ export function OptionCouponPill({ result }: { result?: StoreCouponsResult | nul
   const summary = summaryParts.join(" · ");
 
   return (
-    <span
-      title={summary}
-      className="mt-1 inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success"
-    >
-      <Tag className="size-3" aria-hidden="true" />
-      <span>{label}</span>
-    </span>
+    <div className="mt-1">
+      <span
+        title={summary}
+        className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success"
+      >
+        <Tag className="size-3" aria-hidden="true" />
+        <span>{label}</span>
+      </span>
+    </div>
   );
 }

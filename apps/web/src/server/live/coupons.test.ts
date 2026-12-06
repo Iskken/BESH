@@ -189,6 +189,17 @@ describe("lookupCouponsBatch", () => {
     expect(byStore["alza.hu"].coupons[0].code).toBe("ALZA15");
     expect(byStore["alza.hu"].programs.some((p) => p.url === "https://www.alza.hu/alzaplus" && p.kind === "loyalty")).toBe(true);
     expect(byStore["alza.hu"].programs.some((p) => p.url.includes("kuponkodok.hu"))).toBe(false);
+
+    // Second call for the same store uses the 24h store-level cache (no extra SerpApi calls)
+    // while re-evaluating minSpend against the new item's price.
+    const cachedBelowMinSpend = await lookupCouponsBatch([
+      { url: "https://www.alza.hu/cheaper-item", store: "Alza", title: "Cheaper", price: 15000 },
+    ]);
+    expect(calls).toBe(2);
+    expect(cachedBelowMinSpend["alza.hu"].coupons[0].active).toBe(false);
+    expect(cachedBelowMinSpend["alza.hu"].coupons[0].disableReason).toBe("min_spend_not_met");
+    expect(cachedBelowMinSpend["alza.hu"].activeCoupons).toHaveLength(0);
+    expect(cachedBelowMinSpend["alza.hu"].programs).toEqual(byStore["alza.hu"].programs);
   });
 
   it("returns empty results gracefully when SerpBudgetExceeded or missing key is thrown", async () => {

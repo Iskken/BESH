@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  fetchStoreCoupons,
   MainCouponBanner,
   storeKeyOf,
   type StoreCouponsResult,
@@ -91,6 +92,26 @@ describe("MainCouponBanner", () => {
 
     rerender(<MainCouponBanner result={emptyResult} />);
     expect(container).toBeEmptyDOMElement();
+
+    rerender(<MainCouponBanner result={null} loading />);
+    expect(screen.getByText(/Checking coupons & loyalty/i)).toBeInTheDocument();
+  });
+
+  it("fetchStoreCoupons uses CORS-safe fetch options without credentials include", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ byStore: { "alza.hu": sampleResult } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const res = await fetchStoreCoupons([{ url: "https://www.alza.hu/item", price: 50000 }]);
+      expect(res["alza.hu"]).toEqual(sampleResult);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(init.credentials).toBeUndefined();
+      expect(init.cache).toBe("no-store");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renders summary pill and expands on click to show codes and program link", () => {

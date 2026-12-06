@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "../db";
 import { nowIso } from "../ids";
 import { HU, serpCall } from "./serpapi";
 
@@ -33,6 +36,7 @@ export interface StoreCouponsResult {
 
 const MAX_BATCH_STORES = 6;
 const OPENAI_TIMEOUT_MS = 8_000;
+const COUPON_CACHE_MS = 24 * 60 * 60 * 1000;
 
 /** Normalize a product URL or store name into a canonical store key (e.g. "alza.hu"). */
 export function normalizeStoreKey(url?: string | null, store?: string | null): string {
@@ -475,6 +479,43 @@ export function verifyCoupon(coupon: CouponItem, itemPrice?: number | null, toda
 
 type RawOrganic = { title?: string; link?: string; url?: string; snippet?: string; description?: string };
 
+async function readStoreCouponCache(storeKey: string, price?: number | null): Promise<StoreCouponsResult | null> {
+  try {
+    const db = await getDb();
+    const key = createHash("sha256").update(`coupons:${storeKey}`).digest("hex");
+    const [hit] = await db.select().from(schema.serpCache).where(eq(schema.serpCache.key, key)).limit(1);
+    if (!hit || Date.now() - Date.parse(hit.fetchedAt) >= COUPON_CACHE_MS) return null;
+    const cached = hit.response as StoreCouponsResult;
+    const coupons = (cached.coupons ?? []).map((c) => verifyCoupon(c, price));
+    return {
+      store: storeKey,
+      coupons,
+      activeCoupons: coupons.filter((c) => c.active),
+      programs: cached.programs ?? [],
+      checkedAt: cached.checkedAt ?? hit.fetchedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeStoreCouponCache(result: StoreCouponsResult): Promise<void> {
+  if (result.coupons.length === 0 && result.programs.length === 0) return;
+  try {
+    const db = await getDb();
+    const key = createHash("sha256").update(`coupons:${result.store}`).digest("hex");
+    await db
+      .insert(schema.serpCache)
+      .values({ key, engine: "coupons", response: result, fetchedAt: result.checkedAt })
+      .onConflictDoUpdate({
+        target: schema.serpCache.key,
+        set: { response: result, fetchedAt: result.checkedAt },
+      });
+  } catch {
+    // Non-fatal: DB may be unavailable in pure unit tests.
+  }
+}
+
 /** Look up coupons and loyalty programs for a single store, gracefully returning empty results on error. */
 export async function lookupStoreCoupons(input: {
   url?: string | null;
@@ -484,6 +525,9 @@ export async function lookupStoreCoupons(input: {
 }): Promise<StoreCouponsResult | null> {
   const storeKey = normalizeStoreKey(input.url, input.store);
   if (!storeKey) return null;
+
+  const cached = await readStoreCouponCache(storeKey, input.price);
+  if (cached) return cached;
 
   const checkedAt = nowIso();
   const empty: StoreCouponsResult = {
@@ -528,7 +572,9 @@ export async function lookupStoreCoupons(input: {
 
     const coupons = [...byCode.values()];
     const activeCoupons = coupons.filter((c) => c.active);
-    return { store: storeKey, coupons, activeCoupons, programs, checkedAt };
+    const result = { store: storeKey, coupons, activeCoupons, programs, checkedAt };
+    await writeStoreCouponCache(result);
+    return result;
   } catch {
     return empty;
   }
