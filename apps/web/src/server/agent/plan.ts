@@ -176,7 +176,9 @@ export function checkPlan(o: PlanOutput, ctx: AgentContext): Omit<AgentPlan, "bu
       const best = cheapest ?? savedOffer(i);
       opt = best ? option(best, i) : null;
     }
-    const buyBy = decision === "buy_by" && x.buyBy && /^\d{4}-\d{2}-\d{2}$/.test(x.buyBy) && !Number.isNaN(Date.parse(x.buyBy)) ? x.buyBy : null;
+    const modelBuyBy = decision === "buy_by" && x.buyBy && /^\d{4}-\d{2}-\d{2}$/.test(x.buyBy) && !Number.isNaN(Date.parse(x.buyBy)) ? x.buyBy : null;
+    // An alternative for an item the user needs by a date is a purchase by that date too (counts in "This month").
+    const buyBy = modelBuyBy ?? (decision === "consider_alternative" ? i.priority?.deadline ?? null : null);
     const reason = x.reason.trim() && !MONEY.test(x.reason) ? x.reason.trim() : fallbackReason[decision];
     items.push({ missionId: i.missionId, title: i.title, rank: 0, decision, buyBy, reason, option: opt, price: opt?.total ?? currentPrice(i) });
   }
@@ -197,7 +199,13 @@ export function checkPlan(o: PlanOutput, ctx: AgentContext): Omit<AgentPlan, "bu
 
 /** Planned spending this month, computed in code: buy-now and buy-by within a month, at known prices. */
 export function planMoney(items: PlanItem[], budget: number | null, nowMs = Date.now()): AgentPlan["money"] {
-  const planned = items.filter((i) => i.decision === "buy_now" || (i.decision === "buy_by" && (!i.buyBy || Date.parse(i.buyBy) - nowMs <= 31 * DAY)));
+  const planned = items.filter(
+    (i) =>
+      i.decision === "buy_now" ||
+      (i.decision === "buy_by" && (!i.buyBy || Date.parse(i.buyBy) - nowMs <= 31 * DAY)) ||
+      // A cheaper alternative for something needed by a date this month: count the alternative's price.
+      (i.decision === "consider_alternative" && !!i.buyBy && Date.parse(i.buyBy) - nowMs <= 31 * DAY),
+  );
   return {
     plannedThisMonth: planned.reduce((s, i) => s + (i.price ?? 0), 0),
     plannedCount: planned.length,
