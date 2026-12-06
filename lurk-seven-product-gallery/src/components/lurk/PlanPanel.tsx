@@ -98,7 +98,7 @@ const insightTitles: Record<string, string> = {
   tradeoff: "Choose what comes first.",
 };
 
-/** A swipeable overview, every recommendation in agent rank order, then cross-item insights. */
+/** Cross-item insights first, then an overview and every recommendation in agent rank order. */
 export function PlanPanel({ className }: { className?: string }) {
   const { plan, items, demo, refreshPlan } = useStore();
   const [busy, setBusy] = useState(false);
@@ -201,7 +201,51 @@ export function PlanPanel({ className }: { className?: string }) {
         </div>
 
         <CarouselContent className="-ml-3 items-stretch">
-          <CarouselItem className={slide} aria-label={`Overview, 1 of ${totalCards}`}>
+          {plan.insights.map((insight, index) => (
+            <CarouselItem
+              key={`${insight.kind}-${index}`}
+              className={slide}
+              aria-label={`Insight, ${index + 1} of ${totalCards}`}
+            >
+              <article className={cn(card, "border-brand/10 bg-brand-soft")}>
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-brand">
+                  <Lightbulb className="size-4" aria-hidden="true" />
+                  Worth a thought
+                </div>
+                <h3 className="mt-5 text-[23px] font-semibold leading-tight tracking-tight">
+                  {insightTitles[insight.kind] ?? "See the bigger picture."}
+                </h3>
+                <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  <BriefCopy
+                    key={insight.text}
+                    text={insight.text}
+                    className="text-foreground/70"
+                  />
+                  <div className="mt-4 space-y-1">
+                    {insight.missionIds.map((id) => {
+                      const related = plan.items.find((item) => item.missionId === id);
+                      return related ? (
+                        <Link
+                          key={id}
+                          to="/wishlist/$id"
+                          params={{ id }}
+                          className="flex items-center justify-between gap-2 rounded-lg py-1.5 text-[12px] font-medium text-brand hover:underline"
+                        >
+                          <span className="truncate">{related.title}</span>
+                          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+                        </Link>
+                      ) : null;
+                    })}
+                  </div>
+                </div>
+              </article>
+            </CarouselItem>
+          ))}
+
+          <CarouselItem
+            className={slide}
+            aria-label={`Overview, ${plan.insights.length + 1} of ${totalCards}`}
+          >
             <div className={cn(card, "border-transparent bg-foreground text-background")}>
               <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-widest text-background/65">
                 <span>The big picture</span>
@@ -275,7 +319,7 @@ export function PlanPanel({ className }: { className?: string }) {
               <CarouselItem
                 key={item.missionId}
                 className={slide}
-                aria-label={`${item.title}, ${index + 2} of ${totalCards}`}
+                aria-label={`${item.title}, ${plan.insights.length + index + 2} of ${totalCards}`}
               >
                 <article className={card}>
                   <div className="flex items-center justify-between gap-2">
@@ -370,47 +414,6 @@ export function PlanPanel({ className }: { className?: string }) {
               </CarouselItem>
             );
           })}
-
-          {plan.insights.map((insight, index) => (
-            <CarouselItem
-              key={`${insight.kind}-${index}`}
-              className={slide}
-              aria-label={`Insight, ${ordered.length + index + 2} of ${totalCards}`}
-            >
-              <article className={cn(card, "border-brand/10 bg-brand-soft")}>
-                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-brand">
-                  <Lightbulb className="size-4" aria-hidden="true" />
-                  Worth a thought
-                </div>
-                <h3 className="mt-5 text-[23px] font-semibold leading-tight tracking-tight">
-                  {insightTitles[insight.kind] ?? "See the bigger picture."}
-                </h3>
-                <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                  <BriefCopy
-                    key={insight.text}
-                    text={insight.text}
-                    className="text-foreground/70"
-                  />
-                  <div className="mt-4 space-y-1">
-                    {insight.missionIds.map((id) => {
-                      const related = plan.items.find((item) => item.missionId === id);
-                      return related ? (
-                        <Link
-                          key={id}
-                          to="/wishlist/$id"
-                          params={{ id }}
-                          className="flex items-center justify-between gap-2 rounded-lg py-1.5 text-[12px] font-medium text-brand hover:underline"
-                        >
-                          <span className="truncate">{related.title}</span>
-                          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
-                        </Link>
-                      ) : null;
-                    })}
-                  </div>
-                </div>
-              </article>
-            </CarouselItem>
-          ))}
         </CarouselContent>
 
         <div className="mt-3 flex items-center justify-between gap-4 text-[11px] text-muted-foreground">

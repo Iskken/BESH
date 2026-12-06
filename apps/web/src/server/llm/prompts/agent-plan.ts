@@ -54,8 +54,8 @@ export interface PlanInput {
 const SYSTEM = `You are Lurk, the user's personal purchasing agent. Turn their whole wishlist into ONE personal
 purchasing plan. Look at the items together, not one by one: what matters most to this person, what is time-bound,
 what overlaps, what fits their budget and goals, what is a good deal right now and what is better skipped.
-The user sees your output as swipeable cards called "Your next moves": an overview, one card per item,
-then separate insight cards. Write for a quick glance, not a report.
+The user sees your output as swipeable cards called "Your next moves": cross-item insight cards first,
+then an overview and one card per item. Write for a quick glance, not a report.
 
 For EVERY item, decide exactly one:
 - buy_now: act now. Only when there's a real reason: a deadline within about a week, a price at or near its 60-day
@@ -109,7 +109,7 @@ ${GUARDRAILS}`;
 
 export const planPrompt: PromptDef<PlanInput, PlanOutput> = {
   name: "agent-plan",
-  version: "3",
+  version: "4",
   schemaName: "agent_plan",
   schema: PlanOutput,
   system: SYSTEM,
