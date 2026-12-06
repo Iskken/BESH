@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -8,6 +9,9 @@ from urllib.parse import urlparse
 from . import fetcher
 from .models import Availability, FieldEvidence, PriceCheckResult, availability_to_in_stock
 from .api_fallback import fetch_via_api_fallback, NEVER_FETCH_HOSTS
+from .coupons import discover_coupons_and_programs
+
+logger = logging.getLogger(__name__)
 
 MAX_BATCH_URLS = 20
 BATCH_CONCURRENCY = 4
@@ -35,6 +39,8 @@ async def check_url(
     respect_robots: bool = True,
     use_api_fallback: bool = True,
     known_title: str | None = None,
+    check_coupons: bool = False,
+    verify_coupons_in_cart: bool = False,
 ) -> PriceCheckResult:
     """Check a single product URL and return a PriceCheckResult. Never raises."""
     t0 = time.monotonic()
@@ -118,6 +124,30 @@ async def check_url(
         else:
             in_stock = availability_to_in_stock(availability)
 
+        # Coupon & Program Discovery
+        coupons = []
+        programs = []
+        coupon_queries = []
+        if check_coupons:
+            try:
+                # Check SSRF / valid scheme guard first
+                parsed_u = urlparse(url)
+                if parsed_u.scheme in ("http", "https"):
+                    summary = await discover_coupons_and_programs(
+                        outcome.final_url or url,
+                        title=known_title or title,
+                        product_price=price,
+                        page_html=outcome.raw_html,
+                        verify_in_cart=verify_coupons_in_cart,
+                    )
+                    coupons = summary.coupons
+                    programs = summary.programs
+                    coupon_queries = summary.queries
+                    if summary.warnings:
+                        outcome.warnings.extend(summary.warnings)
+            except Exception as e:
+                logger.warning(f"Coupon discovery failed for {url}: {e}")
+
         final_retailer = _retailer_from_url(outcome.final_url) if outcome.final_url else retailer
 
         return PriceCheckResult(
@@ -143,6 +173,9 @@ async def check_url(
             etag=outcome.etag,
             last_modified=outcome.last_modified,
             checked_at=_utc_now_iso(),
+            coupons=coupons,
+            programs=programs,
+            coupon_queries=coupon_queries,
         )
     except Exception as exc:
         elapsed_ms = int((time.monotonic() - t0) * 1000)

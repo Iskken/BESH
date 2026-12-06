@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import engine
-from .models import FieldEvidence, PriceCheckResult
+from .models import FieldEvidence, PriceCheckResult, CouponCheckSummary
+from .coupons import discover_coupons_and_programs
 
 STATIC_INDEX = Path(__file__).resolve().parent.parent / "static" / "index.html"
 
@@ -25,6 +26,8 @@ class CheckRequest(BaseModel):
     respect_robots: bool = True
     use_api_fallback: bool = True
     known_title: str | None = None
+    check_coupons: bool = False
+    verify_coupons_in_cart: bool = False
 
 
 class BatchCheckRequest(BaseModel):
@@ -34,6 +37,15 @@ class BatchCheckRequest(BaseModel):
     use_browser: bool = True
     respect_robots: bool = True
     use_api_fallback: bool = True
+    check_coupons: bool = False
+    verify_coupons_in_cart: bool = False
+
+
+class CouponApiRequest(BaseModel):
+    url: str = Field(..., min_length=1)
+    title: str | None = None
+    product_price: float | None = None
+    verify_in_cart: bool = False
 
 
 def _validate_http_url(raw_url: str) -> str | None:
@@ -131,6 +143,27 @@ async def check_single(req: CheckRequest) -> PriceCheckResult:
         respect_robots=req.respect_robots,
         use_api_fallback=req.use_api_fallback,
         known_title=req.known_title,
+        check_coupons=req.check_coupons,
+        verify_coupons_in_cart=req.verify_coupons_in_cart,
+    )
+
+
+@app.post("/api/coupons", response_model=CouponCheckSummary)
+async def check_coupons_endpoint(req: CouponApiRequest) -> CouponCheckSummary:
+    """Discover and verify coupons and store programs for a given URL."""
+    cleaned = req.url.strip()
+    err = _validate_http_url(cleaned)
+    if err is not None:
+        return CouponCheckSummary(
+            url=cleaned,
+            retailer=_retailer_from_url(cleaned),
+            warnings=[err],
+        )
+    return await discover_coupons_and_programs(
+        cleaned,
+        title=req.title,
+        product_price=req.product_price,
+        verify_in_cart=req.verify_in_cart,
     )
 
 
@@ -156,6 +189,8 @@ async def check_batch(req: BatchCheckRequest) -> list[PriceCheckResult]:
             use_browser=req.use_browser,
             respect_robots=req.respect_robots,
             use_api_fallback=req.use_api_fallback,
+            check_coupons=req.check_coupons,
+            verify_coupons_in_cart=req.verify_coupons_in_cart,
         )
         for idx, res in zip(valid_indices, checked):
             results[idx] = res

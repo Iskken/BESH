@@ -29,6 +29,54 @@ class FieldEvidence(BaseModel):
     raw_value: str | None = None
 
 
+CouponStatus = Literal[
+    "confirmed_in_cart",
+    "found_unverified",
+    "requires_account",
+    "rejected",
+    "expired",
+    "not_applicable",
+]
+
+ProgramType = Literal[
+    "loyalty_club",
+    "newsletter",
+    "student",
+    "first_order",
+    "app_only",
+    "cashback",
+    "other",
+]
+
+class CouponInfo(BaseModel):
+    code: str
+    discount_text: str | None = None
+    min_spend: float | None = None
+    expires_at: str | None = None
+    source_url: str | None = None
+    raw_snippet: str | None = None
+    status: CouponStatus = "found_unverified"
+    active: bool = True
+    discounted_price: float | None = None
+    checked_note: str | None = None
+
+class StoreProgramInfo(BaseModel):
+    name: str
+    program_type: ProgramType = "other"
+    benefit_text: str | None = None
+    official_url: str
+    active: bool = True
+    checked_note: str | None = None
+
+class CouponCheckSummary(BaseModel):
+    url: str
+    retailer: str
+    queries: list[str] = Field(default_factory=list)
+    coupons: list[CouponInfo] = Field(default_factory=list)
+    programs: list[StoreProgramInfo] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
 class PriceCheckResult(BaseModel):
     url: str
     final_url: str
@@ -52,6 +100,9 @@ class PriceCheckResult(BaseModel):
     etag: str | None = None
     last_modified: str | None = None
     checked_at: str
+    coupons: list[CouponInfo] = Field(default_factory=list)
+    programs: list[StoreProgramInfo] = Field(default_factory=list)
+    coupon_queries: list[str] = Field(default_factory=list)
 
 
 def availability_to_in_stock(availability: Availability) -> bool | None:

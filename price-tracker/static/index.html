@@ -511,6 +511,99 @@
       font-size: 1rem;
       font-weight: 700;
     }
+
+    .coupon-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .coupon-subgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 10px;
+    }
+
+    .coupon-group-title {
+      margin: 0 0 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-soft);
+    }
+
+    .coupon-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .coupon-item {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.86rem;
+    }
+
+    .coupon-item-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .code-badge {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 700;
+      font-size: 0.86rem;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.03em;
+    }
+
+    .coupon-meta-line {
+      color: var(--text-muted);
+      font-size: 0.83rem;
+      margin-top: 3px;
+      word-break: break-word;
+    }
+
+    .coupon-meta-line a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .coupon-meta-line a:hover {
+      text-decoration: underline;
+    }
+
+    .coupon-disabled-details {
+      margin-top: 12px;
+      margin-bottom: 0;
+      box-shadow: none;
+      background: var(--surface-muted);
+      padding: 10px 14px;
+    }
+
+    .coupon-queries-line {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      word-break: break-word;
+    }
   </style>
 </head>
 <body>
@@ -542,6 +635,14 @@
             <input type="checkbox" id="useApiFallback" checked />
             API fallback (SerpApi/DataForSEO)
           </label>
+          <label>
+            <input type="checkbox" id="checkCoupons" checked />
+            Check coupons &amp; programs (Agent + API)
+          </label>
+          <label>
+            <input type="checkbox" id="verifyCouponsInCart" />
+            Verify in cart
+          </label>
         </div>
       </div>
 
@@ -570,6 +671,7 @@
 
       <div class="samples">
         <span class="samples-label">Samples:</span>
+        <button type="button" class="sample-btn" data-url="https://www.alza.hu/EN/samsung-galaxy-s26-ultra-12gb-512gb-black-d13242132.htm">Alza</button>
         <button type="button" class="sample-btn" data-url="https://www.emag.hu/garmin-venu-3s-okosora-elefantcsont-kremarany-szilikon-szijjal-010-02785-04/pd/DWG4FYYBM">eMAG</button>
         <button type="button" class="sample-btn" data-url="https://www.pcx.hu/garmin-venu-3s-elefantcsont-kremarany-szilikon-szijjal-okosora-010-02785-04-596899">PCX</button>
         <button type="button" class="sample-btn" data-url="https://www.notebook.hu/garmin-venu-3s-okosora-francia-szurke-kremarany-szilikon-szijjal-505365-363039">Notebook.hu</button>
@@ -618,6 +720,31 @@
           <div id="stock-sub" class="price-sub"></div>
         </div>
       </div>
+
+      <section id="coupons-section" class="panel hidden">
+        <div class="section-header">
+          <h2 class="section-title">Coupons &amp; Loyalty Programs</h2>
+          <label class="coupon-toggle-label">
+            <input type="checkbox" id="hideDisabledCoupons" />
+            Hide disabled
+          </label>
+        </div>
+        <div class="coupon-subgrid">
+          <div>
+            <h3 class="coupon-group-title">Active Coupons</h3>
+            <div id="active-coupons-list" class="coupon-list"></div>
+          </div>
+          <div>
+            <h3 class="coupon-group-title">Store Loyalty &amp; Discount Programs</h3>
+            <div id="active-programs-list" class="coupon-list"></div>
+          </div>
+        </div>
+        <details id="disabled-coupons-details" class="coupon-disabled-details hidden">
+          <summary id="disabled-coupons-summary">Auto-Disabled / Not Applicable</summary>
+          <div id="disabled-coupons-list" class="coupon-list" style="margin-top: 10px;"></div>
+        </details>
+        <div id="coupon-queries-line" class="coupon-queries-line hidden"></div>
+      </section>
 
       <div class="panel meta-bar">
         <div class="meta-top">
@@ -747,7 +874,15 @@
         copyJsonBtn: document.getElementById("copy-json-btn"),
         historyPanel: document.getElementById("history-panel"),
         historyTbody: document.getElementById("history-tbody"),
-        clearHistoryBtn: document.getElementById("clear-history-btn")
+        clearHistoryBtn: document.getElementById("clear-history-btn"),
+        couponsSection: document.getElementById("coupons-section"),
+        hideDisabledCoupons: document.getElementById("hideDisabledCoupons"),
+        activeCouponsList: document.getElementById("active-coupons-list"),
+        activeProgramsList: document.getElementById("active-programs-list"),
+        disabledCouponsDetails: document.getElementById("disabled-coupons-details"),
+        disabledCouponsSummary: document.getElementById("disabled-coupons-summary"),
+        disabledCouponsList: document.getElementById("disabled-coupons-list"),
+        couponQueriesLine: document.getElementById("coupon-queries-line")
       };
 
       let mode = "single";
@@ -933,7 +1068,227 @@
           diagLines.push("Error: " + res.error_detail);
         }
         el.evWarnings.textContent = diagLines.length > 0 ? diagLines.join("\n") : "None";
+        renderCouponsSection(res);
         el.rawJson.textContent = JSON.stringify(res, null, 2);
+      }
+
+      function createSafeLink(url, label) {
+        if (!isSafeHttpUrl(url)) return null;
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = label || url;
+        return a;
+      }
+
+      function couponStatusClass(status) {
+        if (status === "confirmed_in_cart") return "badge-green";
+        if (status === "found_unverified" || status === "requires_account") return "badge-amber";
+        if (status === "rejected" || status === "expired") return "badge-red";
+        return "badge-gray";
+      }
+
+      function renderCouponsSection(res) {
+        const coupons = Array.isArray(res.coupons) ? res.coupons : [];
+        const programs = Array.isArray(res.programs) ? res.programs : [];
+        const queries = Array.isArray(res.coupon_queries) ? res.coupon_queries : [];
+        const checkCouponsChecked = document.getElementById("checkCoupons").checked;
+
+        if (!checkCouponsChecked && coupons.length === 0 && programs.length === 0 && queries.length === 0) {
+          el.couponsSection.classList.add("hidden");
+          return;
+        }
+        el.couponsSection.classList.remove("hidden");
+
+        const activeCoupons = coupons.filter((c) => c.active !== false);
+        const activePrograms = programs.filter((p) => p.active !== false);
+        const disabledCoupons = coupons.filter((c) => c.active === false);
+        const disabledPrograms = programs.filter((p) => p.active === false);
+
+        el.activeCouponsList.replaceChildren();
+        if (activeCoupons.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "hint";
+          empty.textContent = "No active coupons found.";
+          el.activeCouponsList.appendChild(empty);
+        } else {
+          for (const c of activeCoupons) {
+            const card = document.createElement("div");
+            card.className = "coupon-item";
+
+            const top = document.createElement("div");
+            top.className = "coupon-item-top";
+
+            const codeBadge = document.createElement("span");
+            codeBadge.className = "code-badge";
+            codeBadge.textContent = c.code || "";
+
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "btn-secondary";
+            copyBtn.textContent = "Copy";
+            copyBtn.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(c.code || "");
+                copyBtn.textContent = "Copied!";
+                setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200);
+              } catch {
+                copyBtn.textContent = "Failed";
+                setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200);
+              }
+            });
+
+            const statusBadge = document.createElement("span");
+            statusBadge.className = "badge " + couponStatusClass(c.status);
+            statusBadge.textContent = c.status || "found_unverified";
+
+            top.append(codeBadge, copyBtn, statusBadge);
+            card.appendChild(top);
+
+            const detailsParts = [];
+            if (c.discount_text) detailsParts.push("Discount: " + c.discount_text);
+            if (c.min_spend !== null && c.min_spend !== undefined) {
+              detailsParts.push("Min spend: " + (formatAmount(c.min_spend, res.currency) || String(c.min_spend)));
+            }
+            if (c.status === "confirmed_in_cart" && c.discounted_price !== null && c.discounted_price !== undefined) {
+              detailsParts.push("Cart price: " + (formatAmount(c.discounted_price, res.currency) || String(c.discounted_price)));
+            }
+            if (detailsParts.length > 0) {
+              const infoLine = document.createElement("div");
+              infoLine.className = "coupon-meta-line";
+              infoLine.textContent = detailsParts.join(" | ");
+              card.appendChild(infoLine);
+            }
+
+            if (c.raw_snippet) {
+              const snip = document.createElement("div");
+              snip.className = "coupon-meta-line";
+              snip.textContent = c.raw_snippet;
+              card.appendChild(snip);
+            }
+
+            if (c.source_url) {
+              const srcLine = document.createElement("div");
+              srcLine.className = "coupon-meta-line";
+              const linkEl = createSafeLink(c.source_url, c.source_url);
+              if (linkEl) {
+                srcLine.appendChild(linkEl);
+                card.appendChild(srcLine);
+              }
+            }
+
+            el.activeCouponsList.appendChild(card);
+          }
+        }
+
+        el.activeProgramsList.replaceChildren();
+        if (activePrograms.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "hint";
+          empty.textContent = "No store programs discovered.";
+          el.activeProgramsList.appendChild(empty);
+        } else {
+          for (const p of activePrograms) {
+            const card = document.createElement("div");
+            card.className = "coupon-item";
+
+            const top = document.createElement("div");
+            top.className = "coupon-item-top";
+
+            const nameEl = document.createElement("strong");
+            nameEl.textContent = p.name || "Store Program";
+
+            const typeBadge = document.createElement("span");
+            typeBadge.className = "badge badge-gray";
+            typeBadge.textContent = p.program_type || "other";
+
+            top.append(nameEl, typeBadge);
+            card.appendChild(top);
+
+            if (p.benefit_text) {
+              const benefitLine = document.createElement("div");
+              benefitLine.className = "coupon-meta-line";
+              benefitLine.textContent = p.benefit_text;
+              card.appendChild(benefitLine);
+            }
+
+            if (p.checked_note) {
+              const noteLine = document.createElement("div");
+              noteLine.className = "coupon-meta-line";
+              noteLine.textContent = p.checked_note;
+              card.appendChild(noteLine);
+            }
+
+            if (p.official_url) {
+              const urlLine = document.createElement("div");
+              urlLine.className = "coupon-meta-line";
+              const linkEl = createSafeLink(p.official_url, p.official_url);
+              if (linkEl) {
+                urlLine.appendChild(linkEl);
+                card.appendChild(urlLine);
+              }
+            }
+
+            el.activeProgramsList.appendChild(card);
+          }
+        }
+
+        const totalDisabled = disabledCoupons.length + disabledPrograms.length;
+        el.disabledCouponsList.replaceChildren();
+        if (el.hideDisabledCoupons.checked || totalDisabled === 0) {
+          el.disabledCouponsDetails.classList.add("hidden");
+        } else {
+          el.disabledCouponsDetails.classList.remove("hidden");
+          el.disabledCouponsSummary.textContent = "Auto-Disabled / Not Applicable (" + totalDisabled + ")";
+
+          for (const c of disabledCoupons) {
+            const item = document.createElement("div");
+            item.className = "coupon-item";
+            const top = document.createElement("div");
+            top.className = "coupon-item-top";
+            const codeBadge = document.createElement("span");
+            codeBadge.className = "code-badge";
+            codeBadge.textContent = c.code || "";
+            const stBadge = document.createElement("span");
+            stBadge.className = "badge " + couponStatusClass(c.status);
+            stBadge.textContent = c.status || "disabled";
+            top.append(codeBadge, stBadge);
+            item.appendChild(top);
+            const note = document.createElement("div");
+            note.className = "coupon-meta-line";
+            note.textContent = c.checked_note || "Auto-disabled";
+            item.appendChild(note);
+            el.disabledCouponsList.appendChild(item);
+          }
+
+          for (const p of disabledPrograms) {
+            const item = document.createElement("div");
+            item.className = "coupon-item";
+            const top = document.createElement("div");
+            top.className = "coupon-item-top";
+            const nameEl = document.createElement("strong");
+            nameEl.textContent = p.name || "Program";
+            const stBadge = document.createElement("span");
+            stBadge.className = "badge badge-red";
+            stBadge.textContent = "disabled";
+            top.append(nameEl, stBadge);
+            item.appendChild(top);
+            const note = document.createElement("div");
+            note.className = "coupon-meta-line";
+            note.textContent = p.checked_note || "Auto-disabled";
+            item.appendChild(note);
+            el.disabledCouponsList.appendChild(item);
+          }
+        }
+
+        if (queries.length > 0) {
+          el.couponQueriesLine.textContent = "Agent Queries: " + queries.join(" | ");
+          el.couponQueriesLine.classList.remove("hidden");
+        } else {
+          el.couponQueriesLine.textContent = "";
+          el.couponQueriesLine.classList.add("hidden");
+        }
       }
 
       function renderBatchTable(results) {
@@ -1050,7 +1405,9 @@
               url: trimmed,
               use_browser: el.optBrowser.checked,
               respect_robots: el.optRobots.checked,
-              use_api_fallback: document.getElementById("useApiFallback").checked
+              use_api_fallback: document.getElementById("useApiFallback").checked,
+              check_coupons: document.getElementById("checkCoupons").checked,
+              verify_coupons_in_cart: document.getElementById("verifyCouponsInCart").checked
             })
           });
           if (!resp.ok) {
@@ -1100,7 +1457,9 @@
               urls,
               use_browser: el.optBrowser.checked,
               respect_robots: el.optRobots.checked,
-              use_api_fallback: document.getElementById("useApiFallback").checked
+              use_api_fallback: document.getElementById("useApiFallback").checked,
+              check_coupons: document.getElementById("checkCoupons").checked,
+              verify_coupons_in_cart: document.getElementById("verifyCouponsInCart").checked
             })
           });
           if (!resp.ok) {
@@ -1161,6 +1520,12 @@
         history = [];
         saveHistory();
         renderHistory();
+      });
+
+      el.hideDisabledCoupons.addEventListener("change", () => {
+        if (currentResult) {
+          renderCouponsSection(currentResult);
+        }
       });
 
       renderHistory();

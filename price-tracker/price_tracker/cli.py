@@ -72,6 +72,20 @@ def format_result_human(res: PriceCheckResult) -> str:
             f"              {_format_evidence('stock', res.stock_evidence)}",
         ]
     )
+    if res.coupons:
+        active_coupons = [c for c in res.coupons if c.active]
+        inactive_coupons = [c for c in res.coupons if not c.active]
+        lines.append(f"Coupons:      {len(active_coupons)} active, {len(inactive_coupons)} disabled")
+        for c in active_coupons:
+            disc = f" ({c.discount_text})" if c.discount_text else ""
+            lines.append(f"  - [{c.code}]{disc} status={c.status}")
+    if res.programs:
+        active_progs = [p for p in res.programs if p.active]
+        lines.append(f"Store Programs: {len(active_progs)} active")
+        for p in active_progs:
+            lines.append(f"  - {p.name} ({p.program_type}): {p.official_url}")
+    if res.coupon_queries:
+        lines.append(f"Agent Queries: {', '.join(res.coupon_queries)}")
     if res.warnings:
         lines.append(f"Warnings:     {'; '.join(res.warnings)}")
     if res.error_detail:
@@ -98,16 +112,32 @@ async def _run(
     use_browser: bool,
     respect_robots: bool,
     use_api_fallback: bool,
+    check_coupons: bool,
+    verify_coupons_in_cart: bool,
 ) -> list[PriceCheckResult]:
     try:
         if not is_batch:
-            return [await engine.check_url(urls[0], use_browser=use_browser, respect_robots=respect_robots, use_api_fallback=use_api_fallback)]
+            return [await engine.check_url(
+                urls[0],
+                use_browser=use_browser,
+                respect_robots=respect_robots,
+                use_api_fallback=use_api_fallback,
+                check_coupons=check_coupons,
+                verify_coupons_in_cart=verify_coupons_in_cart,
+            )]
 
         results: list[PriceCheckResult] = []
         for start in range(0, len(urls), 20):
             chunk = urls[start : start + 20]
             results.extend(
-                await engine.check_urls(chunk, use_browser=use_browser, respect_robots=respect_robots, use_api_fallback=use_api_fallback)
+                await engine.check_urls(
+                    chunk,
+                    use_browser=use_browser,
+                    respect_robots=respect_robots,
+                    use_api_fallback=use_api_fallback,
+                    check_coupons=check_coupons,
+                    verify_coupons_in_cart=verify_coupons_in_cart,
+                )
             )
         return results
     finally:
@@ -127,6 +157,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ignore-robots", action="store_true", help="Ignore robots.txt restrictions.")
     parser.add_argument("--batch", type=Path, metavar="FILE", help="Text file with one URL per line.")
     parser.add_argument("--no-api-fallback", action="store_true", help="Disable API fallback.")
+    parser.add_argument("--coupons", action="store_true", help="Discover and verify coupons and store loyalty programs.")
+    parser.add_argument("--verify-cart", action="store_true", help="Try verifying coupons in browser guest cart.")
     parser.add_argument("--sync-db", action="store_true", help="Run database sync of due offers.")
     parser.add_argument("--limit", type=int, default=200, help="Limit for database sync.")
     return parser
@@ -169,6 +201,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             use_browser=not args.no_browser,
             respect_robots=not args.ignore_robots,
             use_api_fallback=not args.no_api_fallback,
+            check_coupons=args.coupons,
+            verify_coupons_in_cart=args.verify_cart,
         )
     )
 
