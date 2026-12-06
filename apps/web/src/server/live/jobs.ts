@@ -5,8 +5,9 @@ import { logEvent } from "../log";
 import { discover, REDISCOVER_AFTER_MS } from "../providers/live";
 import { runMission } from "../pipeline/mission";
 import { notifyPriceDrop, priceDropBaseline } from "../notify";
-import { fetchProductPage } from "./fetch";
-import { nextCheckAt, readingOf, recordObservation } from "./store";
+import { fetchPriceViaApiFallback } from "./api-fallback";
+import { fetchProductPage, isNeverFetchHost } from "./fetch";
+import { hostOf, nextCheckAt, readingOf, recordObservation, type Reading } from "./store";
 
 /**
  * Background price tracking (architecture §6.8). The daily Vercel Cron and "Recheck now" run the
@@ -118,23 +119,36 @@ export async function recheckDue(limit: number, deadlineMs: number, missionId?: 
     const page = await fetchProductPage(offer.canonicalUrl ?? offer.url, { etag: row.etag, lastModified: row.lastModified });
     sum.checked++;
     const now = nowIso();
+    let reading: Reading | null = null;
     if (!page.ok) {
-      const failCount = row.failCount + 1;
-      const status = failCount >= BROKEN_AFTER_FAILURES ? "broken" : failCount >= STALE_AFTER_FAILURES ? "stale" : "ok";
-      await db
-        .update(schema.trackedOffers)
-        .set({ failCount, status, lastError: `${page.reason}: ${page.detail}`, lastCheckedAt: now, nextCheckAt: nextCheckAt(), claimedUntil: null })
-        .where(eq(schema.trackedOffers.id, row.id));
-      sum.failed++;
-      if (row.status !== status) affected.add(row.missionId);
-      logEvent("live.recheck_failed", { offerId: offer.id, reason: page.reason });
-      return;
-    }
-    let reading = page.notModified ? null : readingOf(page.product);
-    if (page.notModified) {
-      // 304: unchanged. Re-confirm the last reading only if it's older than 24 h (recordObservation decides).
-      const [last] = await db.select().from(schema.priceObservations).where(eq(schema.priceObservations.offerId, offer.id)).orderBy(desc(schema.priceObservations.seq)).limit(1);
-      reading = last ? { price: last.price, shipping: last.shipping, inStock: last.inStock } : null;
+      const targetUrl = offer.canonicalUrl ?? offer.url;
+      const fallbackEligible = page.reason === "blocked" || page.reason === "no_product_data" || page.reason === "timeout" || page.reason === "error";
+      if (fallbackEligible && !isNeverFetchHost(hostOf(targetUrl))) {
+        const fb = await fetchPriceViaApiFallback(targetUrl, offer.title).catch(() => null);
+        if (fb) {
+          reading = fb.reading;
+          logEvent("live.recheck_fallback", { offerId: offer.id, via: fb.sourceLabel, reason: page.reason });
+        }
+      }
+      if (!reading) {
+        const failCount = row.failCount + 1;
+        const status = failCount >= BROKEN_AFTER_FAILURES ? "broken" : failCount >= STALE_AFTER_FAILURES ? "stale" : "ok";
+        await db
+          .update(schema.trackedOffers)
+          .set({ failCount, status, lastError: `${page.reason}: ${page.detail}`, lastCheckedAt: now, nextCheckAt: nextCheckAt(), claimedUntil: null })
+          .where(eq(schema.trackedOffers.id, row.id));
+        sum.failed++;
+        if (row.status !== status) affected.add(row.missionId);
+        logEvent("live.recheck_failed", { offerId: offer.id, reason: page.reason });
+        return;
+      }
+    } else {
+      reading = page.notModified ? null : readingOf(page.product);
+      if (page.notModified) {
+        // 304: unchanged. Re-confirm the last reading only if it's older than 24 h (recordObservation decides).
+        const [last] = await db.select().from(schema.priceObservations).where(eq(schema.priceObservations.offerId, offer.id)).orderBy(desc(schema.priceObservations.seq)).limit(1);
+        reading = last ? { price: last.price, shipping: last.shipping, inStock: last.inStock } : null;
+      }
     }
     if (reading) {
       if (!baselines.has(row.missionId)) baselines.set(row.missionId, await priceDropBaseline(row.missionId));
@@ -154,7 +168,7 @@ export async function recheckDue(limit: number, deadlineMs: number, missionId?: 
         lastCheckedAt: now,
         nextCheckAt: nextCheckAt(),
         claimedUntil: null,
-        ...(page.notModified ? {} : { etag: page.etag, lastModified: page.lastModified }),
+        ...(!page.ok || page.notModified ? {} : { etag: page.etag, lastModified: page.lastModified }),
       })
       .where(eq(schema.trackedOffers.id, row.id));
   });
@@ -212,12 +226,14 @@ export async function rediscover(limit: number, deadlineMs: number, missionId?: 
   return sum;
 }
 
-/** Cron entry point: rechecks first (cheap, no SerpApi), then discovery with the time left. */
+/** Cron entry point: rechecks tracked pages (price tracking only unless LIVE_DAILY_REDISCOVER=on). */
 export async function runDaily(deadlineMs: number): Promise<DailySummary> {
   const r = await recheckDue(500, deadlineMs, undefined, { lookaheadMs: DAILY_LOOKAHEAD_MS });
-  // rediscover itself skips (and counts) every mission it has no time left for.
-  const d = await rediscover(20, deadlineMs);
-  return { checked: r.checked, changed: r.changed, failed: r.failed, newStores: d.newStores, skippedForDeadline: r.skippedForDeadline + d.skippedForDeadline };
+  if (process.env.LIVE_DAILY_REDISCOVER === "on") {
+    const d = await rediscover(20, deadlineMs);
+    return { checked: r.checked, changed: r.changed, failed: r.failed, newStores: d.newStores, skippedForDeadline: r.skippedForDeadline + d.skippedForDeadline };
+  }
+  return { checked: r.checked, changed: r.changed, failed: r.failed, newStores: 0, skippedForDeadline: r.skippedForDeadline };
 }
 
 /**

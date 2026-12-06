@@ -2,10 +2,10 @@
 # Vercel Hobby crons run at most daily, so GitHub runs them every 5 minutes (it may delay runs when busy).
 # Needs the repository secret LURK_CRON_SECRET (= CRON_SECRET on Vercel) and, optionally, the variable
 # LURK_APP_URL (defaults to the production app).
-name: Agent checks
+name: Daily price tracking (19:00 CET)
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "0 18 * * *"
   workflow_dispatch:
 jobs:
   tick:
@@ -16,4 +16,4 @@ jobs:
         run: |
           curl -fsS --max-time 300 \
             -H "Authorization: Bearer ${{ secrets.LURK_CRON_SECRET }}" \
-            "${{ vars.LURK_APP_URL || 'https://lurk-omega.vercel.app' }}/api/cron/agent"
+            "${{ vars.LURK_APP_URL || 'https://lurk-omega.vercel.app' }}/api/cron/daily"
