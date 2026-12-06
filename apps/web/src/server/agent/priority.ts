@@ -30,28 +30,46 @@ export function priorityInput(ctx: AgentContext, mode: "new" | "all" = "new"): P
 export async function prioritize(ctx: AgentContext, mode: "new" | "all" = "new"): Promise<{ output: PriorityOutput; fallbackUsed: boolean }> {
   const input = priorityInput(ctx, mode);
   if (!input.items.length) return { output: { items: [] }, fallbackUsed: false };
-  const ids = new Set(input.items.map((i) => i.missionId));
-  const r = await runPrompt(prioritizePrompt, input, {
-    fallback: () => fallbackPriorities(input),
+
+  const db = await getDb();
+  const userSet = new Set(ctx.items.filter((i) => i.priority?.setBy === "user").map((i) => i.missionId));
+  const noCommentItems = input.items.filter((i) => !(i.comment ?? "").trim());
+  const withCommentItems = input.items.filter((i) => !!(i.comment ?? "").trim());
+
+  const noCommentOut: PriorityOutput["items"] = [];
+  for (const i of noCommentItems) {
+    const outItem = { missionId: i.missionId, bucket: "unsorted" as const, reason: "No comment, so no intent to go on.", deadline: null };
+    noCommentOut.push(outItem);
+    if (userSet.has(i.missionId)) continue;
+    const row = { ...outItem, setBy: "agent" as const, updatedAt: nowIso() };
+    await db.insert(schema.itemPriorities).values(row).onConflictDoUpdate({ target: schema.itemPriorities.missionId, set: row });
+  }
+
+  if (withCommentItems.length === 0) {
+    return { output: { items: noCommentOut }, fallbackUsed: false };
+  }
+
+  const withCommentInput: PriorityInput = { ...input, items: withCommentItems };
+  const withCommentIds = new Set(withCommentItems.map((i) => i.missionId));
+  const r = await runPrompt(prioritizePrompt, withCommentInput, {
+    fallback: () => fallbackPriorities(withCommentInput),
     postCheck: (o) => {
       const seen = new Set(o.items.map((x) => x.missionId));
-      if ([...ids].some((id) => !seen.has(id))) return "missing items";
-      if (o.items.some((x) => !ids.has(x.missionId))) return "unknown missionId";
+      if ([...withCommentIds].some((id) => !seen.has(id))) return "missing items";
+      if (o.items.some((x) => !withCommentIds.has(x.missionId))) return "unknown missionId";
       if (o.items.some((x) => x.deadline != null && !/^\d{4}-\d{2}-\d{2}$/.test(x.deadline))) return "bad deadline format";
       return null;
     },
   });
-  // No comment means no intent: always unsorted, whatever the model said.
-  const noIntent = new Set(input.items.filter((i) => !(i.comment ?? "").trim()).map((i) => i.missionId));
-  const db = await getDb();
-  const userSet = new Set(ctx.items.filter((i) => i.priority?.setBy === "user").map((i) => i.missionId));
+
   for (const x of r.output.items) {
     if (userSet.has(x.missionId)) continue;
-    const bucket = noIntent.has(x.missionId) ? "unsorted" : x.bucket;
-    const row = { missionId: x.missionId, bucket, reason: x.reason, deadline: x.deadline, setBy: "agent" as const, updatedAt: nowIso() };
+    const row = { missionId: x.missionId, bucket: x.bucket, reason: x.reason, deadline: x.deadline, setBy: "agent" as const, updatedAt: nowIso() };
     await db.insert(schema.itemPriorities).values(row).onConflictDoUpdate({ target: schema.itemPriorities.missionId, set: row });
   }
-  return { output: r.output, fallbackUsed: r.fallbackUsed };
+
+  const byId = new Map([...noCommentOut, ...r.output.items].map((x) => [x.missionId, x]));
+  return { output: { items: input.items.map((i) => byId.get(i.missionId)!) }, fallbackUsed: r.fallbackUsed };
 }
 
 /** The user moved an item by hand (e.g. from Telegram). */

@@ -35,9 +35,12 @@ export class OpenAiAdapter implements LlmAdapter {
    * prompt's small answer budget they used it all and returned no content. Ask for low effort, and give
    * the thinking its own room on top of the answer budget.
    */
-  private reasoning(): { reasoning_effort?: "low"; extraTokens: number } {
+  private reasoning(): { reasoning_effort?: "low" | "medium" | "high"; extraTokens: number } {
     const isReasoning = this.provider === "openai" && /^(gpt-5|o\d)/.test(this.model);
-    return isReasoning ? { reasoning_effort: "low", extraTokens: 4000 } : { extraTokens: 0 };
+    if (!isReasoning) return { extraTokens: 0 };
+    const envEffort = process.env.OPENAI_REASONING_EFFORT;
+    const effort: "low" | "medium" | "high" = envEffort === "medium" || envEffort === "high" ? envEffort : "low";
+    return { reasoning_effort: effort, extraTokens: 2000 };
   }
 
   async generateStructured<T>(args: GenerateArgs<T>): Promise<T> {
@@ -64,6 +67,8 @@ export class OpenAiAdapter implements LlmAdapter {
         latencyMs: Date.now() - started,
         inputTokens: res.usage?.prompt_tokens,
         outputTokens: res.usage?.completion_tokens,
+        cachedTokens: res.usage?.prompt_tokens_details?.cached_tokens ?? 0,
+        reasoningTokens: res.usage?.completion_tokens_details?.reasoning_tokens ?? 0,
       });
       const content = res.choices[0]?.message?.content;
       if (!content) throw new Error(`${this.provider} response had no content`);

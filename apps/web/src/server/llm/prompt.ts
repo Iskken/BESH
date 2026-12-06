@@ -10,6 +10,8 @@ export interface PromptDef<I, O> {
   buildUser(input: I): string;
   fake(input: I): O;
   maxTokens?: number;
+  /** Set false for live conversational prompts with timestamps so runPrompt skips useless DB cache reads/writes. */
+  cache?: boolean;
 }
 
 /** Guardrails that go into every system prompt (architecture §7.2). */
