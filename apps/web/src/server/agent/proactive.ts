@@ -221,6 +221,7 @@ export async function checkIn(userId: string, opts: { force?: boolean } = {}): P
   const input: CheckinInput = {
     now: ctx.now,
     userName: ctx.userName,
+    language: ctx.language,
     items: ctx.items.map((i) => {
       const saved = savedOffer(i);
       const cheapest = cheapestSame(i);

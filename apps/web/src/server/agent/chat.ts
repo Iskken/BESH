@@ -15,6 +15,7 @@ import { logEvent } from "../log";
 export function chatInput(ctx: AgentContext, message: string): ChatInput {
   return {
     now: ctx.now,
+    language: ctx.language,
     message,
     items: ctx.items.map((i) => {
       const saved = savedOffer(i);

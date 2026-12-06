@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { priceStats, totalOf, type PriceStats } from "./prices";
+import { getSetting } from "../settings";
 
 /** Everything the agent knows, loaded live from the database. Money is integer HUF; null = unknown. */
 
@@ -61,12 +62,16 @@ export interface PreferenceFact {
 export interface AgentContext {
   userId: string;
   userName: string;
+  /** The language set in the user's account (website profile); the agent replies in it. */
+  language: string;
   now: string;
   items: WishItem[];
   memory: MemoryFact[];
   preferences: PreferenceFact[];
   history: { role: "user" | "agent"; text: string; createdAt: string }[];
 }
+
+export const DEFAULT_LANGUAGE = "English";
 
 export async function loadContext(userId: string, nowMs = Date.now()): Promise<AgentContext> {
   const db = await getDb();
@@ -140,7 +145,13 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
   const history = (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.userId, userId)).orderBy(desc(schema.chatMessages.createdAt)).limit(20))
     .reverse().map((x) => ({ role: x.role, text: x.text, createdAt: x.createdAt }));
 
-  return { userId, userName: user?.name ?? "you", now: new Date(nowMs).toISOString(), items, memory, preferences, history };
+  let language = DEFAULT_LANGUAGE;
+  try {
+    language = (JSON.parse((await getSetting(`ui_profile:${userId}`)) ?? "{}") as { language?: string }).language || DEFAULT_LANGUAGE;
+  } catch {
+    // unreadable profile: keep the default
+  }
+  return { userId, userName: user?.name ?? "you", language, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
 }
 
 function hostOf(url: string): string {

@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { format, huf } from "@lurk/shared";
 import { getDb, schema } from "../db";
 import { newId, nowIso } from "../ids";
-import { loadContext, cheapestSame, savedOffer, type Bucket, type WishItem } from "../agent/context";
+import { loadContext, cheapestSame, savedOffer, DEFAULT_LANGUAGE, type Bucket, type WishItem } from "../agent/context";
 import { loadSearchOutcomes, type SearchOutcome } from "../search/discover";
 import { remember } from "../agent/memory";
 
@@ -118,6 +118,8 @@ export interface UiProfile {
   email: string;
   monthlyBudget: number | null;
   country: string;
+  /** Language the assistant replies in. */
+  language: string;
   currency: string;
   preferences: string[];
   retailers: string[];
@@ -134,7 +136,7 @@ export interface UiProfile {
 
 type Meta = { targetPrice?: number; occasion?: string; hidden?: boolean };
 type Capture = typeof schema.captures.$inferSelect;
-type ProfileExtra = Pick<UiProfile, "email" | "country" | "currency" | "monthlyBudget" | "preferences" | "retailers" | "notifications" | "telegramUsername">;
+type ProfileExtra = Pick<UiProfile, "email" | "country" | "language" | "currency" | "monthlyBudget" | "preferences" | "retailers" | "notifications" | "telegramUsername">;
 
 export const TG_USERNAME_MAP_KEY = "ui_tg_username_map";
 
@@ -316,6 +318,7 @@ export async function uiState(
     email: extra.email ?? "",
     monthlyBudget: extra.monthlyBudget ?? null,
     country: extra.country ?? "Hungary",
+    language: extra.language ?? DEFAULT_LANGUAGE,
     currency: extra.currency ?? "HUF",
     preferences: extra.preferences ?? [],
     retailers: extra.retailers ?? learnedRetailers,
