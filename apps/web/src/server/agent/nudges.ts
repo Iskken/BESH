@@ -60,10 +60,23 @@ export function daysUntil(isoDate: string, nowMs: number): number {
   return Math.round((Date.parse(`${isoDate}T00:00:00Z`) - Date.parse(`${budapest(nowMs).date}T00:00:00Z`)) / DAY);
 }
 
-const totalText = (o: OfferFact) => (o.total != null ? `${money(o.total)} incl. shipping` : o.price != null ? `${money(o.price)} + unknown shipping` : "an unknown price");
 const sim = (o: OfferFact | null | undefined) => (o?.priceSimulated ? " (Simulated price data.)" : "");
 /** Cut long store titles at a word boundary. */
-const short = (s: string, n = 60) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "")}…`);
+/**
+ * A short, readable product name for chat: cut store-title clutter (" - details", "/translation", "(codes)",
+ * ", colour"), keep the first few words, and calm SHOUTING words ("HEADSET" → "Headset") while keeping
+ * short brand/model tokens (HP, ROG, II, V3).
+ */
+export function shortName(title: string, maxWords = 4): string {
+  let t = title.replace(/\s+/g, " ").trim();
+  t = t.split(/\s[-–|]\s|\/|\(|,|:/)[0].trim() || t;
+  const words = t.split(" ").filter(Boolean).slice(0, maxWords);
+  const tidy = words.map((w) => (w.length >= 5 && w === w.toUpperCase() && /\p{L}/u.test(w) && !/\d/.test(w) ? w[0] + w.slice(1).toLowerCase() : w));
+  return tidy.join(" ") || title.slice(0, 40);
+}
+const short = (s: string) => shortName(s);
+/** Price for chat: "14 879 Ft" or "14 879 Ft + shipping" when shipping is unknown. */
+const priceText = (o: OfferFact) => (o.total != null ? money(o.total) : o.price != null ? `${money(o.price)} + shipping` : "price unknown");
 const dateText = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export interface FindOptions {
@@ -78,11 +91,11 @@ function deadlineNudge(i: WishItem, nowMs: number, demo: boolean): Nudge | null 
   if (n < 0 || (!demo && n > DEADLINE_DAYS)) return null;
   const best = cheapestSame(i) ?? savedOffer(i);
   const when = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
-  const price = best && (best.total != null || best.price != null) ? ` Best price right now: ${totalText(best)} at ${best.retailer}.` : "";
+  const price = best && (best.total != null || best.price != null) ? ` Best price now: ${priceText(best)} at ${best.retailer}.` : "";
   return {
     kind: "deadline", missionId: i.missionId, type: `nudge_deadline:${d}`, offerId: null, price: null, rank: RANK.deadline,
-    title: `${short(i.title)}: you wanted it by ${dateText(d)}`,
-    body: `That's ${when}.${price}${sim(best)}`,
+    title: `⏰ ${short(i.title)}: needed ${when}`,
+    body: `You wanted it by ${dateText(d)}.${price}${sim(best)}`,
   };
 }
 
@@ -101,11 +114,11 @@ function cheaperNudge(i: WishItem, demo: boolean): Nudge | null {
   if (theirs >= mine) return null;
   const pct = Math.round((1 - theirs / mine) * 100);
   if (!demo && pct < CHEAPER_MIN_PERCENT) return null;
-  const note = useTotal ? "" : " Item price only; shipping isn't known yet.";
+  const note = useTotal ? "" : " (shipping not included)";
   return {
     kind: "cheaper", missionId: i.missionId, type: "nudge_cheaper", offerId: best.id, price: theirs, rank: RANK.cheaper,
-    title: `${short(i.title)}: ${money(mine - theirs)} cheaper elsewhere`,
-    body: `Same product at ${best.retailer} for ${money(theirs)}, vs ${money(mine)} at ${saved.retailer} where you saved it (${pct}% less).${note}${sim(best)}`,
+    title: `💸 ${short(i.title)} is ${money(mine - theirs)} cheaper at ${best.retailer}`,
+    body: `${money(theirs)} instead of ${money(mine)}${note}. Same product, ${pct}% less.${sim(best)}`,
   };
 }
 
@@ -117,21 +130,24 @@ function stockNudge(i: WishItem, demo: boolean): Nudge | null {
   if (!alt) return null;
   return {
     kind: "stock", missionId: i.missionId, type: "nudge_stock", offerId: alt.id, price: alt.total, rank: RANK.stock,
-    title: `${short(i.title)} is sold out at ${saved.retailer}`,
-    body: `The same product is in stock at ${alt.retailer} for ${totalText(alt)}.${sim(alt)}`,
+    title: `📦 ${short(i.title)} sold out at ${saved.retailer}`,
+    body: `Still in stock at ${alt.retailer} for ${priceText(alt)}.${sim(alt)}`,
   };
 }
 
 function alternativesNudge(i: WishItem, nowMs: number, demo: boolean): Nudge | null {
-  const subs = i.offers.filter((o) => o.kind === "substitute");
+  const ref = savedOffer(i)?.price ?? null;
+  // Only alternatives that cost less than the saved item (never suggest something dearer).
+  const subs = i.offers.filter((o) => o.kind === "substitute" && o.price != null && (ref == null || o.price < ref));
   if (!subs.length) return null;
   if (!demo && nowMs - Date.parse(i.savedAt) > ALTERNATIVES_MAX_AGE_DAYS * DAY) return null;
-  const priced = subs.filter((o) => o.total != null).sort((a, b) => a.total! - b.total!);
-  const top = priced[0] ?? subs[0];
+  const top = [...subs].sort((a, b) => a.price! - b.price!)[0];
+  const less = ref != null ? ` (${money(ref - top.price!)} less)` : "";
+  const more = subs.length > 1 ? ` ${subs.length - 1} more on the item's page.` : "";
   return {
     kind: "alternatives", missionId: i.missionId, type: "nudge_alternatives", offerId: null, price: null, rank: RANK.alternatives,
-    title: `${short(i.title)}: I found ${subs.length} alternative${subs.length === 1 ? "" : "s"}`,
-    body: `${priced[0] ? "Lowest priced" : "For example"}: ${short(top.title)} at ${top.retailer}, ${totalText(top)}. They're on the item's page.${sim(top)}`,
+    title: `💡 Cheaper option for ${short(i.title)}`,
+    body: `${short(top.title)} at ${top.retailer}: ${priceText(top)}${less}. A different product, so check it fits.${more}${sim(top)}`,
   };
 }
 
@@ -143,8 +159,8 @@ function staleNudge(i: WishItem, nowMs: number, demo: boolean): Nudge | null {
   const ago = days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
   return {
     kind: "stale", missionId: i.missionId, type: "nudge_stale", offerId: null, price: null, rank: RANK.stale,
-    title: `Still want ${short(i.title)}?`,
-    body: `You saved it ${ago}. Tell me when you need it and I'll watch for the right moment, or say "remove it" and I'll take it off your list.`,
+    title: `🤔 Still want ${short(i.title)}?`,
+    body: `You saved it ${ago}. Tell me when you need it, or say "remove it".`,
   };
 }
 

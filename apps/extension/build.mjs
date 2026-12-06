@@ -22,7 +22,11 @@ await build({
   logLevel: "info",
 });
 
-const manifest = fs.readFileSync(path.resolve(import.meta.dirname, "manifest.json"), "utf8").replaceAll("__LURK_API__", api);
+// A local build gets its own name, so it can sit next to the deployed extension on chrome://extensions.
+const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)/.test(api);
+const manifestJson = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "manifest.json"), "utf8").replaceAll("__LURK_API__", api));
+if (isLocal) manifestJson.name = `${manifestJson.name} (local)`;
+const manifest = JSON.stringify(manifestJson, null, 2);
 fs.writeFileSync(path.join(out, "manifest.json"), manifest);
 fs.cpSync(path.resolve(import.meta.dirname, "icons"), path.join(out, "icons"), { recursive: true });
 console.log(`Extension built for ${api} (website ${web}) → ${out} (load it unpacked from chrome://extensions)`);
