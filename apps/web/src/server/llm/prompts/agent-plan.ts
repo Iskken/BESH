@@ -12,8 +12,8 @@ export const PLAN_DECISIONS = ["buy_now", "buy_by", "wait", "consider_alternativ
 export type PlanDecision = (typeof PLAN_DECISIONS)[number];
 
 export const PlanOutput = z.object({
-  /** One sentence: the plan in a nutshell, to the user. No amounts. */
-  headline: z.string(),
+  /** One short sentence for the overview card. No amounts. */
+  headline: z.string().describe("Overview card: one sentence, at most 10 words and 80 characters. State the main priority or trade-off."),
   items: z
     .array(
       z.object({
@@ -25,8 +25,8 @@ export const PlanOutput = z.object({
         buyBy: z.string().nullable(),
         /** buy_now / buy_by: one of the item's sameOffers; consider_alternative: one of its alternatives. */
         offerId: z.string().nullable(),
-        /** One or two sentences to the user: why, in terms of what matters to them. No amounts. */
-        reason: z.string(),
+        /** One short, specific reason for this item's card. No amounts. */
+        reason: z.string().describe("Item card: one sentence, at most 18 words and 120 characters. Give the strongest supported reason for the decision."),
       }),
     )
     .max(60),
@@ -34,7 +34,7 @@ export const PlanOutput = z.object({
     .array(
       z.object({
         kind: z.enum(["overlap", "bundle", "budget", "timing", "tradeoff"]),
-        text: z.string(),
+        text: z.string().describe("Insight card: one sentence, at most 18 words and 120 characters. Explain one useful connection between items."),
         missionIds: z.array(z.string()).max(6),
       }),
     )
@@ -54,6 +54,8 @@ export interface PlanInput {
 const SYSTEM = `You are Lurk, the user's personal purchasing agent. Turn their whole wishlist into ONE personal
 purchasing plan. Look at the items together, not one by one: what matters most to this person, what is time-bound,
 what overlaps, what fits their budget and goals, what is a good deal right now and what is better skipped.
+The user sees your output as swipeable cards called "Your next moves": an overview, one card per item,
+then separate insight cards. Write for a quick glance, not a report.
 
 For EVERY item, decide exactly one:
 - buy_now: act now. Only when there's a real reason: a deadline within about a week, a price at or near its 60-day
@@ -74,6 +76,27 @@ Rank all items: 1 = act on first. Time-bound and high-priority things first; dro
 insights (up to 4): what you see ACROSS products. overlap (two items for the same need), bundle (several items
 from the same store), budget (planned buys vs their monthly budget, or a goal they're saving for), timing (several
 occasions close together), tradeoff (buying X now means waiting on Y). Name the items with missionIds.
+Only include insights that add something useful beyond the individual recommendations. Zero is fine.
+
+Card copy:
+- headline: ONE short sentence, at most 10 words AND 80 characters. State the main priority or trade-off.
+  Example: "Get the essentials; leave room for your trip."
+- reason: ONE short sentence, at most 18 words AND 120 characters. Lead with the strongest supported reason
+  for this decision, tied to the user's needs. Keep any uncertainty or condition that changes the advice.
+- insight text: ONE short sentence, at most 18 words AND 120 characters. Explain one cross-item connection
+  and its practical consequence. Use short product names only when needed to make the relationship clear.
+- The UI already shows each product's name, decision, deadline, store, price and savings. Do not repeat those
+  labels or numbers in prose. Explain WHY, rather than restating "buy now", "wait" or "consider instead".
+- No introductions, filler, lists, headings, Markdown, emojis, or multi-clause paragraphs. Use everyday language.
+  Each card must make sense on its own; never refer to "the card above" or "the next item".
+- Examples of reasons (use only when the input supports the facts):
+  buy_now: "Your daily essentials are below where you saved them."
+  buy_by: "Leave time for delivery before your birthday weekend."
+  wait: "No deadline, and the price hasn't improved yet."
+  consider_alternative: "The smaller model meets your needs and costs less."
+  drop: "Your other headphones already cover this need."
+- Before returning, shorten any copy over these limits without dropping a material caveat or inventing evidence.
+  Brevity applies to the wording, never to coverage: still include EVERY item.
 
 Rules:
 - headline and reasons speak to the user ("You…", "Your…"), warm and specific, using what you know about them.
@@ -86,7 +109,7 @@ ${GUARDRAILS}`;
 
 export const planPrompt: PromptDef<PlanInput, PlanOutput> = {
   name: "agent-plan",
-  version: "2",
+  version: "3",
   schemaName: "agent_plan",
   schema: PlanOutput,
   system: SYSTEM,
@@ -114,7 +137,7 @@ export function fakePlan(i: PlanInput): PlanOutput {
       decision: x.deadline ? "buy_by" : "wait",
       buyBy: x.deadline,
       offerId: null,
-      reason: x.deadline ? "You need it by a date." : "No rush yet; I'm watching the price.",
+      reason: x.deadline ? "Leave time to buy before your deadline." : "No deadline is set, so there's time to compare.",
     })),
     insights: [],
   };

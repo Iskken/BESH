@@ -1,8 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronDown, Lightbulb, RotateCw } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, ArrowUpRight, Eye, Lightbulb, RotateCw, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  type CarouselApi,
+} from "@/components/ui/carousel";
+import { ProductImage } from "@/components/lurk/ProductImage";
 import type { PlanDecision, PlanItem } from "@/lib/demo-data";
 import { useStore } from "@/lib/store";
 import { formatPrice } from "@/lib/wishlist";
@@ -16,7 +25,6 @@ export const DECISION: Record<PlanDecision, { label: string; tone: string }> = {
   wait: { label: "Wait", tone: "bg-secondary text-muted-foreground" },
   drop: { label: "Maybe skip", tone: "bg-secondary text-muted-foreground" },
 };
-const ORDER: PlanDecision[] = ["buy_now", "buy_by", "consider_alternative", "drop", "wait"];
 
 export const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -52,14 +60,72 @@ export function PlanOption({ item }: { item: PlanItem }) {
   );
 }
 
-/**
- * The agent's purchasing plan for the whole wishlist: what to buy now or by when, what to wait on, where another
- * option is better and what to maybe skip, in its order, with what it sees across items and the month's total.
- */
+/** Keep the agent's wording intact, with its full explanation one tap away. */
+function BriefCopy({ text, className }: { text: string; className?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const clean = text.trim();
+  const sentence = clean.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? clean;
+  const brief =
+    sentence.length > 130 ? `${sentence.slice(0, 127).replace(/\s+\S*$/, "")}…` : sentence;
+  if (!clean) return null;
+
+  return (
+    <div className={className}>
+      <p className="text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+        {expanded ? clean : brief}
+      </p>
+      {brief !== clean ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="mt-1 rounded-sm py-1 text-[12px] font-semibold underline decoration-current/30 underline-offset-4 hover:decoration-current"
+        >
+          {expanded ? "Less" : "Read more"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const card = "flex h-[340px] flex-col rounded-[1.5rem] border border-border/60 bg-surface p-5";
+const slide = "basis-[88%] pl-3 sm:basis-[320px]";
+const insightTitles: Record<string, string> = {
+  overlap: "Pick your favourite.",
+  bundle: "Better together.",
+  budget: "Make room for what matters.",
+  timing: "Get the timing right.",
+  tradeoff: "Choose what comes first.",
+};
+
+/** A swipeable overview, every recommendation in agent rank order, then cross-item insights. */
 export function PlanPanel({ className }: { className?: string }) {
   const { plan, items, demo, refreshPlan } = useStore();
-  const [showWaiting, setShowWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [api, setApi] = useState<CarouselApi>();
+  const [position, setPosition] = useState({ current: 1, total: 1 });
+
+  useEffect(() => {
+    if (!api) return;
+    const sync = () =>
+      setPosition({ current: api.selectedScrollSnap() + 1, total: api.scrollSnapList().length });
+    sync();
+    api.on("select", sync);
+    api.on("reInit", sync);
+    return () => {
+      api.off("select", sync);
+      api.off("reInit", sync);
+    };
+  }, [api]);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
   if (demo || items.filter((i) => !i.purchase).length === 0) return null;
 
   const update = (
@@ -69,140 +135,308 @@ export function PlanPanel({ className }: { className?: string }) {
       onClick={() => {
         setBusy(true);
         refreshPlan();
-        toast("Lurk is redoing your plan. This takes up to a minute.");
-        window.setTimeout(() => setBusy(false), 45_000);
+        toast("Lurk is refreshing your next moves. This takes up to a minute.");
+        timer.current = setTimeout(() => setBusy(false), 45_000);
       }}
-      className="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-60"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 text-[12px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-60"
     >
-      <RotateCw className={cn("size-3.5", busy && "animate-spin")} aria-hidden="true" />
-      {busy ? "Planning…" : "Update plan"}
+      <RotateCw className={cn("size-3.5", busy && "motion-safe:animate-spin")} aria-hidden="true" />
+      {busy ? "Updating…" : "Refresh"}
     </button>
   );
 
   if (!plan || plan.items.length === 0)
     return (
       <section
-        aria-label="Your plan"
-        className={cn("rounded-[1.5rem] bg-surface p-4 shadow-soft sm:p-5", className)}
+        aria-label="Your next moves"
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-surface p-5 shadow-soft",
+          className,
+        )}
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Lurk is working out your plan: what to buy first, what to wait on.
-          </p>
-          {update}
+        <div className="flex items-center gap-3">
+          <span className="rounded-2xl bg-brand-soft p-3 text-brand">
+            <Sparkles className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold">Finding your next moves.</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">Finding what to buy first.</p>
+          </div>
         </div>
+        {update}
       </section>
     );
 
-  const groups = ORDER.map((d) => ({ d, rows: plan.items.filter((i) => i.decision === d) })).filter(
-    (g) => g.rows.length,
-  );
+  const ordered = [...plan.items].sort((a, b) => a.rank - b.rank);
   const m = plan.money;
-  const nameOf = (id: string) => plan.items.find((i) => i.missionId === id)?.title ?? "";
+  const money = (value: number) => formatPrice(value, m.currency);
+  const overBudget = m.budget != null && m.plannedThisMonth > m.budget;
+  const watching = plan.items.filter((item) => item.decision === "wait").length;
+  const totalCards = 1 + ordered.length + plan.insights.length;
 
   return (
-    <section
-      aria-labelledby="plan-title"
-      className={cn("rounded-[1.5rem] bg-surface p-4 shadow-soft sm:p-5", className)}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <h2 id="plan-title" className="text-[13px] font-semibold text-brand">
-          Your plan
-        </h2>
-        {update}
-      </div>
-      {plan.headline ? (
-        <p className="mt-1 text-[17px] font-semibold leading-snug">{plan.headline}</p>
-      ) : null}
-      <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">
-        {m.plannedCount === 0
-          ? "Nothing to buy this month yet."
-          : `To buy this month: ${m.plannedCount} ${m.plannedCount === 1 ? "item" : "items"} · ${formatPrice(m.plannedThisMonth)}${m.unknownPrices ? ` + ${m.unknownPrices} without a price` : ""}`}
-        {m.budget != null ? (
-          <span className={cn(m.plannedThisMonth > m.budget && "font-medium text-destructive")}>
-            {" "}
-            of your {formatPrice(m.budget)} budget
-          </span>
-        ) : (
-          <>
-            {" · "}
-            <Link to="/profile" className="font-medium text-brand hover:underline">
-              Set a monthly budget
-            </Link>
-          </>
-        )}
-      </p>
+    <section aria-labelledby="plan-title" className={cn("min-w-0", className)}>
+      <Carousel
+        opts={{ align: "start", slidesToScroll: 1 }}
+        setApi={setApi}
+        aria-label="Your next moves"
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div className="flex items-center gap-2">
+            <Sparkles className="size-4 text-brand" aria-hidden="true" />
+            <h2 id="plan-title" className="text-[15px] font-semibold">
+              Your next moves
+            </h2>
+            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand">
+              BY LURK
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            {update}
+            <div className="flex gap-1.5">
+              <CarouselPrevious className="static size-9 translate-y-0 border-border/70 bg-surface" />
+              <CarouselNext className="static size-9 translate-y-0 border-border/70 bg-surface" />
+            </div>
+          </div>
+        </div>
 
-      <ol className="mt-4 space-y-4">
-        {groups.map(({ d, rows }) =>
-          d === "wait" && !showWaiting && groups.length > 1 ? (
-            <li key={d}>
-              <button
-                type="button"
-                onClick={() => setShowWaiting(true)}
-                className="inline-flex items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+        <CarouselContent className="-ml-3 items-stretch">
+          <CarouselItem className={slide} aria-label={`Overview, 1 of ${totalCards}`}>
+            <div className={cn(card, "border-transparent bg-foreground text-background")}>
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-widest text-background/65">
+                <span>The big picture</span>
+                <Sparkles className="size-4" aria-hidden="true" />
+              </div>
+              <h3 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight">
+                {m.plannedCount
+                  ? `${m.plannedCount} ${m.plannedCount === 1 ? "buy" : "buys"} this month.`
+                  : "No rush this month."}
+              </h3>
+              <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <BriefCopy
+                  key={plan.headline}
+                  text={plan.headline}
+                  className="text-background/70"
+                />
+              </div>
+              <div className="mt-4 border-t border-background/15 pt-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] text-background/65">This month</span>
+                  <span className="text-xl font-semibold tracking-tight tabular-nums">
+                    {money(m.plannedThisMonth)}
+                  </span>
+                </div>
+                {m.budget != null ? (
+                  <>
+                    <div
+                      className="mt-2 h-1.5 overflow-hidden rounded-full bg-background/15"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className={cn(
+                          "h-full rounded-full bg-background/80",
+                          overBudget && "bg-destructive",
+                        )}
+                        style={{
+                          width: `${m.budget > 0 ? Math.min(100, Math.max(0, (m.plannedThisMonth / m.budget) * 100)) : m.plannedThisMonth > 0 ? 100 : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-2 text-[11px] text-background/75">
+                      {overBudget
+                        ? `${money(m.plannedThisMonth - m.budget)} over budget`
+                        : `${money(m.budget - m.plannedThisMonth)} left`}
+                      {" · "}
+                      {money(m.budget)} budget
+                    </p>
+                  </>
+                ) : (
+                  <Link
+                    to="/profile"
+                    className="mt-2 inline-flex items-center gap-1 text-[12px] font-medium hover:underline"
+                  >
+                    Set a monthly budget <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                )}
+                {m.unknownPrices > 0 ? (
+                  <p className="mt-1 text-[11px] text-background/75">
+                    + {m.unknownPrices} {m.unknownPrices === 1 ? "item" : "items"} awaiting a price
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </CarouselItem>
+
+          {ordered.map((item, index) => {
+            const product = items.find((saved) => saved.id === item.missionId);
+            const option =
+              item.decision !== "wait" && item.decision !== "drop" ? item.option : null;
+            return (
+              <CarouselItem
+                key={item.missionId}
+                className={slide}
+                aria-label={`${item.title}, ${index + 2} of ${totalCards}`}
               >
-                <ChevronDown className="size-4" aria-hidden="true" />
-                {rows.length} {rows.length === 1 ? "item" : "items"} Lurk is watching for you
-              </button>
-            </li>
-          ) : (
-            <li key={d}>
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {DECISION[d].label}
-              </p>
-              <ul className="mt-1.5 space-y-2.5">
-                {rows.map((r) => (
-                  <li key={r.missionId} className="flex gap-3">
+                <article className={card}>
+                  <div className="flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-                        DECISION[d].tone,
+                        "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                        DECISION[item.decision].tone,
                       )}
                     >
-                      {d === "buy_by" && r.buyBy ? day(r.buyBy) : `#${r.rank}`}
+                      {DECISION[item.decision].label}
+                      {item.decision === "buy_by" && item.buyBy ? ` ${day(item.buyBy)}` : ""}
                     </span>
-                    <div className="min-w-0 flex-1">
+                    <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                      #{item.rank}
+                    </span>
+                  </div>
+                  <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <div className="flex items-center gap-3">
+                      <ProductImage
+                        src={product?.image ?? null}
+                        alt=""
+                        className="size-14 shrink-0 rounded-2xl"
+                      />
+                      <h3 className="min-w-0 text-[16px] font-semibold leading-snug tracking-tight">
+                        <Link
+                          to="/wishlist/$id"
+                          params={{ id: item.missionId }}
+                          className="line-clamp-2 hover:underline"
+                          title={item.title}
+                        >
+                          {item.title}
+                        </Link>
+                      </h3>
+                    </div>
+                    <BriefCopy
+                      key={item.reason}
+                      text={item.reason}
+                      className="mt-3 text-muted-foreground"
+                    />
+                    {option?.kind === "alternative" ? (
+                      <p className="mt-2 text-[12px] font-medium">Try: {option.title}</p>
+                    ) : null}
+                    {option?.vsSaved != null && option.vsSaved !== 0 ? (
+                      <p
+                        className={cn(
+                          "mt-2 text-[12px] font-medium",
+                          option.vsSaved < 0 ? "text-success" : "text-muted-foreground",
+                        )}
+                      >
+                        {money(Math.abs(option.vsSaved))} {option.vsSaved < 0 ? "less" : "more"}{" "}
+                        than saved
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="mt-3 border-t border-border/60 pt-3">
+                    {option ? (
+                      <div className="mb-2 flex items-baseline justify-between gap-2 text-[12px]">
+                        <span className="truncate text-muted-foreground" title={option.store}>
+                          {option.store}
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">
+                          {option.total != null ? money(option.total) : "Price pending"}
+                        </span>
+                      </div>
+                    ) : null}
+                    {option?.url ? (
+                      <a
+                        href={option.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2.5 text-[12px] font-semibold transition-colors hover:bg-brand-soft hover:text-brand"
+                      >
+                        {option.kind === "alternative" ? "Explore alternative" : "View offer"}
+                        <ArrowUpRight className="size-4" aria-hidden="true" />
+                      </a>
+                    ) : (
                       <Link
                         to="/wishlist/$id"
-                        params={{ id: r.missionId }}
-                        className="block truncate text-[14px] font-semibold hover:underline"
+                        params={{ id: item.missionId }}
+                        className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2.5 text-[12px] font-semibold transition-colors hover:bg-brand-soft hover:text-brand"
                       >
-                        {r.title}
+                        {item.decision === "wait" ? "Watching for you" : "View item"}
+                        {item.decision === "wait" ? (
+                          <Eye className="size-4" aria-hidden="true" />
+                        ) : (
+                          <ArrowRight className="size-4" aria-hidden="true" />
+                        )}
                       </Link>
-                      <p className="text-[13px] text-muted-foreground">{r.reason}</p>
-                      <PlanOption item={r} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ),
-        )}
-      </ol>
+                    )}
+                  </div>
+                </article>
+              </CarouselItem>
+            );
+          })}
 
-      {plan.insights.length ? (
-        <ul className="mt-4 space-y-1.5 border-t border-border/60 pt-3">
-          {plan.insights.map((s) => (
-            <li key={s.text} className="flex gap-2 text-[13px]">
-              <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-brand" aria-hidden="true" />
-              <span>
-                {s.text}
-                <span className="text-muted-foreground">
-                  {" "}
-                  (
-                  {s.missionIds
-                    .map(nameOf)
-                    .filter(Boolean)
-                    .map((t) => t.slice(0, 28))
-                    .join(", ")}
-                  )
-                </span>
-              </span>
-            </li>
+          {plan.insights.map((insight, index) => (
+            <CarouselItem
+              key={`${insight.kind}-${index}`}
+              className={slide}
+              aria-label={`Insight, ${ordered.length + index + 2} of ${totalCards}`}
+            >
+              <article className={cn(card, "border-brand/10 bg-brand-soft")}>
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-brand">
+                  <Lightbulb className="size-4" aria-hidden="true" />
+                  Worth a thought
+                </div>
+                <h3 className="mt-5 text-[23px] font-semibold leading-tight tracking-tight">
+                  {insightTitles[insight.kind] ?? "See the bigger picture."}
+                </h3>
+                <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  <BriefCopy
+                    key={insight.text}
+                    text={insight.text}
+                    className="text-foreground/70"
+                  />
+                  <div className="mt-4 space-y-1">
+                    {insight.missionIds.map((id) => {
+                      const related = plan.items.find((item) => item.missionId === id);
+                      return related ? (
+                        <Link
+                          key={id}
+                          to="/wishlist/$id"
+                          params={{ id }}
+                          className="flex items-center justify-between gap-2 rounded-lg py-1.5 text-[12px] font-medium text-brand hover:underline"
+                        >
+                          <span className="truncate">{related.title}</span>
+                          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+                        </Link>
+                      ) : null;
+                    })}
+                  </div>
+                </div>
+              </article>
+            </CarouselItem>
           ))}
-        </ul>
-      ) : null}
+        </CarouselContent>
+
+        <div className="mt-3 flex items-center justify-between gap-4 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+            Swipe or use arrows
+            {watching > 0 ? (
+              <span className="hidden sm:inline">
+                {" "}
+                · Watching {watching} {watching === 1 ? "item" : "items"}
+              </span>
+            ) : null}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <div className="h-1 w-16 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+              <div
+                className="h-full rounded-full bg-brand motion-safe:transition-[width]"
+                style={{ width: `${(position.current / Math.max(1, position.total)) * 100}%` }}
+              />
+            </div>
+            <span className="tabular-nums" aria-live="polite" aria-atomic="true">
+              {position.current} / {position.total}
+            </span>
+          </div>
+        </div>
+      </Carousel>
     </section>
   );
 }
