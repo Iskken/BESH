@@ -1,11 +1,11 @@
-# The Lurk agent's proactive checks (sort new items, price lows, reminders, goal nudges, check-ins).
-# Vercel Hobby crons run at most daily, so GitHub runs them every 5 minutes (it may delay runs when busy).
-# Needs the repository secret LURK_CRON_SECRET (= CRON_SECRET on Vercel) and, optionally, the variable
-# LURK_APP_URL (defaults to the production app).
-name: Daily price tracking (19:00 CET)
+# The Lurk agent's proactive checks (recheck tracked prices every 12 h, sort new items, price lows, reminders,
+# plans, goal nudges, check-ins). Vercel Hobby crons run at most daily, so GitHub runs them every 5 minutes
+# (it may delay runs when busy). Needs the repository secret LURK_CRON_SECRET (= CRON_SECRET on Vercel) and,
+# optionally, the variable LURK_APP_URL (defaults to the production app).
+name: Agent checks
 on:
   schedule:
-    - cron: "0 18 * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 jobs:
   tick:
@@ -16,4 +16,4 @@ jobs:
         run: |
           curl -fsS --max-time 300 \
             -H "Authorization: Bearer ${{ secrets.LURK_CRON_SECRET }}" \
-            "${{ vars.LURK_APP_URL || 'https://lurk-omega.vercel.app' }}/api/cron/daily"
+            "${{ vars.LURK_APP_URL || 'https://lurk-omega.vercel.app' }}/api/cron/agent"

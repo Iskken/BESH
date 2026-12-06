@@ -10,7 +10,8 @@ import { money } from "./render";
  *   deadline      buy-before date within 3 days
  *   cheaper       the identical product is ≥5% cheaper at another shop than where it was saved
  *   stock         saved listing is out of stock, the same product is in stock elsewhere (Priority/Upcoming only)
- *   alternatives  the search found alternatives (items saved in the last 7 days)
+ *   alternatives  the search found alternatives that cost less than where it was saved (or any, when that price
+ *                 is unknown), for items saved in the last 7 days
  *   stale         saved ≥14 days ago, no deadline, not in Priority: "still want it?" once
  *
  * Policy (sendable): quiet hours 22:00–08:00 Budapest, at most 2 proactive messages per user per day,
@@ -136,13 +137,18 @@ function stockNudge(i: WishItem, demo: boolean): Nudge | null {
 }
 
 function alternativesNudge(i: WishItem, nowMs: number, demo: boolean): Nudge | null {
-  const ref = savedOffer(i)?.price ?? null;
-  // Only alternatives that cost less than the saved item (never suggest something dearer).
-  const subs = i.offers.filter((o) => o.kind === "substitute" && o.price != null && (ref == null || o.price < ref));
-  if (!subs.length) return null;
   if (!demo && nowMs - Date.parse(i.savedAt) > ALTERNATIVES_MAX_AGE_DAYS * DAY) return null;
-  const top = [...subs].sort((a, b) => a.price! - b.price!)[0];
-  const less = ref != null ? ` (${money(ref - top.price!)} less)` : "";
+  // Judged against where they saved it: totals when both are known, else item prices. Never suggest something dearer.
+  const saved = savedOffer(i);
+  const useTotal = saved?.total != null;
+  const ref = useTotal ? saved!.total! : (saved?.price ?? null);
+  const cost = (o: OfferFact) => (useTotal ? o.total : o.price);
+  const subs = i.offers
+    .filter((o) => o.kind === "substitute" && o.inStock !== false && cost(o) != null && (ref == null || cost(o)! < ref))
+    .sort((a, b) => cost(a)! - cost(b)!);
+  if (!subs.length) return null;
+  const top = subs[0]!;
+  const less = ref != null ? ` (${money(ref - cost(top)!)} less than at ${saved!.retailer}, where you saved it)` : "";
   const more = subs.length > 1 ? ` ${subs.length - 1} more on the item's page.` : "";
   return {
     kind: "alternatives", missionId: i.missionId, type: "nudge_alternatives", offerId: null, price: null, rank: RANK.alternatives,

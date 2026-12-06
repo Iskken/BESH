@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 
 const TAGS: Record<OptionTag, { label: string; className: string }> = {
   "best-price": { label: "Best price", className: "bg-success/15 text-success" },
+  "lowest-found": { label: "Lowest found", className: "bg-secondary text-foreground/80" },
   "best-match": { label: "Best match", className: "bg-brand-soft text-brand" },
   "same-product": { label: "Same product", className: "bg-secondary text-foreground/80" },
+  "same-store": { label: "Same store", className: "bg-secondary text-foreground/80" },
   "out-of-stock": { label: "Out of stock", className: "bg-destructive/10 text-destructive" },
 };
 
@@ -44,6 +46,12 @@ export function OptionCard({ option }: { option: ItemOption }) {
             <span className="text-sm font-medium text-success">
               {formatPrice(-option.vsSaved)} less
             </span>
+          ) : option.vsSaved != null && option.vsSaved > 0 ? (
+            <span className="text-sm text-muted-foreground">
+              {formatPrice(option.vsSaved)} more
+            </span>
+          ) : option.vsSaved === 0 ? (
+            <span className="text-sm text-muted-foreground">same price</span>
           ) : null}
         </p>
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{option.detail}</p>

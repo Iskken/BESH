@@ -112,7 +112,13 @@ export function siteOf(url: string | null | undefined): string | null {
   }
 }
 
-export type OptionTag = "best-price" | "best-match" | "same-product" | "out-of-stock";
+export type OptionTag =
+  | "best-price"
+  | "lowest-found"
+  | "best-match"
+  | "same-product"
+  | "same-store"
+  | "out-of-stock";
 
 /** One card in the item's options: the same product at another store, or an alternative. */
 export interface ItemOption {
@@ -126,18 +132,27 @@ export interface ItemOption {
   price: number;
   /** Delivery for the same product; the reason for an alternative. */
   detail: string;
-  /** Price minus the saved price (negative = cheaper), when both are known. */
+  /** Price minus the saved listing's price (negative = cheaper), when both are known. */
   vsSaved: number | null;
   tags: OptionTag[];
 }
 
 /**
- * Other stores' listings of the same product and the alternatives, as one list with tags computed here from
- * the prices and stock read on the store pages: the cheapest in-stock option is "best price", the agent's
- * top-ranked alternative is "best match". The user's own saved listing isn't repeated. Best price first, then
- * the same product by price, then alternatives in the agent's order.
+ * Other stores' listings of the same product and the alternatives, as one list, judged against the listing the
+ * user saved (where they found it, at the price they saw). Tags are computed here from the prices and stock read
+ * on the store pages:
+ * - "best price": the cheapest in-stock option, and only when it costs less than the saved listing;
+ * - "lowest found": the cheapest in-stock option when the saved listing's price isn't known (nothing to beat);
+ * - "best match": the agent's top-ranked alternative; "same store": sold where they saved it.
+ * The saved listing itself isn't repeated. Order: options cheaper than the saved listing first (cheapest first),
+ * then the same product elsewhere by price, then alternatives in the agent's order.
  */
 export function itemOptions(item: WishlistItem): ItemOption[] {
+  const basis = item.savedPrice > 0 ? item.savedPrice : null;
+  const home = siteOf(item.url);
+  const vs = (price: number) => (basis != null && price > 0 ? price - basis : null);
+  const sameStore = (url: string | null | undefined) =>
+    home && siteOf(url) === home ? (["same-store"] as const) : [];
   const same: ItemOption[] = item.offers
     .filter((o) => !o.saved && !(item.url && o.url === item.url))
     .map((o, i) => ({
@@ -150,7 +165,7 @@ export function itemOptions(item: WishlistItem): ItemOption[] {
       url: o.url ?? null,
       price: o.price,
       detail: `${o.delivery} · ${o.availability}`,
-      vsSaved: item.savedPrice > 0 && o.price > 0 ? o.price - item.savedPrice : null,
+      vsSaved: vs(o.price),
       tags: ["same-product" as const, ...(o.inStock === false ? (["out-of-stock"] as const) : [])],
     }))
     .sort((a, b) => a.price - b.price);
@@ -164,18 +179,21 @@ export function itemOptions(item: WishlistItem): ItemOption[] {
     url: a.url ?? null,
     price: a.price,
     detail: a.why,
-    vsSaved: item.savedPrice > 0 && a.price > 0 ? a.price - item.savedPrice : null,
+    vsSaved: vs(a.price),
     tags: [
       ...(i === 0 ? (["best-match"] as const) : []),
+      ...sameStore(a.url),
       ...(a.inStock === false ? (["out-of-stock"] as const) : []),
     ],
   }));
   const all = [...same, ...alts];
   const priced = all.filter((o) => o.price > 0 && !o.tags.includes("out-of-stock"));
-  if (priced.length) {
-    const best = priced.reduce((m, o) => (o.price < m.price ? o : m));
-    best.tags = ["best-price", ...best.tags];
-    return [best, ...all.filter((o) => o !== best)];
-  }
-  return all;
+  const cheapest = priced.length ? priced.reduce((m, o) => (o.price < m.price ? o : m)) : null;
+  if (cheapest && basis == null) cheapest.tags = ["lowest-found", ...cheapest.tags];
+  else if (cheapest && cheapest.price < basis!) cheapest.tags = ["best-price", ...cheapest.tags];
+  const cheaper = all
+    .filter((o) => o.vsSaved != null && o.vsSaved < 0 && !o.tags.includes("out-of-stock"))
+    .sort((a, b) => a.price - b.price);
+  if (cheapest && basis == null) return [cheapest, ...all.filter((o) => o !== cheapest)];
+  return [...cheaper, ...all.filter((o) => !cheaper.includes(o))];
 }

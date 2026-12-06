@@ -184,7 +184,8 @@ const priceWhenSaved = (c: Capture | undefined) => (c?.price != null && c.price 
 function toUiItem(i: WishItem, meta: Meta, image: string | null, brand: string | null, search: UiSearch, c?: Capture): UiItem {
   const saved = savedOffer(i);
   const best = cheapestSame(i);
-  const savedPrice = saved?.total ?? saved?.price ?? 0;
+  // What they saw where they saved it: the tracked listing, else the price on the page when they saved it.
+  const savedPrice = saved?.total ?? saved?.price ?? priceWhenSaved(c) ?? 0;
   const price = best?.total ?? savedPrice;
   const bucket = i.priority?.bucket ?? "unsorted";
   const subs = i.offers.filter((o) => o.kind === "substitute");
@@ -295,7 +296,7 @@ function boughtUiItem(m: typeof schema.missions.$inferSelect, c: Capture): UiIte
 export async function uiState(
   userId: string,
 ): Promise<{ items: UiItem[]; profile: UiProfile; userId: string; purchases: UiPurchase[]; savings: UiSavings; plan: AgentPlan | null }> {
-  const ctx = await loadContext(userId);
+  const ctx = await loadContext(userId, Date.now(), { allAlternatives: true });
   const db = await getDb();
   const ids = ctx.items.map((i) => i.missionId);
   const missions = ids.length ? await db.select().from(schema.missions).where(inArray(schema.missions.id, ids)) : [];

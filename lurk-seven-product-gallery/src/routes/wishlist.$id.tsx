@@ -84,6 +84,8 @@ function ProductDetails() {
   // Other stores' listings and alternatives, one list; tags (best price, best match…) computed in code.
   const options = itemOptions(item);
   const best = options[0];
+  // "Best option" only when something beats the listing they saved; otherwise it's alternatives to compare.
+  const beatsSaved = options.some((o) => o.tags.includes("best-price"));
   const searching = item.search?.state === "searching";
 
   return (
@@ -232,7 +234,7 @@ function ProductDetails() {
                 variant="brand"
                 className="min-w-0 flex-1 whitespace-normal"
               >
-                <a href="#options">See best option</a>
+                <a href="#options">{beatsSaved ? "See best option" : "See alternatives"}</a>
               </Button>
             ) : null}
           </div>
@@ -288,8 +290,10 @@ function ProductDetails() {
           >
             <h2 className="text-xl font-bold tracking-tight">Alternatives</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Other stores selling it, and other products worth comparing. Prices are read from each
-              store's page.
+              {item.savedPrice > 0
+                ? `Compared with ${formatPrice(item.savedPrice, item.currency)}${siteOf(item.url) ? ` at ${siteOf(item.url)}` : ""}, where you saved it. `
+                : "Other stores selling it, and other products worth comparing. "}
+              Prices are read from each store's page{beatsSaved || item.savedPrice <= 0 ? "" : "; nothing is cheaper yet"}.
             </p>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {options.map((option) => (

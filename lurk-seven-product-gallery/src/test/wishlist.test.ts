@@ -55,7 +55,7 @@ describe("itemOptions (one list of other stores and alternatives, with tags)", (
   const offer = (retailer: string, price: number, extra: object = {}) => ({ retailer, price, delivery: "Free delivery", availability: "In stock", url: `https://${retailer}/p`, inStock: true, saved: false, ...extra });
   const alt = (name: string, price: number, extra: object = {}) => ({ name, brand: "B", image: null, price, why: "fits", url: `https://shop.hu/${name}`, retailer: "shop.hu", inStock: true, ...extra });
 
-  it("leaves out the saved listing, tags the cheapest in-stock option and the agent's top pick, puts best price first", () => {
+  it("judges every option against the saved listing: cheaper ones first, best price only if it beats it", () => {
     const options = itemOptions(
       item("x", {
         savedPrice: 100,
@@ -64,13 +64,30 @@ describe("itemOptions (one list of other stores and alternatives, with tags)", (
         alternatives: [alt("Rival A", 110), alt("Rival B", 90)],
       }),
     );
-    expect(options.map((o) => [o.store || o.name, o.tags])).toEqual([
-      ["shop.hu", ["best-price"]],
-      ["emag.hu", ["same-product"]],
-      ["pcx.hu", ["same-product"]],
-      ["shop.hu", ["best-match"]],
+    expect(options.map((o) => [o.store, o.name, o.tags, o.vsSaved])).toEqual([
+      ["shop.hu", "Rival B", ["best-price"], -10],
+      ["emag.hu", "x", ["same-product"], -5],
+      ["pcx.hu", "x", ["same-product"], 20],
+      ["shop.hu", "Rival A", ["best-match"], 10],
     ]);
-    expect(options[0]).toMatchObject({ name: "Rival B", url: "https://shop.hu/Rival B", vsSaved: -10 });
+  });
+
+  it("nothing cheaper than the saved listing: no best price, just how much more each costs", () => {
+    const options = itemOptions(
+      item("x", { savedPrice: 100, url: "https://alza.hu/p", offers: [offer("emag.hu", 130)], alternatives: [alt("Rival", 110)] }),
+    );
+    expect(options.flatMap((o) => o.tags)).not.toContain("best-price");
+    expect(options.map((o) => o.vsSaved)).toEqual([30, 10]);
+  });
+
+  it("saved price unknown: the cheapest is 'lowest found', not 'best price'", () => {
+    const options = itemOptions(item("x", { savedPrice: 0, offers: [offer("emag.hu", 130)], alternatives: [alt("Rival", 110)] }));
+    expect(options[0]).toMatchObject({ name: "Rival", tags: ["lowest-found", "best-match"], vsSaved: null });
+  });
+
+  it("tags an alternative sold by the store they saved it from", () => {
+    const options = itemOptions(item("x", { savedPrice: 100, url: "https://www.alza.hu/p", alternatives: [alt("Rival", 90, { url: "https://alza.hu/r", retailer: "alza.hu" })] }));
+    expect(options[0]!.tags).toEqual(["best-price", "best-match", "same-store"]);
   });
 
   it("an out-of-stock option is never best price", () => {

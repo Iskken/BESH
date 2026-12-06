@@ -90,7 +90,11 @@ export interface AgentContext {
 
 export const DEFAULT_LANGUAGE = "English";
 
-export async function loadContext(userId: string, nowMs = Date.now()): Promise<AgentContext> {
+/**
+ * `allAlternatives`: the website lists every alternative (each marked "X more" or "X less" than the saved listing);
+ * the agent's own view (chat, plan, nudges) never includes ones that cost more.
+ */
+export async function loadContext(userId: string, nowMs = Date.now(), opts: { allAlternatives?: boolean } = {}): Promise<AgentContext> {
   const db = await getDb();
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
   const missions = await db.select().from(schema.missions).where(and(eq(schema.missions.userId, userId), ne(schema.missions.state, "done")));
@@ -149,7 +153,7 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
     const p = prioBy.get(m.id);
     items.push({
       missionId: m.id, title: c.title, brand: c.brand, category: offers.find((o) => rec?.exactOfferIds[0] === o.id)?.category ?? null,
-      comment: c.rawComment, savedAt: c.createdAt, offers: withoutPricierAlternatives(offerFacts),
+      comment: c.rawComment, savedAt: c.createdAt, offers: opts.allAlternatives ? offerFacts : withoutPricierAlternatives(offerFacts),
       priority: p ? { bucket: p.bucket, reason: p.reason, deadline: p.deadline, setBy: p.setBy } : null,
     });
   }
@@ -212,14 +216,18 @@ function hostOf(url: string): string {
 /**
  * Second line of defence against the search returning dearer products: an alternative (a different product)
  * that costs more than the item the user saved, or whose price is unknown, is never shown to the agent.
- * Compared on item price (shipping is often unknown on both sides). Without a known saved price, nothing is
- * dropped. Same-product offers at other shops are kept: they're the same thing, priced honestly.
+ * Totals when the saved total is known, else item prices (shipping is often unknown). Without a known saved
+ * price, nothing is dropped. Same-product offers at other shops are kept: they're the same thing, priced honestly.
  */
 export function withoutPricierAlternatives(offers: OfferFact[]): OfferFact[] {
   const saved = offers.find((o) => o.kind === "saved");
-  const ref = saved?.price ?? null;
+  const useTotal = saved?.total != null;
+  const ref = useTotal ? saved!.total! : (saved?.price ?? null);
   if (ref == null) return offers;
-  return offers.filter((o) => o.kind !== "substitute" || (o.price != null && o.price < ref));
+  return offers.filter((o) => {
+    const cost = useTotal ? o.total : o.price;
+    return o.kind !== "substitute" || (cost != null && cost < ref);
+  });
 }
 
 /** The saved listing for an item. */

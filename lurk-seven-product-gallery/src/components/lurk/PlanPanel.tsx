@@ -30,6 +30,9 @@ export function PlanOption({ item }: { item: PlanItem }) {
       {o.kind === "alternative" ? `${o.title.slice(0, 48)} · ` : ""}
       {o.store}
       {o.total != null ? ` · ${formatPrice(o.total)}` : ""}
+      {o.vsSaved != null && o.vsSaved !== 0
+        ? ` (${formatPrice(Math.abs(o.vsSaved))} ${o.vsSaved < 0 ? "less" : "more"} than where you saved it)`
+        : ""}
     </>
   );
   return o.url ? (
