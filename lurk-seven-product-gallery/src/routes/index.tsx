@@ -95,10 +95,10 @@ function Landing() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="glass">
-              <a href={`/${EXTENSION.file}`} download={EXTENSION.file}>
+              <Link to="/welcome">
                 <Puzzle />
                 Get the extension
-              </a>
+              </Link>
             </Button>
           </div>
 

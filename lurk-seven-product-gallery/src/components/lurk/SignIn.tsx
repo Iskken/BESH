@@ -1,5 +1,5 @@
 import { Download, Heart, Loader2, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -7,11 +7,13 @@ import {
   continueWithExtension,
   finishSignIn,
   isSignedOut,
+  startOnboarding,
   startSignIn,
   useStore,
 } from "@/lib/store";
 
 import { Logo } from "./Logo";
+import { Onboarding } from "./Onboarding";
 
 /**
  * No registration: the extension is the account, and the store signs this site in to it by itself. This screen
@@ -68,6 +70,27 @@ export function SignIn() {
 
   const field =
     "h-12 w-full rounded-2xl bg-secondary/70 px-4 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-brand";
+  // New here (no extension, or nothing saved yet): the step-by-step guide.
+  const guide = state === "install" ? "install" : state === "ready" ? "save" : null;
+  useEffect(() => {
+    if (guide) startOnboarding();
+  }, [guide]);
+  if (guide && !withTelegram)
+    return (
+      <div className="pt-2 sm:pt-4">
+        <Onboarding stage={guide} />
+        <p className="mt-10 text-center">
+          <button
+            type="button"
+            onClick={() => setWithTelegram(true)}
+            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Connected Telegram before? Sign in with Telegram
+          </button>
+        </p>
+      </div>
+    );
+
   return (
     <div className="mx-auto max-w-sm pt-10 text-center sm:pt-20">
       <Logo wordmark={false} className="justify-center [&_svg]:size-10" />

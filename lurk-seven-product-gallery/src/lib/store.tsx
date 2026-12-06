@@ -95,6 +95,33 @@ function signedOut(): boolean {
     return false;
   }
 }
+/**
+ * The first-run guide was shown in this browser: when the first item arrives, the wishlist celebrates it once
+ * ("Saved! 🎉" and what happens next) before showing the list.
+ */
+const ONBOARDING_KEY = "lurk_onboarding";
+export function startOnboarding() {
+  try {
+    window.localStorage.setItem(ONBOARDING_KEY, "1");
+  } catch {
+    // private mode: no celebration, the wishlist shows directly
+  }
+}
+export function finishOnboarding() {
+  try {
+    window.localStorage.removeItem(ONBOARDING_KEY);
+  } catch {
+    // nothing stored
+  }
+}
+export function onboardingPending(): boolean {
+  try {
+    return window.localStorage.getItem(ONBOARDING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** Whether this browser was signed out on purpose (the sign-in screen offers "Open my wishlist" then). */
 export const isSignedOut = signedOut;
 function setSignedOut(on: boolean) {
@@ -223,10 +250,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     post("lurk:hello");
     const t = window.setTimeout(() => setExtension((x) => (x === "checking" ? "none" : x)), 1500);
     const poll = window.setInterval(reconcile, POLL_MS);
+    // Until the extension has an account (nothing saved yet), keep asking: the first Save creates it, and this
+    // page then signs in and shows the item without a refresh.
+    const ask = window.setInterval(() => {
+      if (typeof extensionUser.current !== "string") post("lurk:hello");
+    }, 2000);
     return () => {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(t);
       window.clearInterval(poll);
+      window.clearInterval(ask);
     };
   }, [refresh]);
 

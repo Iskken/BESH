@@ -14,6 +14,7 @@ import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as TodayRouteImport } from './routes/today'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WishlistIndexRouteImport } from './routes/wishlist.index'
 import { Route as WishlistIdRouteImport } from './routes/wishlist.$id'
 
@@ -42,6 +43,11 @@ const TodayRoute = TodayRouteImport.update({
   path: '/today',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WishlistIndexRoute = WishlistIndexRouteImport.update({
   id: '/wishlist/',
   path: '/wishlist/',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/connect': typeof ConnectRoute
   '/profile': typeof ProfileRoute
   '/today': typeof TodayRoute
+  '/welcome': typeof WelcomeRoute
   '/wishlist/$id': typeof WishlistIdRoute
   '/wishlist/': typeof WishlistIndexRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/connect': typeof ConnectRoute
   '/profile': typeof ProfileRoute
   '/today': typeof TodayRoute
+  '/welcome': typeof WelcomeRoute
   '/wishlist/$id': typeof WishlistIdRoute
   '/wishlist': typeof WishlistIndexRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/connect': typeof ConnectRoute
   '/profile': typeof ProfileRoute
   '/today': typeof TodayRoute
+  '/welcome': typeof WelcomeRoute
   '/wishlist/$id': typeof WishlistIdRoute
   '/wishlist/': typeof WishlistIndexRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/profile'
     | '/today'
+    | '/welcome'
     | '/wishlist/$id'
     | '/wishlist/'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/profile'
     | '/today'
+    | '/welcome'
     | '/wishlist/$id'
     | '/wishlist'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/profile'
     | '/today'
+    | '/welcome'
     | '/wishlist/$id'
     | '/wishlist/'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   ConnectRoute: typeof ConnectRoute
   ProfileRoute: typeof ProfileRoute
   TodayRoute: typeof TodayRoute
+  WelcomeRoute: typeof WelcomeRoute
   WishlistIdRoute: typeof WishlistIdRoute
   WishlistIndexRoute: typeof WishlistIndexRoute
 }
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TodayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wishlist/': {
       id: '/wishlist/'
       path: '/wishlist'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectRoute: ConnectRoute,
   ProfileRoute: ProfileRoute,
   TodayRoute: TodayRoute,
+  WelcomeRoute: WelcomeRoute,
   WishlistIdRoute: WishlistIdRoute,
   WishlistIndexRoute: WishlistIndexRoute,
 }

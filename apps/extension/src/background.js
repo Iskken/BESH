@@ -84,6 +84,11 @@ async function update(message) {
   }
 }
 var pending = /* @__PURE__ */ new Map();
+// Right after installing, show the website's next step (save a first item) in a new tab, so nobody has to find
+// their way back and refresh. Only on a fresh install, never on updates.
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "install") void chrome.tabs.create({ url: `${__LURK_WEB__}/welcome?installed=1` });
+});
 // "Open wishlist" in the page panel: the website in a new tab, signed in to this extension's account (a one-time
 // code); before the first Save there's no account yet, so the plain website.
 chrome.runtime.onMessage.addListener((message, sender) => {

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { AppShell } from "@/components/lurk/AppShell";
 import { NoteDialog } from "@/components/lurk/NoteDialog";
+import { DoneStep } from "@/components/lurk/Onboarding";
 import { ProductCard } from "@/components/lurk/ProductCard";
 import { PurchaseDialog } from "@/components/lurk/PurchaseDialog";
 import { SavingsBar } from "@/components/lurk/SavingsBar";
@@ -12,7 +13,7 @@ import { WishlistNudges } from "@/components/lurk/WishlistNudges";
 import { TelegramNudge } from "@/components/lurk/TelegramNudge";
 import { Button } from "@/components/ui/button";
 import type { WishlistItem } from "@/lib/demo-data";
-import { useStore } from "@/lib/store";
+import { finishOnboarding, onboardingPending, useStore } from "@/lib/store";
 import {
   FILTERS,
   FILTER_LABELS,
@@ -56,6 +57,11 @@ function Wishlist() {
     restartDemo,
   } = useStore();
   const [buying, setBuying] = useState<WishlistItem | null>(null);
+  // The first item just arrived after the guide: celebrate it once before showing the list.
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    if (!demo && items.length > 0 && onboardingPending()) setCelebrate(true);
+  }, [demo, items.length]);
   const [overTab, setOverTab] = useState<string | null>(null);
   const filter = Route.useSearch().filter ?? "all";
   const [editing, setEditing] = useState<WishlistItem | null>(null);
@@ -91,6 +97,21 @@ function Wishlist() {
       },
     });
   }
+
+  if (celebrate)
+    return (
+      <AppShell>
+        <div className="pt-4">
+          <DoneStep
+            item={items[0] ?? null}
+            onContinue={() => {
+              finishOnboarding();
+              setCelebrate(false);
+            }}
+          />
+        </div>
+      </AppShell>
+    );
 
   return (
     <AppShell>
