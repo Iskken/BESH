@@ -1,3 +1,4 @@
+import { onItemSaved } from "@/server/agent/instant";
 import { after } from "next/server";
 import { z } from "zod";
 import { handle, json, parseBody, preflight } from "@/server/api/http";
@@ -26,6 +27,7 @@ export const POST = handle(async (req: Request) => {
   const id = await addUiItem(userId, b);
   after(async () => {
     await prioritize(await loadContext(userId));
+    await onItemSaved(userId, id);
   });
   return json({ id }, { status: 201, req });
 });
