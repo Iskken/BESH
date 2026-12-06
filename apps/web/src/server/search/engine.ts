@@ -132,7 +132,7 @@ export async function searchProducts(input: SearchSpecInput, opts: SearchOptions
         const ok = page.ok && !page.notModified;
         // Raw search results and name-only matches (often category, review or news pages) count only as readable product pages.
         if (!ok && (c.origin === "search" || c.origin === "name_match")) {
-          drop("not_a_product_page", c);
+          drop("not_a_product_page", c, page.ok ? "not modified" : page.reason);
           continue;
         }
         // Where the link really leads (search redirects are resolved by the fetcher).
@@ -216,7 +216,11 @@ export async function searchProducts(input: SearchSpecInput, opts: SearchOptions
     if (page) opts.onPage?.(r, page);
   }
   const { droppedItems: _items, ...counts } = run.stats;
-  logEvent("search.done", { anchor: spec.anchor.title.slice(0, 80), scope: spec.scope, rankBy: spec.rankBy, ...counts, returned: run.results.length, inScope: run.results.filter((r) => r.inScope).length });
+  // Why pages were dropped, with the shops behind it (so an empty search can be read from the logs).
+  const why: Record<string, string[]> = {};
+  for (const d of run.stats.droppedItems) (why[d.why] ??= []).push(hostOf(d.url) ?? d.url);
+  const dropDetail = Object.fromEntries(Object.entries(why).map(([k, hosts]) => [k, `${hosts.length}: ${[...new Set(hosts)].slice(0, 6).join(", ")}`]));
+  logEvent("search.done", { anchor: spec.anchor.title.slice(0, 80), scope: spec.scope, rankBy: spec.rankBy, ...counts, dropDetail, returned: run.results.length, inScope: run.results.filter((r) => r.inScope).length });
   return run;
 }
 

@@ -4,6 +4,7 @@ import { getDb, resetDbForTests, schema } from "../db";
 import { DEFAULT_USER_ID } from "../db/schema";
 import { seedDatabase } from "../seed";
 import { fakeAdapter, setLlm } from "../llm";
+import type { LlmAdapter } from "../llm/types";
 import { addUiItem } from "../ui/feed";
 import { loadContext } from "./context";
 import { prioritize, priorityInput } from "./priority";
@@ -41,5 +42,25 @@ describe("priority sorting", () => {
     expect(await bucketOf(b)).toBe("later");
     await prioritize(await loadContext(U), "all");
     expect(await bucketOf(b)).toBe("deals");
+  });
+
+  it("makes 0 LLM calls when all unsorted items have no comment and writes unsorted", async () => {
+    let calls = 0;
+    const counting: LlmAdapter = {
+      provider: "openai",
+      model: "gpt-test",
+      generateStructured: async () => {
+        calls++;
+        throw new Error("should not be called");
+      },
+    };
+    setLlm(counting);
+    const x = await addUiItem(U, { name: "Mystery Mug", note: "" });
+    const y = await addUiItem(U, { name: "Blanket", note: "   " });
+    const res = await prioritize(await loadContext(U), "new");
+    expect(calls).toBe(0);
+    expect(res.fallbackUsed).toBe(false);
+    expect(await bucketOf(x)).toBe("unsorted");
+    expect(await bucketOf(y)).toBe("unsorted");
   });
 });

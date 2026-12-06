@@ -1,7 +1,6 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { priceStats, totalOf, type PriceStats } from "./prices";
-import { getSetting } from "../settings";
 
 /** Everything the agent knows, loaded live from the database. Money is integer HUF; null = unknown. */
 
@@ -59,11 +58,26 @@ export interface PreferenceFact {
   strength: number;
 }
 
+export const CHAT_HISTORY_LIMIT = 10;
+
+export interface UserProfileFact {
+  name: string | null;
+  persona: string | null;
+  about: string | null;
+  country: string | null;
+  currency: string | null;
+  monthlyBudget: number | null;
+  statedPreferences: string[];
+  favoriteRetailers: string[];
+  savingGoals: { name: string; cost: number | null; currency: string }[];
+}
+
 export interface AgentContext {
   userId: string;
   userName: string;
   /** The language set in the user's account (website profile); the agent replies in it. */
   language: string;
+  profile: UserProfileFact;
   now: string;
   items: WishItem[];
   memory: MemoryFact[];
@@ -142,16 +156,48 @@ export async function loadContext(userId: string, nowMs = Date.now()): Promise<A
     .map((x) => ({ id: x.id, kind: x.kind, content: x.content, remindAt: x.remindAt, missionId: x.missionId, createdAt: x.createdAt }));
   const preferences = (await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, userId)))
     .map((x) => ({ id: x.id, key: x.key, value: x.value, direction: x.direction, strength: x.strength }));
-  const history = (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.userId, userId)).orderBy(desc(schema.chatMessages.createdAt)).limit(20))
+  const history = (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.userId, userId)).orderBy(desc(schema.chatMessages.createdAt)).limit(CHAT_HISTORY_LIMIT))
     .reverse().map((x) => ({ role: x.role, text: x.text, createdAt: x.createdAt }));
 
-  let language = DEFAULT_LANGUAGE;
+  const settingKeys = [`ui_profile:${userId}`, `ui_savings:${userId}`];
+  const settingRows = await db.select().from(schema.settings).where(inArray(schema.settings.key, settingKeys));
+  const settingsByKey = new Map(settingRows.map((r) => [r.key, r.value]));
+  const uiProfile = parseJsonObject(settingsByKey.get(`ui_profile:${userId}`));
+  const uiSavings = parseJsonObject(settingsByKey.get(`ui_savings:${userId}`));
+
+  const profile: UserProfileFact = {
+    name: user?.name && user.name !== "New user" && user.name !== "You" ? user.name : null,
+    persona: user?.persona ?? null,
+    about: user?.about ?? null,
+    country: typeof uiProfile.country === "string" ? uiProfile.country : null,
+    currency: typeof uiProfile.currency === "string" ? uiProfile.currency : null,
+    monthlyBudget: typeof uiProfile.monthlyBudget === "number" ? uiProfile.monthlyBudget : null,
+    statedPreferences: Array.isArray(uiProfile.preferences) ? uiProfile.preferences.filter((x): x is string => typeof x === "string") : [],
+    favoriteRetailers: Array.isArray(uiProfile.retailers) ? uiProfile.retailers.filter((x): x is string => typeof x === "string") : [],
+    savingGoals: Array.isArray(uiSavings.goals)
+      ? uiSavings.goals
+          .filter((g): g is Record<string, unknown> => !!g && typeof g === "object")
+          .map((g) => ({
+            name: String(g.name ?? ""),
+            cost: typeof g.cost === "number" ? g.cost : null,
+            currency: typeof g.currency === "string" ? g.currency : "HUF",
+          }))
+          .filter((g) => g.name)
+      : [],
+  };
+
+  const language = (typeof uiProfile.language === "string" && uiProfile.language.trim()) || DEFAULT_LANGUAGE;
+  return { userId, userName: user?.name ?? "you", language, profile, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
+}
+
+function parseJsonObject(raw: string | undefined): Record<string, unknown> {
+  if (!raw) return {};
   try {
-    language = (JSON.parse((await getSetting(`ui_profile:${userId}`)) ?? "{}") as { language?: string }).language || DEFAULT_LANGUAGE;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
   } catch {
-    // unreadable profile: keep the default
+    return {};
   }
-  return { userId, userName: user?.name ?? "you", language, now: new Date(nowMs).toISOString(), items, memory, preferences, history };
 }
 
 function hostOf(url: string): string {
