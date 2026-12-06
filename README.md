@@ -34,3 +34,11 @@ Useful in `apps/web`: `pnpm users` (list / add / archive / restore users), `pnpm
 ## Other
 
 - [`a2a-protocol/`](a2a-protocol/A2A_GUIDE.md) — A2A agent-to-agent setup
+
+## Local test mode (no deploy)
+
+```bash
+pnpm local
+```
+
+Starts the API (localhost:3000), the website (localhost:8080) and, if configured, a Telegram dev bot, and builds the extension as **"lurk. (local)"** into `apps/extension/dist` (load it unpacked; turn the deployed extension off while testing). Telegram uses a separate dev bot so the deployed @lurkagentbot keeps working: create one with @BotFather and add `TELEGRAM_DEV_BOT_TOKEN` and `TELEGRAM_DEV_BOT_USERNAME` to `apps/web/.env.local`. It uses the same database as `apps/web/.env.local`.
