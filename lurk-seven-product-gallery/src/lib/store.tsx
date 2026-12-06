@@ -64,6 +64,29 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 type State = { items: WishlistItem[]; profile: Profile; userId?: string };
 
+/**
+ * "Sign out of this browser" is remembered here, so the extension doesn't sign the site straight back in.
+ * Signing in on purpose (Open my wishlist, the extension's link, Telegram) clears it.
+ */
+const SIGNED_OUT_KEY = "lurk_signed_out";
+function signedOut(): boolean {
+  try {
+    return window.localStorage.getItem(SIGNED_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+/** Whether this browser was signed out on purpose (the sign-in screen offers "Open my wishlist" then). */
+export const isSignedOut = signedOut;
+function setSignedOut(on: boolean) {
+  try {
+    if (on) window.localStorage.setItem(SIGNED_OUT_KEY, "1");
+    else window.localStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // private mode: nothing to remember
+  }
+}
+
 /** The Lurk extension on this site: checking, not installed, installed with nothing saved yet, or ready. */
 export type ExtensionStatus = "checking" | "none" | "empty" | "ready";
 
@@ -138,7 +161,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const post = (type: string) => window.postMessage({ type }, origin);
     const reconcile = () => {
       const ext = extensionUser.current;
-      if (!ext || siteUser.current === undefined || switching.current) return;
+      if (!ext || siteUser.current === undefined || switching.current || signedOut()) return;
       if (ext !== siteUser.current) {
         switching.current = true;
         post("lurk:request-handoff");
@@ -482,6 +505,7 @@ export async function finishSignIn(username: string, code: string) {
     code,
     client: "web",
   });
+  setSignedOut(false);
   setSession(r.token);
   return r;
 }
@@ -489,6 +513,7 @@ export async function finishSignIn(username: string, code: string) {
 /** The extension's one-time code (handed over on this site, or a /connect link): this browser's own session. */
 export async function redeemHandoff(code: string) {
   const r = await call<{ token: string; userId: string }>("/api/auth/handoff/redeem", { code });
+  setSignedOut(false);
   setSession(r.token);
   return r;
 }
@@ -506,9 +531,16 @@ export const EXTENSION = {
 };
 
 export async function signOut() {
+  setSignedOut(true);
   try {
     await call("/api/auth/logout", {});
   } finally {
     setSession(null);
   }
+}
+
+/** "Open my wishlist" after signing out: sign this site in to the extension's account again. */
+export function continueWithExtension() {
+  setSignedOut(false);
+  window.postMessage({ type: "lurk:hello" }, window.location.origin);
 }

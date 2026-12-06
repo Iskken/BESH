@@ -84,6 +84,14 @@ async function update(message) {
   }
 }
 var pending = /* @__PURE__ */ new Map();
+// "Open wishlist" in the page panel: the website in a new tab, signed in to this extension's account (a one-time
+// code); before the first Save there's no account yet, so the plain website.
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type !== "lurk:open-wishlist" || !sender.tab) return;
+  handoffCode(API)
+    .catch(() => null)
+    .then((code) => chrome.tabs.create({ url: code ? `${__LURK_WEB__}/connect?code=${encodeURIComponent(code)}` : `${__LURK_WEB__}/wishlist` }));
+});
 // The Lurk website (and only it) asks which account this extension uses, and for a one-time code to sign
 // itself in to it.
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

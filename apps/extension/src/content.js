@@ -776,6 +776,8 @@ var WishlistView = class {
   retry = button("retry", "Try again");
   signIn = element("a", "signin", "Open Lurk");
   close = button("close", "\xD7");
+  // Small header link: the website, signed in to this extension's wishlist.
+  openList = button("open-list", "Open wishlist \u2197");
   title = element("p", "title");
   photo = element("div", "photo");
   price = element("p", "price");
@@ -803,7 +805,9 @@ var WishlistView = class {
     })) this.host.style.setProperty(key, value, "important");
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`${wishlist_default}
-${wishlistButtonCss}`);
+${wishlistButtonCss}
+.open-list { margin-left: auto; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: #68594c; font-size: 12px; font-weight: 600; cursor: pointer; }
+.open-list:hover { background: #f0e6db; color: #48372b; }`);
     this.shadow.adoptedStyleSheets = [sheet];
     this.trigger.setAttribute("aria-controls", "wishlist-panel");
     this.trigger.setAttribute("aria-expanded", "false");
@@ -831,7 +835,8 @@ ${wishlistButtonCss}`);
     actions.append(this.saveNote, this.remove);
     this.editor.append(label, this.note, actions);
     const top = element("div", "top");
-    top.append(this.heading, this.close);
+    this.openList.addEventListener("click", () => void chrome.runtime.sendMessage({ type: "lurk:open-wishlist" }).catch(() => undefined));
+    top.append(this.heading, this.openList, this.close);
     const preview = element("div", "preview");
     const info = element("div");
     info.append(this.title, this.price);

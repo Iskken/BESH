@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ExternalLink, Sparkles, Star } from "lucide-react";
+import { ArrowLeft, ExternalLink, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -233,17 +233,6 @@ function ProductDetails() {
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <section className="rounded-3xl bg-brand-soft p-4 sm:p-5 md:col-span-2">
-          <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
-            <Sparkles className="size-4" aria-hidden="true" />
-            My take
-          </h2>
-          <p className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-            {item.recommendation.title}
-          </p>
-          <p className="mt-2 max-w-2xl text-foreground/75">{item.recommendation.reasoning}</p>
-        </section>
-
         {!searching && needsRebuild ? <SearchRebuilding className="md:col-span-2" /> : null}
         {!searching && !needsRebuild && item.search ? (
           <SearchOutcomeNote

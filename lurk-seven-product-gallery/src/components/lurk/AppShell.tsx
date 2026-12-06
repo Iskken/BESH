@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-import { DemoBadge } from "./DemoBadge";
 import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
 
@@ -25,13 +24,7 @@ interface Props {
 }
 
 export function AppShell({ children, tone = "default", width = "wide", mainClassName }: Props) {
-  const { openAdd, items, error, needsSignIn } = useStore();
-  const simulated = items.some((i) => i.simulated);
-  const badge = simulated ? (
-    <DemoBadge label="Live data · some prices simulated" />
-  ) : (
-    <DemoBadge label="Live data" />
-  );
+  const { openAdd, error, needsSignIn } = useStore();
 
   return (
     <div className={cn("min-h-dvh", tone === "white" ? "bg-surface" : "bg-background")}>
@@ -62,14 +55,12 @@ export function AppShell({ children, tone = "default", width = "wide", mainClass
           </Button>
         </nav>
       </header>
-      <div className="fixed right-5 top-7 z-40 hidden lg:block">{badge}</div>
 
       {/* Phone: logo row on top, floating glass bar at the bottom */}
       <div className="flex items-center justify-between px-5 pt-5 md:hidden">
         <Link to="/" aria-label="Lurk, home">
           <Logo />
         </Link>
-        {badge}
       </div>
 
       <main

@@ -1,8 +1,15 @@
-import { Download, Puzzle, Send } from "lucide-react";
+import { Download, Heart, Loader2, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { EXTENSION, finishSignIn, startSignIn, useStore } from "@/lib/store";
+import {
+  EXTENSION,
+  continueWithExtension,
+  finishSignIn,
+  isSignedOut,
+  startSignIn,
+  useStore,
+} from "@/lib/store";
 
 import { Logo } from "./Logo";
 
@@ -21,6 +28,15 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState("");
   const [withTelegram, setWithTelegram] = useState(false);
+  const [continuing, setContinuing] = useState(false);
+  const state =
+    extension === "none"
+      ? "install"
+      : extension === "empty"
+        ? "ready"
+        : extension === "ready" && isSignedOut() && !continuing
+          ? "signedOut"
+          : "connecting";
   async function onUsername(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -53,43 +69,68 @@ export function SignIn() {
   const field =
     "h-12 w-full rounded-2xl bg-secondary/70 px-4 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-brand";
   return (
-    <div className="mx-auto max-w-md pt-6 text-center sm:pt-12">
-      <Logo wordmark={false} className="justify-center [&_svg]:size-12" />
-      <h1 className="mt-6 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">
-        Open your wishlist
-      </h1>
-      <p className="mt-3 text-[15px] text-muted-foreground">
-        No account to create: your wishlist lives in the Lurk extension.
-      </p>
+    <div className="mx-auto max-w-sm pt-10 text-center sm:pt-20">
+      <Logo wordmark={false} className="justify-center [&_svg]:size-10" />
 
-      <div className="mt-8 rounded-[1.5rem] bg-secondary/60 p-5 text-left">
-        <p className="flex items-start gap-3 text-[15px]">
-          <Puzzle className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
-          <span>
-            {extension === "checking" || extension === "ready"
-              ? "Opening your wishlist from the Lurk extension…"
-              : extension === "empty"
-                ? "Your extension is ready. Save your first product with the Save to Lurk button on any shop page, then come back: this page opens your wishlist by itself."
-                : "Install the Lurk extension and press Save to Lurk on any product page. This page then opens your wishlist by itself."}
+      {state === "connecting" ? (
+        <div className="mt-8" role="status">
+          <Loader2 className="mx-auto size-5 animate-spin text-brand" aria-hidden="true" />
+          <p className="mt-3 text-[15px] text-muted-foreground">Opening your wishlist…</p>
+        </div>
+      ) : state === "signedOut" ? (
+        <div className="mt-6">
+          <h1 className="text-2xl font-bold tracking-tight">You're signed out</h1>
+          <p className="mt-2 text-[15px] text-muted-foreground">
+            Your wishlist is safe in the Lurk extension.
+          </p>
+          <Button
+            variant="brand"
+            className="mt-6 rounded-full px-6"
+            onClick={() => {
+              setContinuing(true);
+              continueWithExtension();
+            }}
+          >
+            Open my wishlist
+          </Button>
+        </div>
+      ) : state === "ready" ? (
+        <div className="mt-6">
+          <h1 className="text-2xl font-bold tracking-tight">You're all set</h1>
+          <p className="mt-2 text-[15px] text-muted-foreground">
+            Find something you like in any shop and tap
+          </p>
+          {/* What the button looks like on shop pages, so it's easy to spot. */}
+          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-semibold shadow-soft">
+            <Heart className="size-3.5 text-brand" aria-hidden="true" />
+            Save to Lurk
           </span>
-        </p>
-        {extension === "none" ? (
-          <Button asChild variant="brand" size="lg" className="mt-4 w-full">
+          <p className="mt-3 text-sm text-muted-foreground">
+            It shows up here right away. No account needed.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-6">
+          <h1 className="text-2xl font-bold tracking-tight">Your wishlist, wherever you shop</h1>
+          <p className="mt-2 text-[15px] text-muted-foreground">
+            Add the Lurk extension and save anything with one tap. No account needed.
+          </p>
+          <Button asChild variant="brand" className="mt-6 rounded-full px-6">
             <a href={`/${EXTENSION.file}`} download={EXTENSION.file}>
               <Download />
               Get the extension
             </a>
           </Button>
-        ) : null}
-      </div>
+        </div>
+      )}
 
       {!withTelegram ? (
         <button
           type="button"
           onClick={() => setWithTelegram(true)}
-          className="mt-6 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="mt-10 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          Connected Telegram already? Sign in with Telegram
+          Connected Telegram before? Sign in with Telegram
         </button>
       ) : step === "username" ? (
         <form onSubmit={onUsername} className="mt-8 space-y-3 text-left">
