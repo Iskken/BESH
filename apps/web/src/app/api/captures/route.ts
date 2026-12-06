@@ -1,3 +1,6 @@
+import { prioritize } from "@/server/agent/priority";
+import { loadContext } from "@/server/agent/context";
+import { logEvent } from "@/server/log";
 import { onItemSaved } from "@/server/agent/instant";
 import { after } from "next/server";
 import { CaptureInput } from "@lurk/shared";
@@ -25,7 +28,9 @@ export const POST = handle(async (req: Request) => {
   const r = await createCapture(input, { userId, trackPage: offerProviderName() !== "live" || !!supportedStore(input.url) });
   if (r.created)
     after(async () => {
-      // Budget warning first (seconds), then the store search (minutes), which sends its own follow-up.
+      // Sort it right away (don't wait for the 5-minute agent check), then the budget warning (seconds),
+      // then the store search (minutes), which sends its own follow-up.
+      await prioritize(await loadContext(userId)).catch((e) => logEvent("agent.prioritize_failed", { error: String(e).slice(0, 200) }));
       await onItemSaved(userId, r.missionId);
       await runMission(r.missionId, r.revision);
     });
